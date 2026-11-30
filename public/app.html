@@ -6,6 +6,11 @@
 <title>Gestão DARMAND</title>
 <link rel="icon" type="image/png" href="/marca/icone-64.png">
 <link rel="apple-touch-icon" href="/marca/icone-180.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="DARMAND">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#9d162e">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -694,6 +699,19 @@ button.g-dt:hover{border-color:var(--line);background:var(--campo)}
   .g-grupo .g-rot{grid-template-columns:minmax(0,1fr) auto}
   .g-n1 .g-nm{padding-left:12px}.g-n2 .g-nm{padding-left:24px}
 }
+/* avisos e aplicativo */
+.av-est{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:var(--campo)}
+.av-est.ok{border-color:transparent;background:var(--green-soft)}
+.av-est p{margin:6px 0 0;font-size:13.5px;color:var(--muted);line-height:1.5}
+.av-bt{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.av-h{margin:18px 0 8px;font-size:14px}
+.av-tipos{display:grid;gap:2px}
+.av-tipos label{display:flex;gap:12px;align-items:flex-start;padding:10px 4px;border-top:1px solid var(--line);cursor:pointer}
+.av-tipos label:first-child{border-top:0}
+.av-tipos input{width:20px;height:20px;accent-color:var(--brand);flex:none;margin-top:1px}
+.av-tipos small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px;line-height:1.4}
+.av-convite{display:flex;align-items:center;gap:10px;padding:10px 14px;margin-bottom:14px;flex-wrap:wrap;border-radius:16px}
+.av-convite span{flex:1;min-width:200px;font-size:13.5px}
 /* etapas do projeto */
 .etapa{padding:0;margin-bottom:10px;overflow:hidden}
 .etapa>summary{display:flex;align-items:center;gap:10px;padding:12px 16px;cursor:pointer;list-style:none;flex-wrap:wrap}
@@ -1493,6 +1511,7 @@ function vInicio() {
   const recolhe = (chave, titulo, n, corpo, abertoPadrao) => n ? `<details class="recolhe" data-recolhe="${chave}" ${(localGet('abre.' + chave) || (abertoPadrao ? '1' : '0')) === '1' ? 'open' : ''}><summary>${titulo} <span class="n">${n}</span></summary>${corpo}</details>` : '';
   const tipo = localGet('qTipo') === 'lembrete' ? 'lembrete' : 'tarefa';
   return `
+    ${convitePush()}
     <div class="dia-cab">
       <h2>${saud}, ${esc(primeiroNome(eu))}! 👋</h2>
       <p class="sub">${(s => s.charAt(0).toUpperCase() + s.slice(1))(new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }))} · ${resumo}</p>
@@ -1617,7 +1636,7 @@ function vAcessos() {
     const lojaSel = todas ? '<b style="display:block;padding:7px 0">Todas as lojas</b>'
       : `<select data-ac-loja class="${falta ? 'falta' : ''}" ${trava}><option value="">${e.nivel === 'equipe' ? 'Nenhuma' : 'Escolha…'}</option>${A.lojas.map(l => `<option value="${esc(l.id)}" ${l.id === e.loja ? 'selected' : ''}>${esc(l.nome)}</option>`).join('')}${e.nivel === 'equipe' ? `<option value="todas" ${e.loja === 'todas' ? 'selected' : ''}>Todas as lojas (só consulta)</option>` : ''}</select>`;
     return `<div class="ac-lin ${e.ativo ? '' : 'inativo'}" data-ac="${esc(p.email)}">
-      <div class="ac-quem">${avatar(p.email)}<div><b>${esc(p.nome)}${p.fixo ? ' <span class="tag">fixo</span>' : ''}</b><small>${esc(p.email)}${p.cargo ? ' · ' + esc(p.cargo) : ''} · ${p.ultimoAcesso ? 'entrou ' + quando(p.ultimoAcesso) : 'ainda não entrou'}</small></div></div>
+      <div class="ac-quem">${avatar(p.email)}<div><b>${esc(p.nome)}${p.fixo ? ' <span class="tag">fixo</span>' : ''}</b><small>${esc(p.email)}${p.cargo ? ' · ' + esc(p.cargo) : ''} · ${p.ultimoAcesso ? 'entrou ' + quando(p.ultimoAcesso) : 'ainda não entrou'}${p.avisos ? ' · 🔔 avisos ligados' : ''}</small></div></div>
       <label class="ac-c"><span>Nível</span><select data-ac-nivel ${trava}>${Object.entries(NIVEL).map(([k, [n]]) => `<option value="${k}" ${k === e.nivel ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
       <label class="ac-c"><span>Loja</span>${lojaSel}</label>
       <div class="ac-c ac-mods-c"><span>Módulos além de Tarefas</span><div class="ac-mods">${Object.entries(MODS_NOME).map(([k, n]) => { const on = e.nivel === 'admin' || e.modulos.includes(k), tr = p.fixo || e.nivel === 'admin'; return `<label class="${on ? 'on' : ''} ${tr ? 'travado' : ''}"><input type="checkbox" data-ac-mod="${k}" ${on ? 'checked' : ''} ${tr ? 'disabled' : ''}>${n}</label>`; }).join('')}</div></div>
@@ -1673,6 +1692,66 @@ function vEquipe() {
 }
 
 // ---------------- janelas ----------------
+// ---------------- avisos no celular (notificações) e aplicativo instalável ----------------
+const PUSH_OK = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const EH_IOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const INSTALADO = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+let swReg = null, instalar = null;
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').then(r => { swReg = r; }).catch(() => {});
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); instalar = e; });
+window.addEventListener('appinstalled', () => { instalar = null; toast('Aplicativo instalado. Procure o ícone DARMAND na tela do aparelho.'); });
+const b64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - s.length % 4) % 4)), c => c.charCodeAt(0));
+const nomeAparelho = () => { const u = navigator.userAgent; return (/iphone/i.test(u) ? 'iPhone' : /ipad/i.test(u) ? 'iPad' : /android/i.test(u) ? 'Android' : /windows/i.test(u) ? 'Windows' : /mac/i.test(u) ? 'Mac' : 'Aparelho') + (/edg\//i.test(u) ? ' · Edge' : /chrome|crios/i.test(u) ? ' · Chrome' : /firefox|fxios/i.test(u) ? ' · Firefox' : /safari/i.test(u) ? ' · Safari' : ''); };
+async function pushInscricao() { if (!PUSH_OK) return null; try { const r = swReg || await navigator.serviceWorker.ready; return await r.pushManager.getSubscription(); } catch { return null; } }
+// liga os avisos neste aparelho: pede a permissão do navegador e registra a inscrição no servidor
+async function pushAtiva() {
+  if (!PUSH_OK) throw new Error(EH_IOS ? 'No iPhone, instale o aplicativo primeiro (Compartilhar → Adicionar à Tela de Início) e ative por ele.' : 'Este navegador não recebe notificações. Use o Chrome, o Edge ou o Firefox.');
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') throw new Error(perm === 'denied' ? 'As notificações estão bloqueadas neste navegador. Clique no cadeado ao lado do endereço, libere "Notificações" e tente de novo.' : 'Você fechou o pedido sem permitir. Toque em Ativar de novo e escolha "Permitir".');
+  const est = await api('GET', '/api/push/estado'), r = swReg || await navigator.serviceWorker.ready, op = { userVisibleOnly: true, applicationServerKey: b64u(est.chave) };
+  let sub; try { sub = await r.pushManager.subscribe(op); } catch { const ant = await r.pushManager.getSubscription(); if (ant) await ant.unsubscribe(); sub = await r.pushManager.subscribe(op); } // inscrição antiga com outra chave: refaz
+  await api('POST', '/api/push/inscrever', { ...sub.toJSON(), aparelho: nomeAparelho() });
+  localSet('pushDispensado', '1');
+}
+async function pushDesativa() { const sub = await pushInscricao(); if (sub) { await api('POST', '/api/push/sair', { endpoint: sub.endpoint }).catch(() => {}); await sub.unsubscribe().catch(() => {}); } }
+// aparelho já inscrito: confirma a inscrição com o servidor a cada abertura (mantém a pessoa certa ligada ao aparelho)
+async function pushSincroniza() { try { if (PUSH_OK && Notification.permission === 'granted') { const sub = await pushInscricao(); if (sub) await api('POST', '/api/push/inscrever', { ...sub.toJSON(), aparelho: nomeAparelho() }); } } catch {} }
+const COMO_INSTALAR = EH_IOS
+  ? 'No iPhone ou iPad: abra este endereço no <b>Safari</b>, toque em <b>Compartilhar</b> (o quadrado com a seta) e escolha <b>Adicionar à Tela de Início</b>. Depois abra o sistema pelo ícone novo e ative as notificações por lá.'
+  : 'No Android: no Chrome, toque nos <b>três pontinhos</b> e em <b>Instalar aplicativo</b> (ou "Adicionar à tela inicial"). No computador: no Chrome ou Edge, clique no ícone de instalar que aparece na barra de endereço.';
+async function janelaAvisos() {
+  const j = abreJanela('🔔 Avisos e aplicativo', '<div class="carregando">Carregando…</div>', '<button class="btn" id="avFecha">Fechar</button>');
+  j.querySelector('#avFecha').onclick = fechaJanela;
+  const desenhaAv = async () => {
+    const corpo = j.querySelector('.corpo'); if (!corpo) return;
+    let est; try { est = await api('GET', '/api/push/estado'); } catch (e) { corpo.innerHTML = `<div class="aviso">${esc(e.message)}</div>`; return; }
+    const sub = await pushInscricao(), perm = PUSH_OK ? Notification.permission : 'sem';
+    const estado = !PUSH_OK ? `<div class="av-est"><b>Este ${EH_IOS ? 'iPhone ainda não pode' : 'navegador não consegue'} receber avisos.</b><p>${EH_IOS ? COMO_INSTALAR : 'Abra o sistema no Chrome, no Edge ou no Firefox.'}</p></div>`
+      : sub && perm === 'granted' ? `<div class="av-est ok"><b>✓ Os avisos estão ligados neste aparelho.</b><p>${est.aparelhos > 1 ? `Você tem ${est.aparelhos} aparelhos recebendo avisos.` : 'Eles chegam mesmo com o sistema fechado.'}</p><div class="av-bt"><button class="btn prim" id="avTeste">Enviar um aviso de teste</button><button class="btn" id="avDesliga">Desligar neste aparelho</button></div></div>`
+      : perm === 'denied' ? `<div class="av-est"><b>As notificações estão bloqueadas neste navegador.</b><p>Clique no cadeado (ou no ícone ao lado do endereço), libere <b>Notificações</b> para este site e volte aqui.</p></div>`
+      : `<div class="av-est"><b>Receba o resumo do dia e os avisos neste aparelho.</b><p>Toque no botão e escolha <b>Permitir</b> quando o navegador perguntar. Faça isso em cada aparelho em que quiser receber (celular e computador).</p><div class="av-bt"><button class="btn prim" id="avLiga">🔔 Ativar notificações neste aparelho</button></div></div>`;
+    corpo.innerHTML = `${estado}
+      <h4 class="av-h">O que você quer receber</h4>
+      <div class="av-tipos">${est.tipos.map(t => `<label><input type="checkbox" data-av-tipo="${t.k}" ${est.prefs[t.k] ? 'checked' : ''}><span><b>${esc(t.nome)}</b><small>${esc(t.desc)}${t.k === 'reuniao' && !est.agenda ? ' <i>Seu Google Agenda ainda não está ligado: ligue pelo menu da sua conta.</i>' : ''}</small></span></label>`).join('')}</div>
+      <h4 class="av-h">Aplicativo no celular</h4>
+      <div class="av-est">${INSTALADO ? '<b>✓ Você está usando o aplicativo instalado.</b>' : `<p style="margin-top:0">Instalado, o sistema ganha um ícone na tela do aparelho e abre como um aplicativo, sem a barra do navegador.</p>${instalar ? '<div class="av-bt"><button class="btn prim" id="avInstala">📲 Instalar aplicativo</button></div>' : `<p>${COMO_INSTALAR}</p>`}`}</div>`;
+    const liga = j.querySelector('#avLiga'); if (liga) liga.onclick = async () => { liga.disabled = true; liga.textContent = 'Aguardando a permissão…'; try { await pushAtiva(); toast('Avisos ligados neste aparelho. 🔔'); } catch (e) { toast(e.message, true); } desenhaAv(); desenha(); };
+    const tst = j.querySelector('#avTeste'); if (tst) tst.onclick = async () => { tst.disabled = true; try { await api('POST', '/api/push/teste'); toast('Aviso de teste enviado. Deve aparecer em alguns segundos.'); } catch (e) { toast(e.message, true); } tst.disabled = false; };
+    const des = j.querySelector('#avDesliga'); if (des) des.onclick = async () => { des.disabled = true; await pushDesativa(); toast('Avisos desligados neste aparelho.'); desenhaAv(); };
+    const ins = j.querySelector('#avInstala'); if (ins) ins.onclick = async () => { const p = instalar; if (!p) return; p.prompt(); try { await p.userChoice; } catch {} instalar = null; desenhaAv(); };
+    corpo.querySelectorAll('[data-av-tipo]').forEach(c => c.onchange = async () => { try { await api('PUT', '/api/push/prefs', { [c.dataset.avTipo]: c.checked }); toast(c.checked ? 'Você vai receber este aviso.' : 'Aviso desligado.'); } catch (e) { c.checked = !c.checked; toast(e.message, true); } });
+  };
+  desenhaAv();
+}
+// convite no Início para quem ainda não ligou os avisos neste aparelho (some depois de ligar ou de dispensar)
+function convitePush() {
+  if (localGet('pushDispensado') === '1' || INSTALADO && !PUSH_OK) return '';
+  if (PUSH_OK && Notification.permission !== 'default') return '';
+  if (!PUSH_OK && !EH_IOS) return '';
+  return `<div class="av-convite card">🔔 <span>${PUSH_OK ? '<b>Receba o resumo do dia no celular:</b> toda manhã, o que você tem para fazer e as reuniões, mais um aviso quando chegar tarefa nova.' : '<b>Receba avisos no iPhone:</b> instale o aplicativo na tela de início e ative as notificações.'}</span>
+    <button class="btn peq prim" data-av-abre>${PUSH_OK ? 'Ativar' : 'Como fazer'}</button><button class="btn peq" data-av-dispensa>Agora não</button></div>`;
+}
+
 // ---------------- etapa do projeto ----------------
 function janelaEtapa(projId, e) {
   const nova = !e, n = nova ? etapasDe(projId).length + 1 : numEtapa(projId, e.id); e = e || { nome: '', inicio: '', fim: '' };
@@ -2438,7 +2517,8 @@ $('#btnEu').onclick = e => { e.stopPropagation(); const p = $('#popEu'), ag = S.
     : `<button id="agCon">📅 ${ag.erro ? 'Reconectar' : 'Conectar'} Google Agenda</button>${ag.erro ? `<div style="color:var(--red);border:0">${esc(ag.erro)}</div>` : ''}<hr style="border:0;border-top:1px solid var(--line);margin:4px 0">`;
   const tm = temaEscolhido();
   const temaHtml = `<div style="border-bottom:0;margin:0;padding-bottom:4px">Aparência</div><div class="tema-op">${[['claro', '☀️ Claro'], ['escuro', '🌙 Escuro'], ['auto', '🖥 Automático']].map(([k, n]) => `<button data-tema-op="${k}" class="${tm === k ? 'ativo' : ''}">${n}</button>`).join('')}</div><hr style="border:0;border-top:1px solid var(--line);margin:6px 0">`;
-  p.innerHTML = `<div>${esc(S.me.nome)}<br>${esc(S.me.email)}${S.me.gestor ? '<br><b>Gestor</b>' : ''}</div>${temaHtml}${agHtml}<button id="sair">Sair</button>`;
+  p.innerHTML = `<div>${esc(S.me.nome)}<br>${esc(S.me.email)}${S.me.gestor ? '<br><b>Gestor</b>' : ''}</div>${temaHtml}<button id="avisosBt">🔔 Avisos e aplicativo no celular</button><hr style="border:0;border-top:1px solid var(--line);margin:4px 0">${agHtml}<button id="sair">Sair</button>`;
+  $('#avisosBt').onclick = () => { p.classList.add('oculto'); janelaAvisos(); };
   p.querySelectorAll('[data-tema-op]').forEach(b => b.onclick = ev => { ev.stopPropagation(); aplicaTema(b.dataset.temaOp); salvaPref('tema', b.dataset.temaOp); p.querySelectorAll('[data-tema-op]').forEach(x => x.classList.toggle('ativo', x === b)); });
   p.classList.toggle('oculto'); $('#sair').onclick = async () => { await fetch('/api/logout', { method: 'POST' }); location.href = '/login'; };
   const con = $('#agCon'); if (con) con.onclick = () => { location.href = '/api/google/conectar'; };
@@ -2513,6 +2593,8 @@ main.addEventListener('click', e => {
   const gd = e.target.closest('[data-g-dt]'); if (gd) { gEscolheData(gd); return; }
   const gn = e.target.closest('[data-g-nova]'); if (gn) { const [pid, eid] = gn.dataset.gNova.split(':'); janelaTarefa(null, { projetoId: +pid, etapaId: eid ? +eid : null }); return; }
   if (e.target.closest('[data-designa]')) return;
+  if (e.target.closest('[data-av-abre]')) { janelaAvisos(); return; }
+  if (e.target.closest('[data-av-dispensa]')) { localSet('pushDispensado', '1'); desenha(); toast('Tudo bem. Para ligar depois: menu da sua conta → Avisos e aplicativo no celular.'); return; }
   if (e.target.closest('[data-dispensa-agenda]')) { localSet('agendaDispensada', '1'); desenha(); toast('Você pode conectar depois pelo menu da sua conta (canto superior direito).'); return; }
   const ne = e.target.closest('[data-nova-etapa]'); if (ne) { e.preventDefault(); janelaEtapa(+ne.dataset.novaEtapa); return; }
   const ee = e.target.closest('[data-edita-etapa]'); if (ee) { e.preventDefault(); const et = etapasDe(S.projetoSel).find(x => x.id === +ee.dataset.editaEtapa); if (et) janelaEtapa(S.projetoSel, et); return; }
@@ -2585,7 +2667,11 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) reca
     indisponivel: ['A integração com o Google Agenda ainda não foi configurada no servidor.', true], erro: [u.get('msg') || 'Não foi possível conectar o Google Agenda.', true] }[a];
   if (msg) setTimeout(() => toast(msg[0], msg[1]), 300);
 })();
-recarrega();
+recarrega().then(() => {
+  const t = +new URLSearchParams(location.search).get('t');
+  if (t) { history.replaceState(null, '', '/'); const x = S.tarefas.find(y => y.id === t); if (x) janelaTarefa(x); else toast('Esta tarefa não está mais disponível para você.', true); }
+  pushSincroniza();
+});
 </script>
 </body>
 </html>

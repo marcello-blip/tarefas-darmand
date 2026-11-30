@@ -177,3 +177,17 @@ O cronograma (Tarefas → Cronograma, e dentro de cada projeto) é uma tabela à
 - **Importação cria as etapas que faltam:** se a coluna Etapa cita uma etapa que o projeto não tem, ela é criada na hora (para quem é dono do projeto), na ordem em que aparece na planilha.
 - **Importação atualiza em vez de duplicar:** tarefa com o mesmo título já existente no projeto é atualizada só no que a linha informa (etapa, responsável, prazo…); o resto fica como está. Dá para escolher "pular" ou "criar outra igual".
 - **Ponto zero:** a linha do tempo começa na primeira data que existe (tarefa ou etapa), com um dia de folga, sem semanas vazias antes. Sem nenhuma data, começa no início do projeto, ou hoje. Ao abrir, mostra o começo; só rola sozinha até hoje quando hoje está fora da primeira tela.
+
+## Avisos no celular (notificações) e aplicativo instalável
+
+O sistema pode ser instalado como aplicativo (ícone na tela do celular ou do computador) e manda notificações, mesmo fechado.
+
+- **Como a pessoa liga:** menu da conta → **Avisos e aplicativo no celular** → **Ativar notificações neste aparelho** (uma vez por aparelho). No iPhone, antes é preciso instalar: Safari → Compartilhar → Adicionar à Tela de Início, e ativar pelo aplicativo.
+- **O que chega** (cada pessoa liga e desliga o que quiser):
+  - **Resumo da manhã**, às 7h30: reuniões do dia, tarefas de hoje, lembretes, atrasadas e o que espera aprovação. Não sai quando não há nada.
+  - **O que vence hoje**, às 15h.
+  - **Reunião chegando**, uns 15 minutos antes (para quem ligou o Google Agenda); tocar no aviso abre o Meet.
+  - **Tarefa nova para mim**, na hora; várias de uma vez (importação) viram um aviso só. Tocar abre a tarefa.
+- **Sem configuração no Railway:** as chaves do servidor são criadas na primeira subida e ficam na tabela `config`. Arquivos: `avisos.js` (servidor), `public/sw.js` (receptor) e `public/manifest.webmanifest` (aplicativo).
+- Cada aviso sai uma vez só (tabela `avisos_enviados`), mesmo se o servidor reiniciar. Aparelho que desinstala ou bloqueia é retirado da lista sozinho.
+- Teste no computador: `PUSH_FALSO=1 npm run dev` guarda os avisos em `/dev/push/log` em vez de enviar.

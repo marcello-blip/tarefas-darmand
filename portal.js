@@ -11,7 +11,7 @@ const path = require('path');
 const COLS = new Set(['lojas', 'vendas', 'analise', 'base', 'ano', 'metas', 'ecommerce', 'estoque', 'mov', 'gerentes', 'recados', 'leituras', 'perfis', 'equipe']);
 const UPSERT = `INSERT INTO docs(col,id,data) VALUES($1,$2,$3) ON CONFLICT (col,id) DO UPDATE SET data=EXCLUDED.data, version=docs.version+1, updated_at=now()`;
 
-module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin, dominio, iguais, agenda, hojeSP }) {
+module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin, dominio, iguais, agenda, hojeSP, avisos }) {
   // os dados das lojas (tabela docs) ficam no banco próprio; "origem" é de onde vem a cópia única do portal antigo: { ids(col), doc(col, id), usuarios() }
   const dpool = pool;
   const INGEST_TOKEN = process.env.INGEST_TOKEN || '';
@@ -142,6 +142,7 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
         VALUES ($1,$2,$3,$4,3,'afazer',$5,$6) RETURNING id`, [d.titulo.slice(0, 160), `Comunicado da matriz:\n\n${d.texto}`.slice(0, 5000), email, autor, d.acao.prazo || null, 'recado:' + id]);
       await pool.query('INSERT INTO comentarios (tarefa_id, autor, tipo, texto) VALUES ($1,$2,$3,$4)', [r.rows[0].id, autor, 'evento', 'criou a tarefa a partir de um comunicado da matriz']);
       if (agenda) agenda.tarefa(r.rows[0].id);
+      if (avisos) avisos.tarefaNova({ id: r.rows[0].id, titulo: d.titulo, prazo: d.acao.prazo || null }, [email], autor);
       n++;
     }
     return n;
@@ -313,13 +314,14 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
   // ---------- Admin → Pessoas e acessos (só o administrador geral) ----------
   app.get('/api/acessos', pauth, soGeral, async (req, res) => {
     const [ps, ger, lojas] = await Promise.all([pool.query('SELECT * FROM pessoas ORDER BY nome'), leCol('gerentes'), leCol('lojas')]);
-    const vinc = new Map(ger.map(g => [g.id, g.data]));
+    const vinc = new Map(ger.map(g => [g.id, g.data])), comAviso = new Map();
+    try { for (const x of (await pool.query('SELECT email FROM push_inscricoes')).rows) comAviso.set(x.email, (comAviso.get(x.email) || 0) + 1); } catch { /* tabela ainda não criada */ }
     res.json({ dados: await temDados(),
       lojas: lojas.sort((a, b) => (a.data.ordem || 99) - (b.data.ordem || 99)).map(l => ({ id: l.id, nome: l.data.nome || l.id })),
       pessoas: ps.rows.map(p => {
         const v = vinc.get(p.email) || null, a = calcula(p, v);
         return { email: p.email, nome: p.nome, foto: p.foto || '', cargo: p.cargo || '', area: p.area || '', ativo: p.ativo, fixo: isAdmin(p.email), gestor: isAdmin(p.email) || p.papel === 'gestor',
-          ultimoAcesso: p.ultimo_acesso ? new Date(p.ultimo_acesso).getTime() : null, nivel: a.nivel, modulos: a.modulos, loja: a.lojas === 'todas' ? 'todas' : (a.lojas[0] || null) };
+          ultimoAcesso: p.ultimo_acesso ? new Date(p.ultimo_acesso).getTime() : null, avisos: comAviso.get(p.email) || 0, nivel: a.nivel, modulos: a.modulos, loja: a.lojas === 'todas' ? 'todas' : (a.lojas[0] || null) };
       }) });
   });
   app.put('/api/acessos/:email', pauth, soGeral, express.json({ limit: '10kb' }), async (req, res) => {

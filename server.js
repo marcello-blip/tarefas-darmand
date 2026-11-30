@@ -129,6 +129,7 @@ async function initDb() {
     criado_em timestamptz NOT NULL DEFAULT now())`);
   await agenda.init();
   await portal.init();
+  await avisos.init();
   // teste no computador: carrega os dados das lojas de uma pasta (a exportação da tarefa diária) e vincula gerentes de teste
   if (DEV && process.env.PORTAL_SEMENTE) {
     const n = await portal.semeia(process.env.PORTAL_SEMENTE.split(';').filter(Boolean));
@@ -215,6 +216,9 @@ app.get('/marca/:arq', (req, res) => {
   res.set('Cache-Control', 'public, max-age=86400').sendFile(path.join(__dirname, 'public', 'marca', req.params.arq), e => { if (e) res.status(404).end(); });
 });
 app.get('/favicon.ico', (req, res) => res.redirect(301, '/marca/icone-64.png'));
+// aplicativo instalável: descrição do app e o receptor das notificações (precisa ficar na raiz para valer para o site todo)
+app.get('/manifest.webmanifest', (req, res) => res.set('Cache-Control', 'public, max-age=3600').type('application/manifest+json').sendFile(path.join(__dirname, 'public', 'manifest.webmanifest')));
+app.get('/sw.js', (req, res) => res.set('Cache-Control', 'no-cache').set('Service-Worker-Allowed', '/').type('application/javascript').sendFile(path.join(__dirname, 'public', 'sw.js')));
 
 // ---------- login ----------
 async function abreSessao(req, res, email, nome, foto) {
@@ -268,6 +272,9 @@ async function auth(req, res, next) {
 }
 const soGestor = (req, res, next) => req.gestor ? next() : res.status(403).json({ erro: 'Só gestores podem fazer isso.' });
 
+// ---------- avisos no celular (notificações) ----------
+const avisos = require('./avisos')({ app, express, pool, auth, agenda, appUrl: APP_URL, dev: DEV });
+
 // ---------- módulos do portal (vendas, produto, pessoas) ----------
 // Mudança do portal antigo: a cópia única busca os dados pelo próprio portal (HTTPS), com o mesmo token da tarefa diária.
 // PORTAL_ORIGEM_URL troca o endereço de origem; vazio ("") desliga a cópia.
@@ -285,7 +292,7 @@ const origemPortal = ORIGEM_URL && process.env.INGEST_TOKEN && (process.env.DATA
     usuarios: () => pega('/api/ingest/usuarios'), // null enquanto o portal antigo não tiver as rotas de cópia
   };
 })() : null;
-const portal = require('./portal')({ app, express, pool, origem: origemPortal, auth, isAdmin: isAdminFixo, dominio: ALLOWED_DOMAIN, iguais, agenda, hojeSP });
+const portal = require('./portal')({ app, express, pool, origem: origemPortal, auth, isAdmin: isAdminFixo, dominio: ALLOWED_DOMAIN, iguais, agenda, hojeSP, avisos });
 
 // ---------- página ----------
 app.get('/', auth, (req, res) => res.set('Cache-Control', 'no-store').sendFile(path.join(__dirname, 'public', 'app.html')));
@@ -698,6 +705,7 @@ app.post('/api/tarefas', auth, express.json({ limit: '50kb' }), async (req, res)
   await registraEvento(t.id, req.email, `criou a tarefa (prazo: ${brData(d.prazo)}${d.recorrencia ? ', repete: ' + RECORRENCIAS[d.recorrencia].toLowerCase() : ''})`);
   if (parts.length) await registraEvento(t.id, req.email, `tarefa cooperativa com ${(await Promise.all(parts.map(nomeDe))).join(', ')}`);
   agenda.tarefa(t.id);
+  if (t.status !== 'concluida') avisos.tarefaNova(t, [t.responsavel, ...parts], req.email);
   res.json(tarefaOut(t, 0, parts));
 });
 
@@ -743,12 +751,12 @@ app.put('/api/tarefas/:id', auth, express.json({ limit: '50kb' }), async (req, r
   let proxima = null;
   if (n.status === 'concluida' && t.status !== 'concluida') proxima = await proximaOcorrencia({ ...t, ...n, id }, req.email);
   if (n.prazo !== fmtData(t.prazo)) await registraEvento(id, req.email, `mudou o prazo de ${brData(fmtData(t.prazo))} para ${brData(n.prazo)}`);
-  if (n.responsavel !== t.responsavel) await registraEvento(id, req.email, `passou a tarefa de ${await nomeDe(t.responsavel)} para ${await nomeDe(n.responsavel)}`);
+  if (n.responsavel !== t.responsavel) { await registraEvento(id, req.email, `passou a tarefa de ${await nomeDe(t.responsavel)} para ${await nomeDe(n.responsavel)}`); if (n.status !== 'concluida') avisos.tarefaNova({ id, titulo: n.titulo, prazo: n.prazo }, [n.responsavel], req.email); }
   if (n.prioridade !== t.prioridade) await registraEvento(id, req.email, `mudou a prioridade para ${PRIORIDADE_NOME[n.prioridade]}`);
   if (partsDepois.join(',') !== partsAntes.join(',')) {
     await gravaParticipantes(id, partsDepois);
     const entrou = partsDepois.filter(e => !partsAntes.includes(e)), saiu = partsAntes.filter(e => !partsDepois.includes(e));
-    if (entrou.length) await registraEvento(id, req.email, `adicionou como participante: ${(await Promise.all(entrou.map(nomeDe))).join(', ')}`);
+    if (entrou.length) { await registraEvento(id, req.email, `adicionou como participante: ${(await Promise.all(entrou.map(nomeDe))).join(', ')}`); if (n.status !== 'concluida') avisos.tarefaNova({ id, titulo: n.titulo, prazo: n.prazo }, entrou, req.email); }
     if (saiu.length) await registraEvento(id, req.email, `tirou dos participantes: ${(await Promise.all(saiu.map(nomeDe))).join(', ')}`);
   }
   agenda.tarefa(id);
@@ -885,4 +893,4 @@ app.use((err, req, res, next) => {
 });
 process.on('unhandledRejection', e => console.error('promessa rejeitada sem tratamento:', e));
 
-initDb().then(() => app.listen(PORT, () => { (function copia(n) { portal.importaDoPortal().catch(e => { portal.estado.importacao = 'falhou: ' + e.message; console.error('Portal: a cópia do portal antigo falhou:', e.message); if (n < 15) setTimeout(() => copia(n + 1), 120000).unref(); }); })(1); console.log(`Gestão de Tarefas no ar na porta ${PORT}${DEV ? ' (modo de teste: http://localhost:' + PORT + '/login)' : ''}`); })).catch(e => { console.error(e); process.exit(1); });
+initDb().then(() => app.listen(PORT, () => { avisos.inicia(); (function copia(n) { portal.importaDoPortal().catch(e => { portal.estado.importacao = 'falhou: ' + e.message; console.error('Portal: a cópia do portal antigo falhou:', e.message); if (n < 15) setTimeout(() => copia(n + 1), 120000).unref(); }); })(1); console.log(`Gestão de Tarefas no ar na porta ${PORT}${DEV ? ' (modo de teste: http://localhost:' + PORT + '/login)' : ''}`); })).catch(e => { console.error(e); process.exit(1); });
