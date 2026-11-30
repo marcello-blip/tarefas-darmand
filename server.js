@@ -499,6 +499,25 @@ app.put('/api/projetos/:id', auth, express.json({ limit: '20kb' }), async (req, 
   if (d.nome !== p.nome) for (const t of (await pool.query('SELECT id FROM tarefas WHERE projeto_id=$1', [id])).rows) agenda.tarefa(t.id); // nome do projeto aparece no evento
   res.json({ ok: true });
 });
+// excluir o projeto inteiro (etapas, membros e tarefas) ou só as tarefas dele (?so=tarefas). Só os donos. Não tem volta.
+app.delete('/api/projetos/:id', auth, async (req, res) => {
+  const id = parseInt(req.params.id, 10), papel = await papelNo(id, req.email);
+  if (!papel) return res.status(404).json({ erro: 'Projeto não encontrado.' });
+  if (papel !== 'dono') return res.status(403).json({ erro: 'Só os donos do projeto podem excluí-lo ou apagar as tarefas dele.' });
+  const soTarefas = req.query.so === 'tarefas';
+  const ts = (await pool.query('SELECT id FROM tarefas WHERE projeto_id=$1', [id])).rows.map(x => x.id);
+  for (const tid of ts) { await pool.query('DELETE FROM comentarios WHERE tarefa_id=$1', [tid]); await pool.query('DELETE FROM tarefa_participantes WHERE tarefa_id=$1', [tid]); }
+  await pool.query('DELETE FROM tarefas WHERE projeto_id=$1', [id]);
+  for (const tid of ts) agenda.tarefa(tid); // tira os eventos da agenda
+  if (!soTarefas) {
+    await pool.query('DELETE FROM projeto_etapas WHERE projeto_id=$1', [id]);
+    await pool.query('DELETE FROM projeto_membros WHERE projeto_id=$1', [id]);
+    await pool.query('DELETE FROM projetos WHERE id=$1', [id]);
+  }
+  console.log(soTarefas ? 'Projeto esvaziado' : 'Projeto excluído', id, 'por', req.email, `${ts.length} tarefas`);
+  res.json({ ok: true, tarefas: ts.length });
+});
+
 // ---------- etapas do projeto ----------
 function validaEtapa(b, ant) {
   const o = { nome: ant.nome, inicio: fmtData(ant.inicio), fim: fmtData(ant.fim) };

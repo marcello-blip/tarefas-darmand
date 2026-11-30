@@ -170,3 +170,9 @@ O cronograma (Tarefas → Cronograma, e dentro de cada projeto) é uma tabela à
 - **Nomes inteiros:** o nome da tarefa quebra em mais linhas em vez de ser cortado, e a coluna pode ser alargada arrastando a divisória do cabeçalho.
 - **Editar ali mesmo** (quem criou a tarefa, o dono do projeto ou um gestor): arrastar a barra muda as datas, puxar as pontas muda início ou prazo (as datas novas aparecem ao lado do cursor), clicar na data abre o calendário, e "Quem" troca o responsável.
 - **Escalas:** Dias, Semanas e Meses.
+
+## Excluir projeto e reimportar sem duplicar
+
+- **Editar projeto → "Apagar as tarefas ou excluir o projeto"** (só donos): apaga todas as tarefas do projeto (o projeto, as etapas e os membros continuam) ou exclui o projeto inteiro. Pede dois cliques e não tem volta.
+- **Importação cria as etapas que faltam:** se a coluna Etapa cita uma etapa que o projeto não tem, ela é criada na hora (para quem é dono do projeto), na ordem em que aparece na planilha.
+- **Importação atualiza em vez de duplicar:** tarefa com o mesmo título já existente no projeto é atualizada só no que a linha informa (etapa, responsável, prazo…); o resto fica como está. Dá para escolher "pular" ou "criar outra igual".
