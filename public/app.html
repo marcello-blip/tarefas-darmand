@@ -1071,12 +1071,17 @@ function desenha() {
   desenhaCasca();
   if (modAtual().portal) { mostraPortal(); return; }
   $('#portalBox').classList.add('oculto'); $('#main').classList.remove('oculto'); $('#casca').classList.remove('no-portal');
-  const g = $('.gantt'); if (g) S.gScroll = g.scrollLeft;
+  const g = $('.gantt'); if (g && S.gScroll != null) S.gScroll = g.scrollLeft; // guarda a rolagem entre redesenhos; quem zerou S.gScroll quer voltar ao começo
   $('#main').innerHTML = { inicio: vInicio, tarefas: vTarefas, cronograma: vCronograma, prazos: vPrazos, projetos: () => S.projetoSel ? vProjeto() : vProjetos(), equipe: vEquipe, acessos: vAcessos }[S.vista]();
   const g2 = $('.gantt');
   if (g2) { if (S.gScroll == null) rolaHoje(); else g2.scrollLeft = S.gScroll; }
 }
-function rolaHoje() { const g = $('.gantt'), h = g && g.querySelector('.g-hoje'); if (h) { g.scrollLeft = Math.max(0, parseFloat(h.style.left) - 150); S.gScroll = g.scrollLeft; } }
+// ao abrir, o cronograma mostra o começo (ponto zero); só rola sozinho até hoje se hoje estiver fora da primeira tela. O botão Hoje sempre rola.
+function rolaHoje(forca) {
+  const g = $('.gantt'), h = g && g.querySelector('.g-hoje'); if (!g) return;
+  const xh = h ? parseFloat(h.style.left) : null, visivel = g.clientWidth - (parseFloat(getComputedStyle(g).getPropertyValue('--gw')) || 440);
+  g.scrollLeft = xh == null ? 0 : (forca || xh > visivel - 120) ? Math.max(0, xh - 150) : 0; S.gScroll = g.scrollLeft;
+}
 
 // ---------------- cronograma (Gantt) ----------------
 const datasT = t => { const i = t.inicio || t.prazo, f = t.prazo || t.inicio; return i ? [i, f] : null; };
@@ -1092,15 +1097,22 @@ const gTodosBtns = () => `<button class="btn peq" data-g-todos="fechar" title="F
 function gantt(ts, agrupar, opts = {}) {
   if (!PXDIA[S.g.escala]) S.g.escala = 'semanas';
   const px = PXDIA[S.g.escala], h = hoje();
-  // intervalo: cobre todas as barras, com folga, e pelo menos de 2 semanas antes a 6 semanas depois de hoje
-  let ini = somaDias(h, -14), fim = somaDias(h, 42);
-  for (const t of ts) { const d = datasT(t); if (d) { if (d[0] < ini) ini = d[0]; if (d[1] > fim) fim = d[1]; } }
   const projsVis = agrupar === 'projeto' ? S.projetos.filter(p => ts.some(t => t.projetoId === p.id) || opts.projetos?.includes(p.id)) : [];
   const etsVis = agrupar === 'etapa' ? etapasDe(opts.projetoId) : projsVis.flatMap(p => p.etapas || []);
-  for (const p of [...projsVis.map(p => ({ inicio: p.inicio, fim: p.fim })), ...etsVis]) { if (p.inicio && p.inicio < ini) ini = p.inicio; if (p.fim && p.fim > fim) fim = p.fim; }
-  ini = somaDias(ini, -3); fim = somaDias(fim, 10);
-  // começa num domingo para as semanas ficarem alinhadas
-  const d0 = new Date(ini + 'T12:00'); ini = somaDias(ini, -d0.getDay());
+  const projs = agrupar === 'etapa' ? [projeto(opts.projetoId)].filter(Boolean) : projsVis;
+  // ponto zero: a linha do tempo começa na primeira data que existe (tarefa ou etapa), sem dias vazios antes.
+  // Sem nenhuma data ainda, começa no início do projeto; sem isso, hoje.
+  const dts = [];
+  for (const t of ts) { const d = datasT(t); if (d) dts.push(d[0], d[1]); }
+  for (const e of etsVis) { if (e.inicio) dts.push(e.inicio); if (e.fim) dts.push(e.fim); }
+  if (!dts.length) for (const p of projs) if (p.inicio) dts.push(p.inicio);
+  dts.sort();
+  let ini = dts[0] || h, fim = dts[dts.length - 1] || h;
+  for (const p of projs) if (p.fim && p.fim > fim) fim = p.fim; // o fim previsto do projeto entra
+  if (h > fim && h <= somaDias(fim, 45)) fim = h;               // hoje aparece quando o trabalho passou há pouco
+  ini = somaDias(ini, -1); fim = somaDias(fim, 7);              // um dia de respiro antes, uma semana depois
+  // largura mínima, para a linha do tempo não ficar um toco quando há poucas datas
+  const minDias = { semanas: 42, sem: 98, meses: 240 }[S.g.escala]; if (difDias(ini, fim) + 1 < minDias) fim = somaDias(ini, minDias - 1);
   const nd = difDias(ini, fim) + 1, W = nd * px, x = s => difDias(ini, s) * px;
   // cabeçalho (meses e dias) e fundo de cada linha (fins de semana, viradas de mês, hoje)
   let meses = '', dias = '', fundo = '';
@@ -2512,7 +2524,7 @@ main.addEventListener('click', e => {
   const ap = e.target.closest('[data-abre-proj]'); if (ap) { S.vista = 'projetos'; S.projetoSel = +ap.dataset.abreProj; S.gScroll = null; desenha(); window.scrollTo(0, 0); return; }
   if (e.target.closest('[data-voltar-proj]')) { S.projetoSel = null; desenha(); return; }
   const esc_ = e.target.closest('[data-escala]'); if (esc_) { S.g.escala = esc_.dataset.escala; localSet('escala', S.g.escala); S.gScroll = null; desenha(); return; }
-  if (e.target.closest('[data-g-hoje]')) { rolaHoje(); return; }
+  if (e.target.closest('[data-g-hoje]')) { const g = $('.gantt'); if (g && !g.querySelector('.g-hoje')) toast('Hoje está fora do período deste cronograma.'); rolaHoje(true); return; }
   const sd = e.target.closest('[data-sem-data]');
   if (sd) {
     const t = S.tarefas.find(x => x.id === +sd.dataset.semData), pista = sd.closest('[data-pista]');
