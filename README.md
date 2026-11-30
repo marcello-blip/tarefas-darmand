@@ -191,3 +191,10 @@ O sistema pode ser instalado como aplicativo (ícone na tela do celular ou do co
 - **Sem configuração no Railway:** as chaves do servidor são criadas na primeira subida e ficam na tabela `config`. Arquivos: `avisos.js` (servidor), `public/sw.js` (receptor) e `public/manifest.webmanifest` (aplicativo).
 - Cada aviso sai uma vez só (tabela `avisos_enviados`), mesmo se o servidor reiniciar. Aparelho que desinstala ou bloqueia é retirado da lista sozinho.
 - Teste no computador: `PUSH_FALSO=1 npm run dev` guarda os avisos em `/dev/push/log` em vez de enviar.
+
+## Checklist (comunicado e tarefa)
+
+- **No comunicado:** ao marcar "Exigir ação", aparece o campo **Checklist** (um item por linha). Cada gerente recebe a tarefa com esses itens e vai marcando o que já fez.
+- **Acompanhamento:** no card do comunicado, cada loja mostra "3/5 feitos", e "Ver o checklist loja por loja" abre a tabela item × loja. O ✓ mostra quem marcou e quando (o respaldo).
+- **Na tarefa:** quem faz (responsável e participantes) marca os itens; cada marcação entra no histórico com nome e hora. Ao marcar o primeiro, a tarefa vai para "Fazendo"; quando quem faz marca o último, vai para "Aguardando aprovação" de quem pediu. Depois de aprovada, ninguém além de quem pediu desmarca.
+- Quem criou a tarefa (ou o dono do projeto, ou um gestor) inclui, tira e renomeia itens. Toda tarefa pode ter checklist, não só as de comunicado; a próxima vez de uma tarefa que se repete vem com o checklist desmarcado.

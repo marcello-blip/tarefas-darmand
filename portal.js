@@ -141,6 +141,7 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
       const r = await pool.query(`INSERT INTO tarefas (titulo, descricao, responsavel, criado_por, prioridade, status, prazo, origem)
         VALUES ($1,$2,$3,$4,3,'afazer',$5,$6) RETURNING id`, [d.titulo.slice(0, 160), `Comunicado da matriz:\n\n${d.texto}`.slice(0, 5000), email, autor, d.acao.prazo || null, 'recado:' + id]);
       await pool.query('INSERT INTO comentarios (tarefa_id, autor, tipo, texto) VALUES ($1,$2,$3,$4)', [r.rows[0].id, autor, 'evento', 'criou a tarefa a partir de um comunicado da matriz']);
+      for (const [k, tx] of (d.acao.itens || []).entries()) await pool.query('INSERT INTO tarefa_itens (tarefa_id, texto, ordem) VALUES ($1,$2,$3)', [r.rows[0].id, tx, k + 1]);
       if (agenda) agenda.tarefa(r.rows[0].id);
       if (avisos) avisos.tarefaNova({ id: r.rows[0].id, titulo: d.titulo, prazo: d.acao.prazo || null }, [email], autor);
       n++;
@@ -152,9 +153,12 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
     const com = docs.filter(d => d.data && d.data.acao); if (!com.length) return docs;
     const [ger, ts] = await Promise.all([leCol('gerentes'), pool.query("SELECT id, responsavel, status, prazo, concluida_em, origem FROM tarefas WHERE origem LIKE 'recado:%'")]);
     const loja = Object.fromEntries(ger.map(g => [g.id, g.data && g.data.loja]));
+    // itens do checklist de cada tarefa, com quem marcou e quando
+    const its = new Map(); try { for (const x of (await pool.query('SELECT * FROM tarefa_itens ORDER BY ordem, id')).rows) { if (!its.has(x.tarefa_id)) its.set(x.tarefa_id, []); its.get(x.tarefa_id).push(x); } } catch { /* tabela ainda não criada */ }
     for (const d of com) {
       const meus = ts.rows.filter(t => t.origem === 'recado:' + d.id);
-      const item = async t => ({ tarefa: t.id, email: t.responsavel, nome: await nomeDe(t.responsavel), loja: loja[t.responsavel] || null, status: t.status, prazo: fmtData(t.prazo), concluidaEm: t.concluida_em ? new Date(t.concluida_em).getTime() : null });
+      const item = async t => ({ tarefa: t.id, email: t.responsavel, nome: await nomeDe(t.responsavel), loja: loja[t.responsavel] || null, status: t.status, prazo: fmtData(t.prazo), concluidaEm: t.concluida_em ? new Date(t.concluida_em).getTime() : null,
+        itens: await Promise.all((its.get(t.id) || []).map(async x => ({ texto: x.texto, feito: !!x.feito_em, feitoEm: x.feito_em ? new Date(x.feito_em).getTime() : null, feitoPor: x.feito_por ? await nomeDe(x.feito_por) : null }))) });
       d.data = { ...d.data, acomp: req.admin ? await Promise.all(meus.map(item)) : await Promise.all(meus.filter(t => t.responsavel === req.email).map(item)) };
     }
     return docs;
@@ -188,7 +192,7 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
     const r = await dpool.query('SELECT col, max(updated_at) AS t, count(*) AS n FROM docs GROUP BY col');
     const o = Object.fromEntries(r.rows.map(x => [x.col, `${new Date(x.t).getTime()}:${+x.n}`]));
     // o andamento das tarefas de comunicado também conta como mudança nos comunicados
-    const t = await pool.query("SELECT max(atualizado_em) AS t, count(*) AS n FROM tarefas WHERE origem LIKE 'recado:%'");
+    const t = await pool.query("SELECT max(atualizado_em) AS t, count(*) AS n FROM tarefas WHERE origem LIKE 'recado:%'"); // (marcar um item do checklist também atualiza a tarefa)
     if (t.rows[0] && +t.rows[0].n) o.recados = (o.recados || '0:0') + `:${new Date(t.rows[0].t).getTime()}:${+t.rows[0].n}`;
     res.json(o);
   });
@@ -263,7 +267,9 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
       if (b.acao) {
         const prazo = b.acao.prazo ? String(b.acao.prazo) : null;
         if (prazo && (!dataOk(prazo) || prazo < hojeSP())) return res.status(400).json({ erro: 'O prazo da ação tem de ser hoje ou depois.' });
-        data.acao = { prazo };
+        // checklist: cada gerente recebe a tarefa com estes itens e vai marcando o que já fez
+        const itens = (Array.isArray(b.acao.itens) ? b.acao.itens : []).map(x => String(x == null ? '' : x).replace(/\s+/g, ' ').trim().slice(0, 200)).filter(Boolean).slice(0, 30);
+        data.acao = { prazo, ...(itens.length ? { itens } : {}) };
       }
     }
     await dpool.query('INSERT INTO docs(col,id,data) VALUES($1,$2,$3)', [col, id, J(data)]);
@@ -277,7 +283,7 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
       for (const l of (await leCol('leituras')).filter(x => x.data && x.data.recado === id)) await dpool.query("DELETE FROM docs WHERE col='leituras' AND id=$1", [l.id]); // apaga junto quem marcou ciente
       // as tarefas que ninguém começou saem junto; as que já andaram ficam no histórico de quem fez
       for (const t of (await tarefasDoRecado(id)).filter(t => t.status === 'afazer')) {
-        await pool.query('DELETE FROM comentarios WHERE tarefa_id=$1', [t.id]); await pool.query('DELETE FROM tarefa_participantes WHERE tarefa_id=$1', [t.id]); await pool.query('DELETE FROM tarefas WHERE id=$1', [t.id]);
+        await pool.query('DELETE FROM comentarios WHERE tarefa_id=$1', [t.id]); await pool.query('DELETE FROM tarefa_participantes WHERE tarefa_id=$1', [t.id]); await pool.query('DELETE FROM tarefa_itens WHERE tarefa_id=$1', [t.id]); await pool.query('DELETE FROM tarefas WHERE id=$1', [t.id]);
         if (agenda) agenda.tarefa(t.id);
       }
     }

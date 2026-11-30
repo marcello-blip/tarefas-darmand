@@ -123,6 +123,10 @@ async function initDb() {
     for (const e of membros) if (!donos.includes(e)) await pool.query('INSERT INTO projeto_membros (projeto_id, email, papel, adicionado_por) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING', [p.id, e, 'membro', 'migração']);
   }
   await pool.query('CREATE TABLE IF NOT EXISTS tarefa_participantes (tarefa_id integer NOT NULL, email text NOT NULL, PRIMARY KEY (tarefa_id, email))');
+  // checklist da tarefa: cada item guarda quem marcou e quando (o respaldo do que foi feito)
+  await pool.query(`CREATE TABLE IF NOT EXISTS tarefa_itens (
+    id serial PRIMARY KEY, tarefa_id integer NOT NULL, texto text NOT NULL, ordem integer NOT NULL DEFAULT 0, feito_em timestamptz, feito_por text,
+    criado_em timestamptz NOT NULL DEFAULT now())`);
   // etapas de um projeto (subprojetos): Etapa 1, Etapa 2… cada tarefa do projeto pode ficar numa etapa
   await pool.query(`CREATE TABLE IF NOT EXISTS projeto_etapas (
     id serial PRIMARY KEY, projeto_id integer NOT NULL, nome text NOT NULL, ordem integer NOT NULL DEFAULT 0, inicio date, fim date,
@@ -146,6 +150,12 @@ async function papelNo(projetoId, email) { if (!projetoId || !email) return null
 // tarefa cooperativa: participantes além do responsável (aparece no painel e na agenda de todos)
 async function participantesDe(id) { const r = await pool.query('SELECT email FROM tarefa_participantes WHERE tarefa_id=$1 ORDER BY email', [id]); return r.rows.map(x => x.email); }
 async function mapaParticipantes() { const r = await pool.query('SELECT tarefa_id, email FROM tarefa_participantes ORDER BY email'); const m = new Map(); for (const x of r.rows) { if (!m.has(x.tarefa_id)) m.set(x.tarefa_id, []); m.get(x.tarefa_id).push(x.email); } return m; }
+// ---------- checklist da tarefa ----------
+const itemOut = x => ({ id: x.id, texto: x.texto, feito: !!x.feito_em, feitoEm: ms(x.feito_em), feitoPor: x.feito_por || null });
+async function itensDe(id) { return (await pool.query('SELECT * FROM tarefa_itens WHERE tarefa_id=$1 ORDER BY ordem, id', [id])).rows; }
+async function mapaItens() { const r = await pool.query('SELECT * FROM tarefa_itens ORDER BY ordem, id'); const m = new Map(); for (const x of r.rows) { if (!m.has(x.tarefa_id)) m.set(x.tarefa_id, []); m.get(x.tarefa_id).push(x); } return m; }
+const limpaItens = v => (Array.isArray(v) ? v : []).map(x => String(x == null ? '' : x).replace(/\s+/g, ' ').trim().slice(0, 200)).filter(Boolean).slice(0, 50);
+async function gravaItens(id, textos) { const ini = (await pool.query('SELECT count(*) AS n FROM tarefa_itens WHERE tarefa_id=$1', [id])).rows[0].n; for (const [i, t] of textos.entries()) await pool.query('INSERT INTO tarefa_itens (tarefa_id, texto, ordem) VALUES ($1,$2,$3)', [id, t, +ini + i + 1]); }
 async function gravaParticipantes(id, lista) {
   await pool.query('DELETE FROM tarefa_participantes WHERE tarefa_id=$1', [id]);
   for (const e of lista) await pool.query('INSERT INTO tarefa_participantes (tarefa_id, email) VALUES ($1,$2)', [id, e]);
@@ -184,12 +194,13 @@ const fmtData = v => { if (v == null) return null; if (v instanceof Date) return
 const brData = v => v ? v.split('-').reverse().join('/') : 'sem prazo';
 const emailOk = e => /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(String(e || ''));
 
-function tarefaOut(t, nComent, parts) {
+function tarefaOut(t, nComent, parts, itens) {
   return {
     id: t.id, titulo: t.titulo, descricao: t.descricao || '', responsavel: t.responsavel || null, criadoPor: t.criado_por,
     projetoId: t.projeto_id || null, prioridade: t.prioridade, status: t.status, inicio: fmtData(t.inicio), prazo: fmtData(t.prazo),
     recorrencia: t.recorrencia || null, participantes: parts || [], origem: t.origem || null, etapaId: t.etapa_id || null,
     criadoEm: ms(t.criado_em), atualizadoEm: ms(t.atualizado_em), concluidaEm: ms(t.concluida_em), comentarios: nComent || 0,
+    itens: (itens || []).map(itemOut),
   };
 }
 const pessoaOut = p => ({ email: p.email, nome: p.nome, foto: p.foto || '', cargo: p.cargo || '', area: p.area || '', papel: p.papel, ativo: p.ativo, fixo: isAdminFixo(p.email), ultimoAcesso: ms(p.ultimo_acesso) });
@@ -513,7 +524,7 @@ app.delete('/api/projetos/:id', auth, async (req, res) => {
   if (papel !== 'dono') return res.status(403).json({ erro: 'Só os donos do projeto podem excluí-lo ou apagar as tarefas dele.' });
   const soTarefas = req.query.so === 'tarefas';
   const ts = (await pool.query('SELECT id FROM tarefas WHERE projeto_id=$1', [id])).rows.map(x => x.id);
-  for (const tid of ts) { await pool.query('DELETE FROM comentarios WHERE tarefa_id=$1', [tid]); await pool.query('DELETE FROM tarefa_participantes WHERE tarefa_id=$1', [tid]); }
+  for (const tid of ts) { await pool.query('DELETE FROM comentarios WHERE tarefa_id=$1', [tid]); await pool.query('DELETE FROM tarefa_participantes WHERE tarefa_id=$1', [tid]); await pool.query('DELETE FROM tarefa_itens WHERE tarefa_id=$1', [tid]); }
   await pool.query('DELETE FROM tarefas WHERE projeto_id=$1', [id]);
   for (const tid of ts) agenda.tarefa(tid); // tira os eventos da agenda
   if (!soTarefas) {
@@ -629,13 +640,13 @@ app.delete('/api/projetos/:id/membros/:email', auth, async (req, res) => {
 //  - responsável: muda o andamento até "Aguardando aprovação" e comenta;
 //  - os demais que veem: comentam.
 app.get('/api/tarefas', auth, async (req, res) => {
-  const [t, c, ac, pm] = await Promise.all([
+  const [t, c, ac, pm, mi] = await Promise.all([
     pool.query('SELECT * FROM tarefas ORDER BY id DESC'),
     pool.query("SELECT tarefa_id, count(*) AS n FROM comentarios WHERE tipo='nota' GROUP BY tarefa_id"),
-    meusProjetos(req.email), mapaParticipantes(),
+    meusProjetos(req.email), mapaParticipantes(), mapaItens(),
   ]);
   const n = {}; for (const x of c.rows) n[x.tarefa_id] = +x.n;
-  res.json(t.rows.filter(x => veTarefa(x, req.email, ac, pm.get(x.id) || [])).map(x => tarefaOut(x, n[x.id], pm.get(x.id))));
+  res.json(t.rows.filter(x => veTarefa(x, req.email, ac, pm.get(x.id) || [])).map(x => tarefaOut(x, n[x.id], pm.get(x.id), mi.get(x.id))));
 });
 
 async function validaTarefa(b, parcial) {
@@ -683,6 +694,7 @@ async function proximaOcorrencia(t, autor) {
     VALUES ($1,$2,$3,$4,$5,$6,'afazer',$7,$8,$9,$10,$11) RETURNING id`, [t.titulo, t.descricao, t.responsavel, t.criado_por, t.projeto_id, t.prioridade, inicio, novoPrazo, t.recorrencia, origem, t.etapa_id || null]);
   const nid = r.rows[0].id;
   await gravaParticipantes(nid, await participantesDe(t.id)); // a próxima vez continua cooperativa
+  await gravaItens(nid, (await itensDe(t.id)).map(x => x.texto)); // e com o mesmo checklist, desmarcado
   await registraEvento(nid, autor, `criou esta ocorrência da tarefa recorrente (${RECORRENCIAS[t.recorrencia].toLowerCase()}), prazo: ${brData(novoPrazo || inicio)}`);
   await registraEvento(t.id, autor, `próxima ocorrência criada para ${brData(novoPrazo || inicio)}`);
   agenda.tarefa(nid);
@@ -702,11 +714,12 @@ app.post('/api/tarefas', auth, express.json({ limit: '50kb' }), async (req, res)
     [d.titulo, d.descricao, d.responsavel, req.email, d.projeto_id, d.prioridade, d.status, d.inicio, d.prazo, d.status === 'concluida' ? new Date() : null, d.recorrencia, d.etapa_id]);
   const t = r.rows[0];
   await gravaParticipantes(t.id, parts);
+  const itensNovos = limpaItens(req.body && req.body.itens); if (itensNovos.length) await gravaItens(t.id, itensNovos);
   await registraEvento(t.id, req.email, `criou a tarefa (prazo: ${brData(d.prazo)}${d.recorrencia ? ', repete: ' + RECORRENCIAS[d.recorrencia].toLowerCase() : ''})`);
   if (parts.length) await registraEvento(t.id, req.email, `tarefa cooperativa com ${(await Promise.all(parts.map(nomeDe))).join(', ')}`);
   agenda.tarefa(t.id);
   if (t.status !== 'concluida') avisos.tarefaNova(t, [t.responsavel, ...parts], req.email);
-  res.json(tarefaOut(t, 0, parts));
+  res.json(tarefaOut(t, 0, parts, await itensDe(t.id)));
 });
 
 app.put('/api/tarefas/:id', auth, express.json({ limit: '50kb' }), async (req, res) => {
@@ -761,7 +774,7 @@ app.put('/api/tarefas/:id', auth, express.json({ limit: '50kb' }), async (req, r
   }
   agenda.tarefa(id);
   const r2 = await pool.query('SELECT * FROM tarefas WHERE id=$1', [id]);
-  res.json({ ...tarefaOut(r2.rows[0], 0, await participantesDe(id)), enviadaParaAprovacao, proximaOcorrencia: proxima });
+  res.json({ ...tarefaOut(r2.rows[0], 0, await participantesDe(id), await itensDe(id)), enviadaParaAprovacao, proximaOcorrencia: proxima });
 });
 
 app.delete('/api/tarefas/:id', auth, async (req, res) => {
@@ -771,9 +784,61 @@ app.delete('/api/tarefas/:id', auth, async (req, res) => {
   if (!req.gestor && t.criado_por !== req.email && (await papelNo(t.projeto_id, req.email)) !== 'dono') return res.status(403).json({ erro: 'Só quem criou a tarefa, o dono do projeto ou um gestor pode apagá-la.' });
   await pool.query('DELETE FROM comentarios WHERE tarefa_id=$1', [id]);
   await pool.query('DELETE FROM tarefa_participantes WHERE tarefa_id=$1', [id]);
+  await pool.query('DELETE FROM tarefa_itens WHERE tarefa_id=$1', [id]);
   await pool.query('DELETE FROM tarefas WHERE id=$1', [id]);
   agenda.tarefa(id); // apaga o evento da agenda
   res.json({ ok: true });
+});
+
+// ---------- checklist da tarefa ----------
+// Marcar e desmarcar: quem faz a tarefa (responsável, participantes) e quem pode tudo nela. Criar, renomear e tirar itens: quem criou a tarefa, o dono do projeto ou um gestor.
+// Ao marcar o primeiro item, a tarefa passa a "Fazendo"; quando quem faz marca o último, ela vai para "Aguardando aprovação" de quem pediu.
+const podeTudoNa = async (t, req) => req.gestor || t.criado_por === req.email || (await papelNo(t.projeto_id, req.email)) === 'dono';
+async function respostaItens(id) { const t = (await pool.query('SELECT status FROM tarefas WHERE id=$1', [id])).rows[0]; return { itens: (await itensDe(id)).map(itemOut), status: t ? t.status : null }; }
+app.post('/api/tarefas/:id/itens', auth, express.json({ limit: '10kb' }), async (req, res) => {
+  const id = parseInt(req.params.id, 10), t = await tarefaVisivel(id, req); if (!t) return res.status(404).json({ erro: 'Tarefa não encontrada.' });
+  if (!(await podeTudoNa(t, req))) return res.status(403).json({ erro: 'Só quem criou a tarefa, o dono do projeto ou um gestor monta o checklist.' });
+  const novos = limpaItens(Array.isArray(req.body && req.body.itens) ? req.body.itens : [req.body && req.body.texto]); if (!novos.length) return res.status(400).json({ erro: 'Escreva o item.' });
+  if ((await itensDe(id)).length + novos.length > 50) return res.status(400).json({ erro: 'Um checklist pode ter até 50 itens.' });
+  await gravaItens(id, novos);
+  await registraEvento(id, req.email, novos.length === 1 ? `incluiu no checklist: "${novos[0]}"` : `incluiu ${novos.length} itens no checklist`);
+  if (t.status === 'aguardando') await pool.query("UPDATE tarefas SET status='andamento', atualizado_em=now() WHERE id=$1", [id]); // item novo reabre o que estava para aprovar
+  res.json(await respostaItens(id));
+});
+app.put('/api/tarefas/:id/itens/:item', auth, express.json({ limit: '10kb' }), async (req, res) => {
+  const id = parseInt(req.params.id, 10), t = await tarefaVisivel(id, req); if (!t) return res.status(404).json({ erro: 'Tarefa não encontrada.' });
+  const it = (await pool.query('SELECT * FROM tarefa_itens WHERE id=$1 AND tarefa_id=$2', [parseInt(req.params.item, 10), id])).rows[0]; if (!it) return res.status(404).json({ erro: 'Item não encontrado.' });
+  const b = req.body || {}, total = await podeTudoNa(t, req), parte = t.responsavel === req.email || (t._parts || []).includes(req.email);
+  if (b.texto !== undefined) {
+    if (!total) return res.status(403).json({ erro: 'Só quem criou a tarefa muda o texto dos itens.' });
+    const tx = limpaItens([b.texto])[0]; if (!tx) return res.status(400).json({ erro: 'Escreva o item.' });
+    await pool.query('UPDATE tarefa_itens SET texto=$2 WHERE id=$1', [it.id, tx]);
+  }
+  if (b.feito !== undefined && !!b.feito !== !!it.feito_em) {
+    if (!total && !parte) return res.status(403).json({ erro: 'Só quem faz a tarefa marca os itens do checklist.' });
+    if (t.status === 'concluida' && !total) return res.status(403).json({ erro: 'Esta tarefa já foi aprovada. Para mudar o checklist, fale com quem criou a tarefa.' });
+    await pool.query('UPDATE tarefa_itens SET feito_em=$2, feito_por=$3 WHERE id=$1', [it.id, b.feito ? new Date() : null, b.feito ? req.email : null]);
+    await registraEvento(id, req.email, b.feito ? `✓ marcou como feito: "${it.texto}"` : `desmarcou: "${it.texto}"`);
+    const todos = await itensDe(id), feitos = todos.filter(x => x.feito_em).length;
+    let novo = null;
+    if (b.feito && feitos === todos.length && ['afazer', 'andamento'].includes(t.status) && !total) novo = 'aguardando';
+    else if (b.feito && t.status === 'afazer') novo = 'andamento';
+    else if (!b.feito && t.status === 'aguardando') novo = 'andamento';
+    if (novo) {
+      await pool.query('UPDATE tarefas SET status=$2, atualizado_em=now() WHERE id=$1', [id, novo]);
+      if (novo === 'aguardando') await registraEvento(id, req.email, 'concluiu o checklist e enviou para aprovação');
+      agenda.tarefa(id);
+    } else await pool.query('UPDATE tarefas SET atualizado_em=now() WHERE id=$1', [id]);
+  }
+  res.json(await respostaItens(id));
+});
+app.delete('/api/tarefas/:id/itens/:item', auth, async (req, res) => {
+  const id = parseInt(req.params.id, 10), t = await tarefaVisivel(id, req); if (!t) return res.status(404).json({ erro: 'Tarefa não encontrada.' });
+  if (!(await podeTudoNa(t, req))) return res.status(403).json({ erro: 'Só quem criou a tarefa, o dono do projeto ou um gestor tira itens do checklist.' });
+  const it = (await pool.query('SELECT texto FROM tarefa_itens WHERE id=$1 AND tarefa_id=$2', [parseInt(req.params.item, 10), id])).rows[0]; if (!it) return res.status(404).json({ erro: 'Item não encontrado.' });
+  await pool.query('DELETE FROM tarefa_itens WHERE id=$1', [parseInt(req.params.item, 10)]);
+  await registraEvento(id, req.email, `tirou do checklist: "${it.texto}"`);
+  res.json(await respostaItens(id));
 });
 
 // ---------- comentários e histórico ----------

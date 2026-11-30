@@ -744,6 +744,24 @@ button.g-dt:hover{border-color:var(--line);background:var(--campo)}
 .zp-bt .btn{border-color:rgba(192,57,43,.4)}
 .zp-bt .btn.conf{background:var(--red);border-color:var(--red);color:#fff}
 .imp-inf{display:block;font-size:12px;color:var(--blue)}
+/* checklist da tarefa */
+.ck{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:14px;background:var(--campo)}
+.ck-cab{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.ck-prog{display:flex;align-items:center;gap:8px;margin-left:auto;font-size:12.5px;color:var(--muted)}
+.ck-prog .barra{width:90px}
+.ck-it{display:flex;align-items:center;gap:8px;padding:6px 2px;border-top:1px solid var(--line)}
+.ck-it label{flex:1;display:flex;align-items:flex-start;gap:9px;cursor:pointer;min-width:0}
+.ck-it input{width:18px;height:18px;accent-color:var(--green);flex:none;margin-top:1px}
+.ck-it.ok span{color:var(--muted);text-decoration:line-through}
+.ck-it small{font-size:11.5px;color:var(--green);white-space:nowrap}
+.ck-x{border:0;background:none;color:var(--muted);font-size:17px;line-height:1;padding:2px 6px;border-radius:6px}
+.ck-x:hover{background:var(--gray-soft);color:var(--red)}
+.ck-add{display:flex;gap:6px;margin-top:8px}
+.ck-add input{flex:1;min-width:0;padding:7px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font:inherit}
+.ck-novo{margin-bottom:14px}
+.ck-novo summary{cursor:pointer;font-weight:600;font-size:13.5px;padding:4px 0}
+.ck-novo textarea{width:100%;min-height:80px;margin-top:6px;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--campo);font:inherit}
+.ck-selo.tudo{color:var(--green);font-weight:600}
 /* importar tarefas */
 .imp-acoes{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0 4px}
 .imp-h{margin:14px 0 6px;font-size:13.5px}
@@ -929,6 +947,7 @@ const podeTudo = t => S.me.gestor || t.criadoPor === S.me.email || souDono(t.pro
 // tarefa cooperativa: o responsável e os participantes tratam a tarefa como sua
 const souParte = t => t.responsavel === S.me.email || (t.participantes || []).includes(S.me.email);
 const podeStatus = t => podeTudo(t) || (souParte(t) && t.status !== 'concluida');
+const ckSelo = t => (t.itens || []).length ? (n => `<span class="st ck-selo ${n === t.itens.length ? 'tudo' : ''}" title="Checklist: ${n} de ${t.itens.length} itens feitos">☑ ${n}/${t.itens.length}</span>`)(t.itens.filter(i => i.feito).length) : '';
 const avsParticipantes = t => (t.participantes || []).length ? `<span class="coop" title="Tarefa cooperativa: ${esc([t.responsavel, ...t.participantes].filter(Boolean).map(nome).join(', '))}">👥${t.participantes.slice(0, 3).map(e => avatar(e, 'p')).join('')}${t.participantes.length > 3 ? `<span class="st">+${t.participantes.length - 3}</span>` : ''}</span>` : '';
 // aprova (Aguardando aprovação → Concluído) quem criou a tarefa ou um gestor
 const podeAprovar = t => podeTudo(t);
@@ -973,7 +992,7 @@ function linha(t) {
   const feito = t.status === 'concluida';
   return `<div class="linha ${feito ? 'feita' : ''}" data-id="${t.id}">
     <button class="chk ${feito ? 'on' : ''}" data-chk="${t.id}" ${podeStatus(t) ? '' : 'disabled'} title="${feito ? 'Reabrir' : 'Concluir'}">${feito ? CHECK : ''}</button>
-    <div class="tit"><span>${esc(t.titulo)}</span><small>${t.origem ? '<span class="st orig" title="Tarefa criada a partir de um comunicado da matriz">📣 Comunicado da matriz</span>' : ''}${chipProjeto(t.projetoId)}${etapaDe(t) && !(S.vista === 'projetos' && S.projetoSel) ? `<span class="st" title="${esc(etapaDe(t).nome)}">Etapa ${numEtapa(t.projetoId, t.etapaId)}</span>` : ''}${t.status === 'aguardando' ? '<span class="selo hoje">⏳ Aguardando aprovação</span>' : t.status === 'andamento' ? `<span class="st">${STATUS_NOME[t.status]}</span>` : ''}${t.recorrencia ? `<span class="st" title="Repete: ${esc(RECORR_NOME[t.recorrencia])}">🔁 ${esc(RECORR_NOME[t.recorrencia])}</span>` : ''}${avsParticipantes(t)}${t.comentarios ? `<span class="st">💬 ${t.comentarios}</span>` : ''}</small></div>
+    <div class="tit"><span>${esc(t.titulo)}</span><small>${t.origem ? '<span class="st orig" title="Tarefa criada a partir de um comunicado da matriz">📣 Comunicado da matriz</span>' : ''}${chipProjeto(t.projetoId)}${etapaDe(t) && !(S.vista === 'projetos' && S.projetoSel) ? `<span class="st" title="${esc(etapaDe(t).nome)}">Etapa ${numEtapa(t.projetoId, t.etapaId)}</span>` : ''}${t.status === 'aguardando' ? '<span class="selo hoje">⏳ Aguardando aprovação</span>' : t.status === 'andamento' ? `<span class="st">${STATUS_NOME[t.status]}</span>` : ''}${t.recorrencia ? `<span class="st" title="Repete: ${esc(RECORR_NOME[t.recorrencia])}">🔁 ${esc(RECORR_NOME[t.recorrencia])}</span>` : ''}${ckSelo(t)}${avsParticipantes(t)}${t.comentarios ? `<span class="st">💬 ${t.comentarios}</span>` : ''}</small></div>
     <span class="pri p${t.prioridade} esconde-p">${t.prioridade >= 3 ? PRI[t.prioridade] : ''}</span>
     <span class="esconde-p">${avatar(t.responsavel, 'p')}</span>
     ${seloPrazo(t)}
@@ -988,7 +1007,7 @@ function quadroHtml(ts) {
     return `<div class="coluna" data-col="${k}"><h4><span>${n}</span><span>${col.length}</span></h4>${col.map(t => `
       <div class="cartao" data-id="${t.id}" draggable="${podeStatus(t)}">
         <div class="t">${esc(t.titulo)}</div>
-        <div class="m">${seloPrazo(t)}${t.prioridade >= 3 ? `<span class="pri p${t.prioridade}">${PRI[t.prioridade]}</span>` : ''}${t.recorrencia ? `<span class="st" title="Repete: ${esc(RECORR_NOME[t.recorrencia])}">🔁</span>` : ''}${chipProjeto(t.projetoId)}${avsParticipantes(t)}${avatar(t.responsavel, 'p')}</div>
+        <div class="m">${seloPrazo(t)}${t.prioridade >= 3 ? `<span class="pri p${t.prioridade}">${PRI[t.prioridade]}</span>` : ''}${t.recorrencia ? `<span class="st" title="Repete: ${esc(RECORR_NOME[t.recorrencia])}">🔁</span>` : ''}${ckSelo(t)}${chipProjeto(t.projetoId)}${avsParticipantes(t)}${avatar(t.responsavel, 'p')}</div>
         ${k === 'aguardando' && podeAprovar(t) ? `<div class="aprova"><button class="btn peq prim" data-aprova="${t.id}">✅ Aprovar</button><button class="btn peq" data-devolve="${t.id}">↩ Devolver</button></div>` : ''}
       </div>`).join('') || (k === 'aguardando' ? '<div class="col-dica">Arraste para cá o que você terminou. Quem pediu a tarefa aprova.</div>' : '')}</div>`;
   }).join('')}</div><p class="sub" style="margin-top:8px;font-size:12.5px">Arraste os cartões entre as colunas. Quando você termina uma tarefa que outra pessoa pediu, ela vai para <b>Aguardando aprovação</b> e quem pediu aprova. A coluna Concluído mostra os últimos 14 dias.</p>`;
@@ -1431,7 +1450,7 @@ function itemEvento(e, ehProximo) {
 function itemTarefa(t) {
   return `<div class="ag-item tarefa" data-id="${t.id}">
     <button class="chk" data-chk="${t.id}" ${podeStatus(t) ? '' : 'disabled'} title="Concluir">${''}</button>
-    <span class="ag-tit"><b>${esc(t.titulo)}</b><small>${t.origem ? '<span class="orig">📣 Comunicado da matriz</span>' : t.projetoId ? chipProjeto(t.projetoId) : 'Tarefa'}${t.status === 'aguardando' ? ' · ⏳ aguardando aprovação' : t.status === 'andamento' ? ' · fazendo' : ''}${t.recorrencia ? ' · 🔁' : ''}</small></span>
+    <span class="ag-tit"><b>${esc(t.titulo)}</b><small>${t.origem ? '<span class="orig">📣 Comunicado da matriz</span>' : t.projetoId ? chipProjeto(t.projetoId) : 'Tarefa'}${t.status === 'aguardando' ? ' · ⏳ aguardando aprovação' : t.status === 'andamento' ? ' · fazendo' : ''}${t.recorrencia ? ' · 🔁' : ''}${(t.itens || []).length ? ` · ☑ ${t.itens.filter(i => i.feito).length}/${t.itens.length}` : ''}</small></span>
     ${t.prioridade >= 3 ? `<span class="pri p${t.prioridade}">${PRI[t.prioridade]}</span>` : ''}
   </div>`;
 }
@@ -2072,6 +2091,7 @@ function janelaTarefa(t, padrao) {
     ${!nova && !tudo ? `<div class="aviso">${st ? 'Você é o responsável: pode mudar a situação e comentar. Prazo e responsável ficam com quem criou a tarefa ou com o gestor.' : 'Você pode ver e comentar esta tarefa.'}</div>` : ''}
     <label class="campo"><span>O que precisa ser feito</span><input id="tTit" maxlength="160" value="${esc(t.titulo)}" ${dis} placeholder="Ex.: Montar vitrine de Natal da loja Centro"></label>
     <label class="campo"><span>Detalhes</span><textarea id="tDesc" maxlength="5000" ${dis} placeholder="Contexto, passos, links…">${esc(t.descricao)}</textarea></label>
+    ${nova ? `<details class="ck-novo" ${(padrao && padrao.itens) ? 'open' : ''}><summary>☑ Checklist <span class="dica">(opcional)</span></summary><textarea id="tItens" maxlength="6000" placeholder="Um item por linha. Quem faz a tarefa vai marcando o que já fez.">${esc(((padrao && padrao.itens) || []).join('\n'))}</textarea></details>` : '<div id="tCk"></div>'}
     <div class="duas">
       <label class="campo"><span>Responsável</span><select id="tResp" ${dis}>${opcoesResp(t.projetoId, t.responsavel)}</select></label>
       <label class="campo"><span>Projeto</span><select id="tProj" ${dis}>${opt('', 'Sem projeto', t.projetoId)}${S.projetos.filter(p => p.ativo || p.id === t.projetoId).map(p => opt(p.id, p.nome, t.projetoId)).join('')}</select></label>
@@ -2093,6 +2113,30 @@ function janelaTarefa(t, padrao) {
       <p class="st" style="margin:10px 0 0">Criada por ${esc(nome(t.criadoPor))} em ${brData(ymd(new Date(t.criadoEm)))}</p></div>`}`;
   const rodape = `${!nova && podeTudo(t) ? '<button class="btn perigo esq" id="tDel">Apagar</button>' : ''}<button class="btn" data-fecha2>${st ? 'Cancelar' : 'Fechar'}</button>${st ? `<button class="btn prim" id="tSalva">${nova ? 'Criar tarefa' : 'Salvar'}</button>` : ''}`;
   const j = abreJanela(nova ? 'Nova tarefa' : 'Tarefa', corpo, rodape);
+  // checklist de uma tarefa que já existe: cada clique grava na hora (e entra no histórico, com quem e quando)
+  const desenhaCk = () => {
+    const box = j.querySelector('#tCk'); if (!box) return;
+    const its = t.itens || [], feitos = its.filter(i => i.feito).length, marca = podeStatus(t) && !(t.status === 'concluida' && !podeTudo(t)), edita = podeTudo(t);
+    if (!its.length && !edita) { box.innerHTML = ''; return; }
+    box.innerHTML = `<div class="ck"><div class="ck-cab"><b>☑ Checklist</b>${its.length ? `<span class="ck-prog"><span class="barra"><i style="width:${Math.round(feitos / its.length * 100)}%"></i></span>${feitos} de ${its.length}</span>` : '<span class="dica">nenhum item ainda</span>'}</div>
+      ${its.map(i => `<div class="ck-it ${i.feito ? 'ok' : ''}"><label><input type="checkbox" data-ck="${i.id}" ${i.feito ? 'checked' : ''} ${marca ? '' : 'disabled'}><span>${esc(i.texto)}</span></label>${i.feito ? `<small title="Marcado por ${esc(nome(i.feitoPor))}">${esc(primeiroNome(i.feitoPor))} · ${quando(i.feitoEm)}</small>` : ''}${edita ? `<button type="button" class="ck-x" data-ck-x="${i.id}" title="Tirar do checklist" aria-label="Tirar do checklist">×</button>` : ''}</div>`).join('')}
+      ${edita ? '<div class="ck-add"><input id="ckNovo" maxlength="200" placeholder="+ adicionar item ao checklist"><button type="button" class="btn peq" id="ckAdd">Adicionar</button></div>' : ''}
+      ${its.length && !podeTudo(t) && marca ? '<p class="dica" style="margin:6px 0 0">Quando você marcar o último item, a tarefa vai para a aprovação de quem pediu.</p>' : ''}</div>`;
+  };
+  const aplicaCk = r => { const ant = t.status; t.itens = r.itens; if (r.status) t.status = r.status; const x = S.tarefas.find(y => y.id === t.id); if (x) { x.itens = r.itens; if (r.status) x.status = r.status; }
+    desenhaCk(); const st = j.querySelector('#tSt'); if (st && r.status) st.value = r.status;
+    if (ant !== 'aguardando' && r.status === 'aguardando') toast(`Checklist completo ✅ Enviado para a aprovação de ${primeiroNome(t.criadoPor)}.`); recarregaSilencioso(); };
+  const ckBox = j.querySelector('#tCk');
+  if (ckBox) {
+    desenhaCk();
+    ckBox.addEventListener('change', async e => { const c = e.target.closest('[data-ck]'); if (!c) return; c.disabled = true;
+      try { aplicaCk(await api('PUT', `/api/tarefas/${t.id}/itens/${c.dataset.ck}`, { feito: c.checked })); } catch (er) { c.checked = !c.checked; c.disabled = false; toast(er.message, true); } });
+    ckBox.addEventListener('click', async e => {
+      const x = e.target.closest('[data-ck-x]'); if (x) { try { aplicaCk(await api('DELETE', `/api/tarefas/${t.id}/itens/${x.dataset.ckX}`)); } catch (er) { toast(er.message, true); } return; }
+      if (e.target.closest('#ckAdd')) { const inp = j.querySelector('#ckNovo'), tx = inp.value.trim(); if (!tx) return; try { aplicaCk(await api('POST', `/api/tarefas/${t.id}/itens`, { texto: tx })); j.querySelector('#ckNovo').focus(); } catch (er) { toast(er.message, true); } }
+    });
+    ckBox.addEventListener('keydown', e => { if (e.target.id === 'ckNovo' && e.key === 'Enter') { e.preventDefault(); j.querySelector('#ckAdd').click(); } });
+  }
   // ao trocar o projeto, o responsável só pode ser alguém que faz parte dele
   // participantes da tarefa cooperativa (num projeto, só membros; o responsável não entra na lista)
   const partsSel = new Set(t.participantes || []);
@@ -2128,6 +2172,7 @@ function janelaTarefa(t, padrao) {
       status: $('#tSt').value, prioridade: +$('#tPri').value, projetoId: $('#tProj').value ? +$('#tProj').value : null, recorrencia: $('#tRec').value || null,
       etapaId: $('#tEtapaL').style.display === 'none' || !$('#tEtapa').value ? null : +$('#tEtapa').value,
       participantes: $('#tCoop').checked ? [...j.querySelectorAll('[data-part]:checked')].map(x => x.value) : [] } : { status: $('#tSt').value };
+    if (nova && $('#tItens')) dados.itens = $('#tItens').value.split(/\n+/).map(x => x.replace(/^\s*(?:[-*•]|\d+[.)]|\[ ?\])\s*/, '').trim()).filter(Boolean);
     if (tudo && $('#tCoop').checked && !dados.participantes.length) { toast('Escolha pelo menos um participante para a tarefa cooperativa.', true); return; }
     if (tudo && !dados.titulo.trim()) { toast('Dê um título à tarefa.', true); $('#tTit').focus(); return; }
     if (tudo && dados.inicio && dados.prazo && dados.prazo < dados.inicio) { toast('O prazo não pode ser antes do início.', true); return; }
