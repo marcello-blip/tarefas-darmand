@@ -666,6 +666,12 @@ main{width:100%}
 .et-convite{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 16px}
 .et-convite span{flex:1;min-width:220px;color:var(--muted);font-size:13.5px}
 @media (max-width:760px){.et-prog{margin-left:0}.et-bt{flex-basis:100%}}
+/* Narrar: o botão que manda o texto para a IA fica sempre à vista */
+.janela.narrar .rodape{position:sticky;bottom:0;background:var(--solido);border-radius:0 0 16px 16px;align-items:center;z-index:2}
+.janela.narrar .rodape .st{flex:1;min-width:180px}
+.janela.narrar #nVai{font-size:15px;padding:10px 18px}
+#nVai.pisca{animation:pisca-bt 1.4s 2}
+@keyframes pisca-bt{0%,100%{box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 6px 18px rgba(157,22,46,.30)}40%{box-shadow:0 0 0 6px rgba(157,22,46,.35)}}
 /* importar tarefas */
 .imp-acoes{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0 4px}
 .imp-h{margin:14px 0 6px;font-size:13.5px}
@@ -2003,6 +2009,12 @@ const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null;
 function paraMic() { if (rec) { const r = rec; rec = null; try { r.stop(); } catch {} } const b = $('#nMic'); if (b) { b.classList.remove('on'); b.lastChild.textContent = ' Falar'; } clearTimeout(paraMic.vigia); }
 // mostra dentro da janela o que o microfone está fazendo (aviso que não some sozinho)
+// depois de parar o microfone, o texto ainda precisa ir para a IA: mostra o botão e chama a atenção para ele
+function narrarProximoPasso() {
+  const ta = $('#nTxt'), b = $('#nVai'); if (!ta || !b || ta.value.trim().length < 5) return;
+  micStatus('✅ Texto pronto. Confira e clique em <b>✨ Montar as tarefas</b> para a IA criar as tarefas.', 'ok');
+  b.classList.remove('pisca'); void b.offsetWidth; b.classList.add('pisca'); b.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
 function micStatus(txt, tipo) { const s = $('#nStatus'); if (!s) return; s.innerHTML = txt; s.className = 'mic-status' + (tipo ? ' ' + tipo : ''); }
 const MIC_ERROS = {
   'not-allowed': 'O navegador bloqueou o microfone. Clique no <b>cadeado 🔒</b> à esquerda do endereço do site, em <b>Microfone</b>, escolha <b>Permitir</b> e recarregue a página.',
@@ -2057,12 +2069,13 @@ function janelaNarrar(textoInicial, erro) {
     <div id="nStatus" class="mic-status">${SR ? '' : 'Este navegador não tem reconhecimento de voz. '}</div>
     <p class="dica" style="margin:8px 0 0">💡 Outra forma de falar, que funciona em qualquer navegador: clique no campo de texto e aperte <b>Win + H</b> (Windows) ou toque no <b>microfone do teclado</b> (celular).</p>
     ${S.me.ia ? '' : '<div class="aviso" style="margin-top:12px">A IA ainda não está configurada no servidor (falta a chave ANTHROPIC_API_KEY no Railway).</div>'}`;
-  const j = abreJanela('🎙 Narrar tarefas', corpo, '<button class="btn" data-fecha2>Cancelar</button><button class="btn prim" id="nVai">Entender narração</button>');
+  const j = abreJanela('🎙 Narrar tarefas', corpo, '<span class="st esq" id="nPasso">Depois de falar ou escrever, clique em <b>Montar as tarefas</b>.</span><button class="btn" data-fecha2>Cancelar</button><button class="btn prim" id="nVai">✨ Montar as tarefas</button>');
+  j.querySelector('.janela').classList.add('narrar');
   j.querySelector('.janela').classList.add('larga');
   j.querySelector('[data-fecha2]').onclick = fechaJanela;
   const mic = j.querySelector('#nMic');
   if (mic) mic.onclick = () => {
-    if (rec) { paraMic(); return; }
+    if (rec) { paraMic(); narrarProximoPasso(); return; }
     const ta = $('#nTxt'); let base = ta.value ? ta.value.replace(/\s*$/, ' ') : '';
     const r = new SR(); rec = r; r.lang = 'pt-BR'; r.continuous = true; r.interimResults = true;
     let abriu = false, ouviu = false, reinicios = 0, inicio = Date.now();
@@ -2074,7 +2087,7 @@ function janelaNarrar(textoInicial, erro) {
       for (let i = e.resultIndex; i < e.results.length; i++) { const x = e.results[i]; if (x.isFinal) fim += x[0].transcript; else parcial += x[0].transcript; }
       if (fim) base += fim.trim() + ' ';
       ta.value = base + parcial; ta.scrollTop = ta.scrollHeight;
-      micStatus('🗣 Ouvindo… clique em <b>Parar</b> quando terminar.', 'ok');
+      micStatus('🗣 Ouvindo… quando terminar, clique em <b>✨ Montar as tarefas</b>, ali embaixo.', 'ok');
     };
     r.onerror = e => {
       if (e.error === 'aborted') return;
