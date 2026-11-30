@@ -705,6 +705,12 @@ main{width:100%}
 .imp-chips input{width:15px;height:15px;accent-color:var(--brand);margin:0}
 .imp-todas{margin:6px 0 2px;padding:10px 12px;border-radius:12px;background:var(--surface2);border:1px solid var(--line)}
 .imp-todas .imp-chips{margin-top:0}
+.imp-guia{margin:2px 0 4px;font-size:13px}
+.imp-guia summary{cursor:pointer;color:var(--brand);font-weight:600;padding:4px 0}
+.imp-guia table{border-collapse:collapse;margin-top:6px;width:100%}
+.imp-guia th{text-align:left;vertical-align:top;padding:5px 12px 5px 0;white-space:nowrap;font-weight:600}
+.imp-guia td{padding:5px 0;color:var(--muted)}
+.imp-guia tr+tr th,.imp-guia tr+tr td{border-top:1px solid var(--line)}
 /* abas sempre numa linha própria, embaixo do título; se não couberem numa linha, quebram em duas (nunca ficam escondidas) */
 .topo{flex-wrap:wrap;gap:8px 12px}
 nav#nav{order:3;flex:1 1 100%;flex-wrap:wrap;overflow:visible;gap:4px;padding-top:6px;border-top:1px solid var(--line)}
@@ -1763,6 +1769,18 @@ function janelaImportar(pre = {}) {
     <p class="sub" style="margin:0 0 10px">Copie as linhas da sua planilha (Excel ou Google Planilhas) e cole aqui. <b>Uma tarefa por linha.</b> Pode ser só a lista dos títulos: o responsável, quem participa, a etapa e o prazo você escolhe aqui mesmo, na tabela que aparece embaixo.</p>
     <textarea id="impTxt" class="narra-txt" style="min-height:92px;white-space:pre;overflow:auto" placeholder="Montar vitrine de Natal&#10;Conferir estoque de camisas&#10;Treinar a equipe nova&#10;&#10;(ou com colunas: Título, Responsável, Participantes, Etapa, Prazo, Prioridade…)" spellcheck="false"></textarea>
     <div class="imp-acoes"><label class="btn peq">📄 Abrir arquivo .csv<input type="file" id="impArq" accept=".csv,.tsv,.txt,text/csv,text/plain" hidden></label><button class="btn peq" type="button" id="impModelo">⬇ Baixar planilha modelo</button><span class="st">Nada é criado antes de você conferir e clicar em Importar.</span></div>
+    <details class="imp-guia"><summary>O que cada coluna da planilha aceita</summary><table>
+      <tr><th>Título</th><td>O que precisa ser feito. É a única coluna obrigatória.</td></tr>
+      <tr><th>Detalhes</th><td>Texto livre.</td></tr>
+      <tr><th>Responsável</th><td>Nome ou e-mail de alguém da equipe. Com mais de um nome (“Ana e Bruno”), o primeiro é o responsável e os outros participam.</td></tr>
+      <tr><th>Participantes</th><td>Quem mais participa, separados por vírgula: “Ana, Bruno, Carlos”.</td></tr>
+      <tr><th>Projeto</th><td>Nome do projeto, igual ao do sistema. Num projeto, só entram pessoas que são membros dele.</td></tr>
+      <tr><th>Etapa</th><td>Nome da etapa ou o número: “2” ou “Etapa 2”.</td></tr>
+      <tr><th>Início e Prazo</th><td>05/12, 05/12/2026, hoje ou amanhã.</td></tr>
+      <tr><th>Prioridade</th><td>Baixa, Normal, Alta ou Urgente.</td></tr>
+      <tr><th>Repetir</th><td>Todo dia, Dias úteis, Toda semana, Quinzenal, Todo mês ou Todo ano.</td></tr>
+      <tr><th>Situação</th><td>A fazer, Fazendo ou Concluída.</td></tr>
+    </table><p class="st" style="margin:8px 0 0">Tudo, menos o título, também pode ser escolhido aqui na tela depois de colar.</p></details>
     <div id="impPrev"></div>`, `<button class="btn" id="impCancela">Cancelar</button><button class="btn prim" id="impVai" disabled>Importar</button>`);
   j.querySelector('.janela').classList.add('larga');
   let tmr; const txt = j.querySelector('#impTxt');
@@ -1777,10 +1795,17 @@ function janelaImportar(pre = {}) {
     txt.value = t; impAnalisa(t); e.target.value = '';
   };
   j.querySelector('#impModelo').onclick = () => {
-    const eu = S.me.nome, outro = (S.pessoas.find(p => p.ativo && p.email !== S.me.email) || {}).nome || '';
-    const linhas = [['Título', 'Detalhes', 'Responsável', 'Participantes', 'Prazo', 'Prioridade', 'Projeto', 'Etapa', 'Repetir'], ['Montar vitrine de Natal', 'Seguir o guia de vitrine', eu, outro, brData(somaDias(hoje(), 7)), 'Alta', '', '', ''], ['Conferir o caixa', '', eu, '', brData(somaDias(hoje(), 1)), 'Normal', '', '', 'Todo dia']];
+    const eu = S.me.nome, outros = S.pessoas.filter(p => p.ativo && p.email !== S.me.email).map(p => p.nome), a = outros[0] || eu, b = outros[1] || '';
+    const pj = projeto(+S.imp.proj) || S.projetos.find(p => p.ativo && (p.etapas || []).length) || S.projetos.find(p => p.ativo) || null, es = pj ? pj.etapas || [] : [];
+    const d = n => brData(somaDias(hoje(), n)), np = pj ? pj.nome : '';
+    const linhas = [['Título', 'Detalhes', 'Responsável', 'Participantes', 'Projeto', 'Etapa', 'Início', 'Prazo', 'Prioridade', 'Repetir', 'Situação'],
+      ['Montar vitrine de Natal', 'Seguir o guia de vitrine e mandar foto', a, [eu, b].filter(Boolean).join(', '), np, es[0] ? es[0].nome : '', d(1), d(7), 'Alta', '', 'A fazer'],
+      ['Comprar material da vitrine', '', eu, '', np, es[1] ? 'Etapa 2' : (es[0] ? 'Etapa 1' : ''), '', d(3), 'Urgente', '', 'Fazendo'],
+      ['Conferir o caixa', 'Tarefa só minha, que se repete', eu, '', '', '', '', d(1), 'Normal', 'Todo dia', ''],
+      ['Reunião de acompanhamento', '', a, eu, np, '', '', d(5), 'Normal', 'Toda semana', '']];
     const csv = String.fromCharCode(0xFEFF) + linhas.map(l => l.map(c => /[;"\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c).join(';')).join('\r\n');
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = 'modelo-importar-tarefas.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    const el = document.createElement('a'); el.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); el.download = 'modelo-importar-tarefas.csv'; el.click(); setTimeout(() => URL.revokeObjectURL(el.href), 2000);
+    toast('Planilha modelo baixada, com exemplos em todas as colunas. Apague os exemplos e preencha as suas tarefas.');
   };
   // o que a pessoa ajusta numa linha fica guardado em I.ed e vale mais que a planilha
   const atual = i => impTarefa(impDados()[i], i).t, poe = (i, k, val) => { S.imp.ed[i] = { ...(S.imp.ed[i] || {}), [k]: val }; impDesenha(); };
@@ -2017,10 +2042,11 @@ async function diagnosticaMic(r) {
   micStatus(`O microfone funciona (<b>${esc(nome)}</b>${nivel < 2 ? ', mas não chegou som: confira se está mudo' : ''}), mas o <b>serviço de voz do navegador</b> não respondeu. Isso acontece em redes de empresa que bloqueiam o serviço de voz do Google e em navegadores como Brave e Opera. Tente no <b>Google Chrome</b> ou no <b>Microsoft Edge</b>.` + winH, 'erro');
   paraMic();
 }
-function janelaNarrar(textoInicial) {
+function janelaNarrar(textoInicial, erro) {
   const foco = S.vista === 'projetos' && S.projetoSel ? S.projetoSel : '';
   const opt = (v, txt, sel) => `<option value="${esc(v)}" ${String(sel) === String(v) ? 'selected' : ''}>${esc(txt)}</option>`;
   const corpo = `
+    ${erro ? `<div class="aviso" role="alert" style="border-color:var(--red);color:var(--red);font-size:13.5px"><b>A IA não conseguiu montar as tarefas.</b> ${esc(erro)}<br><span style="color:var(--muted)">Seu texto continua aqui embaixo: é só tentar de novo.</span></div>` : ''}
     <p class="sub" style="margin:0 0 10px">Conte o que precisa ser feito, como se estivesse explicando para alguém da equipe: o quê, quem faz, até quando, e de qual projeto. A IA monta as tarefas e você confere antes de criar.</p>
     <textarea class="narra-txt" id="nTxt" maxlength="8000" placeholder="Ex.: Para a inauguração da loja Norte no dia 20 de dezembro, a Ana contrata 3 vendedores até sexta, o Bruno compra o mobiliário semana que vem e a Carla organiza o evento de abertura, que é urgente.">${esc(textoInicial || '')}</textarea>
     <div class="narra-bar">
@@ -2074,7 +2100,7 @@ function janelaNarrar(textoInicial) {
     const corpoEl = j.querySelector('.corpo'), rod = j.querySelector('.rodape'), antes = corpoEl.innerHTML;
     corpoEl.innerHTML = '<div class="carrega-ia"><span class="giro"></span>Entendendo a narração e montando as tarefas… pode levar alguns segundos.</div>'; rod.style.display = 'none';
     try { const prop = await api('POST', '/api/narrar', { texto, projetoId: projetoId || null }); revisaNarracao(prop, texto); }
-    catch (e) { toast(e.message, true); janelaNarrar(texto); }
+    catch (e) { if (e.message === 'login') return; janelaNarrar(texto, e.message); }
   };
 }
 function revisaNarracao(p, textoOriginal) {

@@ -785,11 +785,12 @@ const EXEMPLO_DEV = h => ({ resumo: 'Exemplo de teste (sem chave da IA neste com
 
 app.post('/api/narrar', auth, express.json({ limit: '40kb' }), async (req, res) => {
   const texto = txt(req.body && req.body.texto, 8000);
+  console.log('IA: pedido de narração', req.email, `${texto ? texto.length : 0} caracteres`); // toda tentativa fica no registro, para dar para diagnosticar
   if (!texto || texto.length < 5) return res.status(400).json({ erro: 'Narre ou escreva o que precisa ser feito.' });
   if (!ia.temChave() && !DEV) console.error('IA: narração recusada, ANTHROPIC_API_KEY não definida');
   if (!ia.temChave() && !DEV) return res.status(503).json({ erro: 'A IA ainda não foi configurada. Falta a variável ANTHROPIC_API_KEY no Railway.' });
   const agora = Date.now(), uso = (usoNarrar.get(req.email) || []).filter(t => agora - t < 3600e3);
-  if (uso.length >= 30) return res.status(429).json({ erro: 'Muitas narrações na última hora. Espere um pouco.' });
+  if (uso.length >= 30) { console.error('IA: limite de narrações por hora', req.email); return res.status(429).json({ erro: 'Muitas narrações na última hora. Espere um pouco.' }); }
   usoNarrar.set(req.email, uso.concat(agora));
 
   const [pp, pj, ac, mb] = await Promise.all([pool.query('SELECT * FROM pessoas WHERE ativo = true ORDER BY nome'), pool.query('SELECT * FROM projetos ORDER BY nome'), meusProjetos(req.email), pool.query('SELECT projeto_id, email FROM projeto_membros')]);
@@ -818,7 +819,7 @@ app.post('/api/narrar', auth, express.json({ limit: '40kb' }), async (req, res) 
       if (e instanceof ia.Anthropic.AuthenticationError || e instanceof ia.Anthropic.PermissionDeniedError) { console.error('IA: chave recusada', e.status); return res.status(503).json({ erro: 'A chave da IA foi recusada. Confira ANTHROPIC_API_KEY no Railway (tem de ser uma chave de API, que começa com sk-ant-api).' }); }
       if (e instanceof ia.Anthropic.BadRequestError && /credit|billing|balance/i.test(String(e.message))) return res.status(503).json({ erro: 'A conta da Anthropic está sem créditos. Adicione créditos em platform.claude.com → Billing.' });
       if (e instanceof ia.Anthropic.APIConnectionError) return res.status(504).json({ erro: 'Sem resposta da IA. Tente de novo.' });
-      if (e instanceof ia.Anthropic.APIError) { console.error('IA: erro', e.status, e.message); return res.status(502).json({ erro: 'A IA respondeu com erro. Tente de novo.' }); }
+      if (e instanceof ia.Anthropic.APIError) { console.error('IA: erro', e.status, e.message); return res.status(502).json({ erro: `A IA respondeu com erro (código ${e.status || '?'}). Tente de novo; se continuar, avise o suporte com este código.` }); }
       throw e;
     }
   }
