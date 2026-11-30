@@ -148,6 +148,8 @@ Em **Tarefas → ⬆ Importar** (e dentro de um projeto, ao lado de "+ Tarefa"):
 
 - Colunas reconhecidas pelo nome da primeira linha: Título (ou Tarefa, Atividade), Detalhes, Responsável (nome ou e-mail), Prazo, Início, Prioridade, Projeto, Repetir e Situação. Sem cabeçalho, o sistema adivinha pelo conteúdo, e dá para trocar na tela.
 - Datas aceitas: `05/12`, `05/12/2026`, `2026-12-05`, "hoje", "amanhã".
+- **A prévia é editável:** em cada linha dá para escolher o responsável, quem mais participa (tarefa cooperativa), a etapa do projeto, o prazo e a prioridade. Em "Vale para todas as linhas" ficam o projeto, a etapa e os participantes que entram em todas. Por isso basta colar a lista de títulos e completar na tela.
+- Na planilha, a coluna **Participantes** aceita vários nomes ("Ana, Bruno"); vários nomes na coluna Responsável viram responsável (o primeiro) e participantes.
 - Nada é criado antes de conferir a prévia. O que não foi entendido aparece como aviso; o que o servidor recusar (por exemplo, responsável que não é membro do projeto) fica na lista com o motivo, para corrigir e tentar de novo.
 - As tarefas entram pelas rotas normais, com as mesmas permissões de sempre. Limite de 500 linhas por vez. Arquivo `.xlsx` não abre direto: copie e cole, ou salve como CSV.
 
