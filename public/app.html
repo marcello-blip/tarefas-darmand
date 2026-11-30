@@ -177,39 +177,6 @@ button.kpi:hover{border-color:var(--muted)}
 .tag{font-size:11px;padding:1px 6px;border-radius:5px;background:var(--brand-soft);color:var(--brand);font-weight:600;margin-left:6px}
 
 /* cronograma (Gantt) */
-.gantt{overflow:auto;max-height:calc(100vh - 230px);min-height:240px;position:relative}
-.phead ~ .secao .gantt{max-height:none}
-.g-linha{display:flex;min-width:max-content;border-bottom:1px solid var(--line)}
-.g-rot{position:sticky;left:0;z-index:3;width:300px;flex:none;background:var(--surface);border-right:1px solid var(--line);padding:6px 10px;display:flex;align-items:center;gap:8px;min-height:38px}
-.g-rot .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
-.g-rot .nm:hover{color:var(--brand)}
-.g-rot select{max-width:110px;padding:3px 4px;border:1px solid var(--line);border-radius:7px;background:var(--surface);font-size:12px}
-.g-pista{position:relative;flex:none}
-.g-cab{position:sticky;top:0;z-index:4;background:var(--surface2)}
-.g-cab .g-rot{background:var(--surface2);font-size:12px;color:var(--muted);font-weight:600;z-index:5}
-.g-meses,.g-dias{position:relative;height:22px}
-.g-meses span,.g-dias span{position:absolute;top:0;height:22px;line-height:22px;font-size:11px;color:var(--muted);border-left:1px solid var(--line);padding-left:4px;white-space:nowrap;overflow:hidden}
-.g-meses span{font-weight:600;color:var(--ink)}
-.g-dias span.hj{background:var(--brand);color:#fff;font-weight:600}
-.g-grupo .g-rot{background:var(--surface2);font-weight:600}
-.g-grupo .g-pista{background:var(--surface2)}
-.g-grupo .g-rot .ct{color:var(--muted);font-weight:500;font-size:12px}
-.g-fds{position:absolute;top:0;bottom:0;background:var(--gray-soft);opacity:.55;pointer-events:none}
-.g-hoje{position:absolute;top:0;bottom:0;width:2px;background:var(--brand);z-index:2;pointer-events:none}
-.g-barra{position:absolute;top:8px;height:22px;border-radius:6px;background:var(--brand);color:#fff;font-size:11.5px;font-weight:500;line-height:22px;padding:0 8px;white-space:nowrap;overflow:visible;z-index:1;touch-action:none;user-select:none}
-.g-barra.mexe{cursor:grab}.g-barra.mexe:active{cursor:grabbing}
-.g-barra .lb{position:absolute;left:100%;margin-left:6px;color:var(--ink);font-weight:500}
-.g-barra.cabe .lb{position:static;margin:0;color:inherit}
-.g-barra.cabe{overflow:hidden;text-overflow:ellipsis}
-.g-barra.st-andamento{background:var(--blue)}
-.g-barra.st-aguardando{background:var(--amber)}
-.g-barra.st-concluida{background:var(--green);opacity:.75}
-.g-barra.st-atrasada{background:var(--red)}
-.g-barra .al{position:absolute;top:0;bottom:0;width:8px;cursor:ew-resize}
-.g-barra .al.e{left:-2px}.g-barra .al.d{right:-2px}
-.g-barra.proj{top:12px;height:14px;border-radius:4px;opacity:.35}
-.g-vazia{position:absolute;inset:0;cursor:copy}
-.g-vazia:hover{background:repeating-linear-gradient(90deg,transparent 0 6px,var(--brand-soft) 6px 12px)}
 .legenda{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:10px}
 .legenda i{display:inline-block;width:12px;height:8px;border-radius:2px;margin-right:5px;vertical-align:middle}
 
@@ -464,8 +431,6 @@ button.kpi:hover{border-color:var(--muted)}
   .cal .mais{display:none}
   .alterna{margin-left:0}
   .tabela .esconde-p{display:none}
-  .g-rot{width:150px}
-  .g-rot select{display:none}
   .gantt{max-height:none}
   .projs{grid-template-columns:1fr}
   .prop{grid-template-columns:24px 1fr 1fr;row-gap:6px}
@@ -648,6 +613,87 @@ main{width:100%}
 .ac-novo input{flex:1 1 180px;min-width:0;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--campo);font:inherit;color:inherit}
 @media (max-width:1180px){.ac-lin{grid-template-columns:1fr 1fr}.ac-quem,.ac-mods-c{grid-column:1/-1}.ac-niveis{grid-template-columns:1fr 1fr}}
 @media (max-width:560px){.ac-lin{grid-template-columns:1fr}.ac-niveis{grid-template-columns:1fr}.ac-tg{flex-direction:row;gap:14px;flex-wrap:wrap}}
+/* ================= cronograma (Gantt) ================= */
+.gantt{overflow:auto;max-height:calc(100vh - 250px);min-height:240px;position:relative;--gw:440px;padding:0}
+.phead ~ .secao .gantt{max-height:none}
+.g-linha{display:flex;min-width:max-content;border-bottom:1px solid var(--line)}
+.g-rot{position:sticky;left:0;z-index:3;width:var(--gw);flex:none;background:var(--solido);border-right:1px solid var(--line);padding:5px 8px 5px 10px;display:grid;grid-template-columns:minmax(0,1fr) 104px 52px 52px;align-items:center;gap:6px;min-height:40px}
+.g-pista{position:relative;flex:none}
+.g-linha:not(.g-cab):not(.g-grupo):hover .g-rot,.g-linha:not(.g-cab):not(.g-grupo):hover .g-pista{background-image:linear-gradient(var(--gray-soft),var(--gray-soft))}
+.g-nm{display:flex;align-items:center;gap:7px;min-width:0}
+.g-n1 .g-nm{padding-left:20px}.g-n2 .g-nm{padding-left:40px}
+.gantt.plano .g-n0 .g-nm{padding-left:0}
+.g-nm .nm{min-width:0;line-height:1.3;overflow-wrap:break-word;padding:2px 0} /* o nome aparece inteiro: quebra em mais linhas em vez de cortar */
+.g-nm .nm[data-id],.g-nm .nm[data-abre-proj],.g-nm .nm[data-pessoa]{cursor:pointer}
+.g-nm .nm[data-id]:hover,.g-nm .nm[data-abre-proj]:hover,.g-nm .nm[data-pessoa]:hover{color:var(--brand)}
+.g-linha.feita .nm{color:var(--muted);text-decoration:line-through}
+.g-c{font-size:12px;color:var(--muted);text-align:center;min-width:0}
+.g-rot select{width:100%;padding:4px 4px;border:1px solid transparent;border-radius:8px;background:transparent;font:inherit;font-size:12.5px;color:var(--ink);cursor:pointer}
+.g-rot select:hover,.g-rot select:focus{border-color:var(--line);background:var(--campo)}
+.g-quem{display:flex;align-items:center;gap:5px;justify-content:center;font-size:12.5px;color:var(--ink);overflow:hidden;white-space:nowrap}
+.g-dt{display:block;border:1px solid transparent;background:none;border-radius:7px;padding:4px 0;font:inherit;font-size:12.5px;color:var(--ink);width:100%;font-variant-numeric:tabular-nums;text-align:center}
+button.g-dt{cursor:pointer}
+button.g-dt:hover{border-color:var(--line);background:var(--campo)}
+.g-dt.vazio{color:var(--muted)}
+.g-dt.atras{color:var(--red);font-weight:600}
+/* cabeçalho */
+.g-cab{position:sticky;top:0;z-index:4}
+.g-cab .g-rot{background:var(--solido);font-size:11.5px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em;z-index:5}
+.g-cab .g-nm{padding-left:28px}
+.g-cab .g-pista{background:var(--solido)}
+.g-puxa{position:absolute;top:0;bottom:0;right:-5px;width:11px;cursor:col-resize;z-index:6;touch-action:none}
+.g-puxa::after{content:'';position:absolute;top:8px;bottom:8px;left:4px;width:3px;border-radius:2px;background:rgba(120,120,150,.35)}
+.g-puxa:hover::after,.g-puxa.on::after{background:var(--brand)}
+.g-meses,.g-dias{position:relative;height:23px}
+.g-meses span,.g-dias span{position:absolute;top:0;height:23px;line-height:23px;font-size:11px;color:var(--muted);border-left:1px solid var(--line);padding-left:5px;white-space:nowrap;overflow:hidden}
+.g-meses span{font-weight:700;color:var(--ink);font-size:12px;text-transform:capitalize}
+.g-dias span.fs{opacity:.6}
+.g-dias span.hj{background:var(--brand);color:#fff;font-weight:700;opacity:1;border-radius:6px}
+/* grupos: projeto, etapa, pessoa */
+.g-grupo .g-rot,.g-grupo .g-pista{background:linear-gradient(var(--gray-soft),var(--gray-soft)),var(--solido)}
+.g-grupo .g-rot{font-weight:600;grid-template-columns:minmax(0,1fr) auto auto;box-shadow:inset 4px 0 0 var(--gcor,transparent)}
+.g-grupo.g-sub .g-rot,.g-grupo.g-sub .g-pista{background:linear-gradient(rgba(120,120,150,.06),rgba(120,120,150,.06)),var(--solido)}
+.g-grupo.g-sub .g-rot{font-size:13.5px;box-shadow:none}
+.g-seta{flex:none;width:22px;height:22px;border:0;border-radius:7px;background:none;color:var(--muted);display:grid;place-items:center;padding:0;font-size:13px}
+.g-seta::before{content:'▾'}
+.g-seta[aria-expanded="false"]::before{content:'▸'}
+.g-seta:hover{background:var(--gray-soft);color:var(--ink)}
+.g-et{flex:none;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--brand);background:var(--brand-soft);padding:2px 8px;border-radius:999px;white-space:nowrap}
+.g-et.sem{color:var(--muted);background:var(--gray-soft)}
+.g-conta{white-space:nowrap;font-weight:500}
+.g-mais{padding:3px 9px;font-size:12px;white-space:nowrap}
+/* linha do tempo */
+.g-fds{position:absolute;top:0;bottom:0;background:var(--gray-soft);opacity:.5;pointer-events:none}
+.g-mes-l{position:absolute;top:0;bottom:0;width:1px;background:rgba(120,120,150,.35);pointer-events:none}
+.g-hoje{position:absolute;top:0;bottom:0;background:var(--brand-soft);border-left:2px solid var(--brand);z-index:0;pointer-events:none}
+.g-barra{position:absolute;top:50%;margin-top:-12px;height:24px;border-radius:7px;background:var(--brand);color:#fff;font-size:12px;font-weight:500;line-height:24px;padding:0 9px;white-space:nowrap;overflow:visible;z-index:1;touch-action:none;user-select:none;box-shadow:0 1px 3px rgba(0,0,0,.18)}
+.g-barra.mexe{cursor:grab}.g-barra.mexe:active{cursor:grabbing}
+.g-barra.mexe:hover{filter:brightness(1.08);box-shadow:0 0 0 2px var(--solido),0 0 0 4px rgba(120,120,150,.45)}
+.g-barra .lb{position:absolute;left:100%;margin-left:8px;color:var(--ink);font-weight:500}
+.g-barra.cabe .lb{position:static;margin:0;color:inherit}
+.g-barra.cabe{overflow:hidden;text-overflow:ellipsis}
+.g-barra.st-andamento{background:var(--blue)}
+.g-barra.st-aguardando{background:var(--amber)}
+.g-barra.st-concluida{background:var(--green);opacity:.75}
+.g-barra.st-atrasada{background:var(--red)}
+.g-barra .al{position:absolute;top:0;bottom:0;width:10px;cursor:ew-resize}
+.g-barra .al.e{left:-3px}.g-barra .al.d{right:-3px}
+.g-barra.mexe:hover .al::after{content:'';position:absolute;top:6px;bottom:6px;left:4px;width:2px;border-radius:1px;background:rgba(255,255,255,.8)}
+.g-barra.res{height:9px;margin-top:-4px;border-radius:5px;background:var(--muted);opacity:.6;padding:0;box-shadow:none;pointer-events:auto}
+.g-vazia{position:absolute;inset:0;cursor:copy}
+.g-vazia:hover{background:repeating-linear-gradient(90deg,transparent 0 6px,var(--brand-soft) 6px 12px)}
+#gDica{position:fixed;z-index:60;pointer-events:none;background:var(--ink);color:var(--solido);font-size:12.5px;font-weight:600;padding:5px 10px;border-radius:8px;white-space:nowrap;transform:translate(-50%,-135%)}
+@media (max-width:760px){
+  .gantt{--gw:232px!important}
+  .g-rot{grid-template-columns:minmax(0,1fr) 46px;padding-left:6px}
+  .g-grupo .g-nm{flex-wrap:wrap;row-gap:2px}
+  .g-grupo .g-nm .nm{flex:1 1 90px}
+  .g-mais{font-size:0;width:28px;height:28px;padding:0!important;display:grid;place-items:center}
+  .g-mais::before{content:'+';font-size:17px;line-height:1}
+  .g-rot .g-resp,.g-rot .g-ini,.g-puxa,.g-grupo .g-conta{display:none}
+  .g-grupo .g-rot{grid-template-columns:minmax(0,1fr) auto}
+  .g-n1 .g-nm{padding-left:12px}.g-n2 .g-nm{padding-left:24px}
+}
 /* etapas do projeto */
 .etapa{padding:0;margin-bottom:10px;overflow:hidden}
 .etapa>summary{display:flex;align-items:center;gap:10px;padding:12px 16px;cursor:pointer;list-style:none;flex-wrap:wrap}
@@ -1026,85 +1072,121 @@ function rolaHoje() { const g = $('.gantt'), h = g && g.querySelector('.g-hoje')
 
 // ---------------- cronograma (Gantt) ----------------
 const datasT = t => { const i = t.inicio || t.prazo, f = t.prazo || t.inicio; return i ? [i, f] : null; };
-const PXDIA = { semanas: 34, meses: 12 };
-// monta o Gantt de uma lista de tarefas, em grupos (projeto ou pessoa)
+const PXDIA = { semanas: 34, sem: 15, meses: 6 }; // Dias, Semanas, Meses (largura de um dia)
+// grupos fechados (projeto, etapa, pessoa) e largura da coluna de nomes ficam guardados neste navegador
+const gFech = new Set((() => { try { return JSON.parse(localGet('gFech') || '[]'); } catch { return []; } })());
+let gChaves = [];
+const gGuarda = () => localSet('gFech', JSON.stringify([...gFech]));
+const gLargura = () => Math.min(720, Math.max(240, +localGet('gLarg') || 440));
+const escalaBtns = () => `<div class="alterna" title="Quanto tempo cabe na tela">${[['semanas', 'Dias'], ['sem', 'Semanas'], ['meses', 'Meses']].map(([k, n]) => `<button data-escala="${k}" class="${(PXDIA[S.g.escala] ? S.g.escala : 'semanas') === k ? 'ativo' : ''}">${n}</button>`).join('')}</div>`;
+const gTodosBtns = () => `<button class="btn peq" data-g-todos="fechar" title="Fechar todos os grupos">⊟ Fechar tudo</button><button class="btn peq" data-g-todos="abrir" title="Abrir todos os grupos">⊞ Abrir tudo</button>`;
+// monta o Gantt de uma lista de tarefas, em grupos que abrem e fecham: projeto (com as etapas dentro), etapa ou pessoa
 function gantt(ts, agrupar, opts = {}) {
+  if (!PXDIA[S.g.escala]) S.g.escala = 'semanas';
   const px = PXDIA[S.g.escala], h = hoje();
   // intervalo: cobre todas as barras, com folga, e pelo menos de 2 semanas antes a 6 semanas depois de hoje
   let ini = somaDias(h, -14), fim = somaDias(h, 42);
   for (const t of ts) { const d = datasT(t); if (d) { if (d[0] < ini) ini = d[0]; if (d[1] > fim) fim = d[1]; } }
   const projsVis = agrupar === 'projeto' ? S.projetos.filter(p => ts.some(t => t.projetoId === p.id) || opts.projetos?.includes(p.id)) : [];
-  for (const p of projsVis) { if (p.inicio && p.inicio < ini) ini = p.inicio; if (p.fim && p.fim > fim) fim = p.fim; }
-  if (agrupar === 'etapa') for (const e of etapasDe(opts.projetoId)) { if (e.inicio && e.inicio < ini) ini = e.inicio; if (e.fim && e.fim > fim) fim = e.fim; }
+  const etsVis = agrupar === 'etapa' ? etapasDe(opts.projetoId) : projsVis.flatMap(p => p.etapas || []);
+  for (const p of [...projsVis.map(p => ({ inicio: p.inicio, fim: p.fim })), ...etsVis]) { if (p.inicio && p.inicio < ini) ini = p.inicio; if (p.fim && p.fim > fim) fim = p.fim; }
   ini = somaDias(ini, -3); fim = somaDias(fim, 10);
   // começa num domingo para as semanas ficarem alinhadas
   const d0 = new Date(ini + 'T12:00'); ini = somaDias(ini, -d0.getDay());
   const nd = difDias(ini, fim) + 1, W = nd * px, x = s => difDias(ini, s) * px;
-  // cabeçalho: meses e dias
-  let meses = '', dias = '', fds = '';
+  // cabeçalho (meses e dias) e fundo de cada linha (fins de semana, viradas de mês, hoje)
+  let meses = '', dias = '', fundo = '';
   for (let i = 0; i < nd; i++) {
     const s = somaDias(ini, i), dt = new Date(s + 'T12:00'), dd = dt.getDate(), ds = dt.getDay();
-    if (dd === 1 || i === 0) { const resto = Math.min(nd - i, new Date(dt.getFullYear(), dt.getMonth() + 1, 0).getDate() - dd + 1); meses += `<span style="left:${i * px}px;width:${resto * px}px">${MESES[dt.getMonth()]} ${dt.getFullYear()}</span>`; }
-    if (px >= 24) dias += `<span class="${s === h ? 'hj' : ''}" style="left:${i * px}px;width:${px}px;text-align:center;padding:0" title="${brData(s)}">${dd}</span>`;
-    else if (ds === 1) dias += `<span style="left:${i * px}px;width:${7 * px}px">${dd}</span>`;
-    if (ds === 0 || ds === 6) fds += `<div class="g-fds" style="left:${i * px}px;width:${px}px"></div>`;
+    if (dd === 1 || i === 0) { const resto = Math.min(nd - i, new Date(dt.getFullYear(), dt.getMonth() + 1, 0).getDate() - dd + 1); meses += `<span style="left:${i * px}px;width:${resto * px}px">${resto * px > 70 ? MESES[dt.getMonth()] + ' ' + dt.getFullYear() : resto * px > 26 ? MESES[dt.getMonth()] : ''}</span>`; if (i) fundo += `<div class="g-mes-l" style="left:${i * px}px"></div>`; }
+    if (px >= 24) dias += `<span class="${s === h ? 'hj' : ''} ${ds === 0 || ds === 6 ? 'fs' : ''}" style="left:${i * px}px;width:${px}px;text-align:center;padding:0" title="${brData(s)}">${dd}</span>`;
+    else if (ds === 1) dias += `<span style="left:${i * px}px;width:${7 * px}px" title="Semana de ${brData(s)}">${dd}</span>`;
+    if (ds === 0 || ds === 6) fundo += `<div class="g-fds" style="left:${i * px}px;width:${px}px"></div>`;
   }
-  const hojeX = h >= ini && h <= fim ? `<div class="g-hoje" style="left:${x(h) + px / 2 - 1}px"></div>` : '';
-  const pista = (conteudo, extra = '') => `<div class="g-pista" style="width:${W}px" ${extra}>${fds}${hojeX}${conteudo}</div>`;
-  const ativos = S.pessoas.filter(p => p.ativo);
-  const linhaT = t => {
+  if (h >= ini && h <= fim) fundo += `<div class="g-hoje" style="left:${x(h)}px;width:${Math.max(px, 2)}px"></div>`;
+  const pista = (conteudo, extra = '') => `<div class="g-pista" style="width:${W}px" ${extra}>${fundo}${conteudo}</div>`;
+  const dataCel = (t, campo, mexe) => { const v = t[campo], atras = campo === 'prazo' && situacao(t) === 'atrasada', txt = v ? `${v.slice(8)}/${v.slice(5, 7)}` : '—', cls = `g-dt ${v ? '' : 'vazio'} ${atras ? 'atras' : ''}`;
+    return mexe ? `<button class="${cls}" data-g-dt="${t.id}:${campo}" title="${v ? brData(v) + ' · clique para mudar' : (campo === 'prazo' ? 'Sem prazo' : 'Sem início') + ' · clique para marcar'}">${txt}</button>` : `<span class="${cls}" title="${v ? brData(v) : ''}">${txt}</span>`; };
+  const linhaT = (t, nivel) => {
     const d = datasT(t), s = situacao(t), cls = 'st-' + (s === 'ok' ? 'concluida' : s === 'atrasada' ? 'atrasada' : t.status), mexe = podeTudo(t);
     let barra = '';
     if (d) {
       const w = (difDias(d[0], d[1]) + 1) * px, cabe = w >= Math.min(220, t.titulo.length * 6.5 + 16);
-      barra = `<div class="g-barra ${cls} ${mexe ? 'mexe' : ''} ${cabe ? 'cabe' : ''}" data-barra="${t.id}" style="left:${x(d[0])}px;width:${w}px" title="${esc(t.titulo)} · ${brData(d[0])} a ${brData(d[1])}">
+      barra = `<div class="g-barra ${cls} ${mexe ? 'mexe' : ''} ${cabe ? 'cabe' : ''}" data-barra="${t.id}" style="left:${x(d[0])}px;width:${w}px" title="${esc(t.titulo)} · ${brData(d[0])}${d[0] !== d[1] ? ' a ' + brData(d[1]) : ''}${mexe ? ' · arraste para mudar' : ''}">
         ${mexe ? '<span class="al e" data-al="e"></span><span class="al d" data-al="d"></span>' : ''}<span class="lb">${esc(t.titulo)}</span></div>`;
     } else if (mexe) barra = `<div class="g-vazia" data-sem-data="${t.id}" title="Clique no dia para marcar a data desta tarefa"></div>`;
-    const sel = mexe ? `<select data-designa="${t.id}" title="Responsável"><option value="">—</option>${candidatos(t.projetoId, t.responsavel).map(p => `<option value="${esc(p.email)}" ${p.email === t.responsavel ? 'selected' : ''}>${esc(p.nome.split(' ')[0])}</option>`).join('')}</select>` : avatar(t.responsavel, 'p');
-    return `<div class="g-linha"><div class="g-rot"><span class="nm" data-id="${t.id}" title="${esc(t.titulo)}">${esc(t.titulo)}</span>${sel}</div>${pista(barra, `data-pista="${t.id}" data-ini="${ini}" data-px="${px}"`)}</div>`;
+    const sel = mexe ? `<select data-designa="${t.id}" title="Responsável: ${esc(nome(t.responsavel))}"><option value="">Ninguém</option>${candidatos(t.projetoId, t.responsavel).map(p => `<option value="${esc(p.email)}" ${p.email === t.responsavel ? 'selected' : ''}>${esc(p.nome.split(' ')[0])}</option>`).join('')}</select>` : `<span class="g-quem">${avatar(t.responsavel, 'p')}<span>${esc(t.responsavel ? primeiroNome(t.responsavel) : '—')}</span></span>`;
+    return `<div class="g-linha g-n${nivel} ${t.status === 'concluida' ? 'feita' : ''}"><div class="g-rot"><span class="g-nm"><span class="nm" data-id="${t.id}" title="${esc(t.titulo)}">${esc(t.titulo)}</span></span><span class="g-c g-resp">${sel}</span><span class="g-c g-ini">${dataCel(t, 'inicio', mexe)}</span><span class="g-c">${dataCel(t, 'prazo', mexe)}</span></div>${pista(barra, `data-pista="${t.id}" data-ini="${ini}" data-px="${px}"`)}</div>`;
   };
-  // grupos
-  let grupos;
+  const ordemG = (a, b) => ((datasT(a) || ['9999'])[0]).localeCompare((datasT(b) || ['9999'])[0]) || a.id - b.id;
+  // linha de grupo: seta de abrir/fechar, nome, contagem e uma barra com o período (o definido, ou o que as tarefas ocupam)
+  const chaves = [];
+  const grupo = (g, nivel) => {
+    chaves.push(g.chave); const fechado = gFech.has(g.chave), todas = g.todas || g.ts || [];
+    const dts = todas.map(datasT).filter(Boolean), i0 = g.inicio || (dts.length ? dts.map(d => d[0]).sort()[0] : null), f0 = g.fim || (dts.length ? dts.map(d => d[1]).sort().pop() : null);
+    const bar = i0 ? `<div class="g-barra res" style="left:${x(i0)}px;width:${(difDias(i0, f0 || i0) + 1) * px}px;${g.cor ? `background:${esc(g.cor)}` : ''}" title="${esc(g.titulo)}: ${brData(i0)} a ${brData(f0 || i0)}"></div>` : '';
+    const feitas = todas.filter(t => t.status === 'concluida').length;
+    const cab = `<div class="g-linha g-grupo g-n${nivel} ${nivel ? 'g-sub' : ''}" ${g.cor ? `style="--gcor:${esc(g.cor)}"` : ''}><div class="g-rot"><span class="g-nm"><button class="g-seta" data-g-fecha="${esc(g.chave)}" aria-expanded="${!fechado}" aria-label="${fechado ? 'Abrir' : 'Fechar'} ${esc(g.titulo)}" title="${fechado ? 'Abrir' : 'Fechar'}"></button>${g.rot}</span><span class="g-c g-conta" title="Tarefas neste grupo">${todas.length ? `${feitas ? feitas + ' de ' : ''}${todas.length} ${todas.length === 1 ? 'tarefa' : 'tarefas'}` : 'vazio'}</span>${g.botao || '<span></span>'}</div>${pista(bar)}</div>`;
+    if (fechado) { (g.filhos || []).forEach(function reg(f) { chaves.push(f.chave); (f.filhos || []).forEach(reg); }); return cab; } // os de dentro também contam para "abrir tudo"
+    return cab + (g.filhos ? g.filhos.map(f => grupo(f, nivel + 1)).join('') : '') + (g.ts || []).slice().sort(ordemG).map(t => linhaT(t, nivel + 1)).join('');
+  };
+  const mais = (attr, tit) => `<button class="btn peq g-mais" ${attr} title="${tit}">+ tarefa</button>`;
+  const gruposEtapa = (pid, lista, cor) => {
+    const ets = etapasDe(pid), gs = ets.map((e, i) => ({ chave: 'e:' + e.id, titulo: `Etapa ${i + 1}`, cor, inicio: e.inicio, fim: e.fim, ts: lista.filter(t => t.etapaId === e.id),
+      rot: `<span class="g-et">Etapa ${i + 1}</span><span class="nm" title="${esc(e.nome)}">${esc(e.nome)}</span>`, botao: mais(`data-g-nova="${pid}:${e.id}"`, 'Nova tarefa nesta etapa') }));
+    const sem = lista.filter(t => !ets.some(e => e.id === t.etapaId));
+    if (sem.length) gs.push({ chave: 'se:' + pid, titulo: 'Sem etapa', ts: sem, rot: '<span class="g-et sem">Sem etapa</span>', botao: mais(`data-g-nova="${pid}:"`, 'Nova tarefa sem etapa') });
+    return gs;
+  };
+  let corpo;
   if (agrupar === 'pessoa') {
     const emails = [...new Set(ts.map(t => t.responsavel || ''))].sort((a, b) => nome(a || null).localeCompare(nome(b || null)));
-    grupos = emails.map(e => ({ rot: `${avatar(e || null, 'p')}<span class="nm">${esc(nome(e || null))}</span>`, ts: ts.filter(t => (t.responsavel || '') === e), barra: '' }));
+    corpo = emails.map(e => grupo({ chave: 'u:' + e, titulo: nome(e || null), ts: ts.filter(t => (t.responsavel || '') === e), rot: `${avatar(e || null, 'p')}<span class="nm" ${e ? `data-pessoa="${esc(e)}"` : ''}>${esc(nome(e || null))}</span>` }, 0)).join('');
   } else if (agrupar === 'projeto') {
-    grupos = projsVis.map(p => {
-      const pts = ts.filter(t => t.projetoId === p.id);
-      const pb = p.inicio || p.fim ? `<div class="g-barra proj" style="left:${x(p.inicio || p.fim)}px;width:${(difDias(p.inicio || p.fim, p.fim || p.inicio) + 1) * px}px;background:${esc(p.cor)}" title="Projeto: ${brData(p.inicio)} a ${brData(p.fim)}"></div>` : '';
-      return { rot: `<i style="width:10px;height:10px;border-radius:3px;background:${esc(p.cor)};flex:none"></i><span class="nm" data-abre-proj="${p.id}">${esc(p.nome)}</span><span class="ct">${pts.length}</span><button class="btn peq" data-nova-no-proj="${p.id}" title="Nova tarefa neste projeto">+</button>`, ts: pts, barra: pb };
-    });
-    const sem = ts.filter(t => !t.projetoId); if (sem.length) grupos.push({ rot: '<span class="nm">Sem projeto</span>', ts: sem, barra: '' });
+    corpo = projsVis.map(p => {
+      const pts = ts.filter(t => t.projetoId === p.id), temEt = (p.etapas || []).length > 0;
+      return grupo({ chave: 'p:' + p.id, titulo: p.nome, cor: p.cor, inicio: p.inicio, fim: p.fim, todas: pts, ts: temEt ? [] : pts, filhos: temEt ? gruposEtapa(p.id, pts, p.cor) : null,
+        rot: `<span class="nm" data-abre-proj="${p.id}" title="${esc(p.nome)} · abrir o projeto">${esc(p.nome)}</span>`, botao: mais(`data-nova-no-proj="${p.id}"`, 'Nova tarefa neste projeto') }, 0);
+    }).join('');
+    const sem = ts.filter(t => !t.projetoId); if (sem.length) corpo += grupo({ chave: 'sp', titulo: 'Sem projeto', ts: sem, rot: '<span class="nm">Sem projeto</span>' }, 0);
   } else if (agrupar === 'etapa') {
-    const ets = etapasDe(opts.projetoId), cor = (projeto(opts.projetoId) || {}).cor || 'var(--brand)';
-    grupos = ets.map((e, i) => {
-      const ets_ts = ts.filter(t => t.etapaId === e.id);
-      const eb = e.inicio || e.fim ? `<div class="g-barra proj" style="left:${x(e.inicio || e.fim)}px;width:${(difDias(e.inicio || e.fim, e.fim || e.inicio) + 1) * px}px;background:${esc(cor)}" title="Etapa ${i + 1}: ${brData(e.inicio)} a ${brData(e.fim)}"></div>` : '';
-      return { rot: `<span class="nm" title="${esc(e.nome)}">Etapa ${i + 1} · ${esc(e.nome)}</span><span class="ct">${ets_ts.length}</span><button class="btn peq" data-nova-na-etapa="${e.id}" title="Nova tarefa nesta etapa">+</button>`, ts: ets_ts, barra: eb };
-    });
-    const sem = ts.filter(t => !ets.some(e => e.id === t.etapaId)); if (sem.length) grupos.push({ rot: '<span class="nm">Sem etapa</span>', ts: sem, barra: '' });
-  } else grupos = [{ rot: null, ts, barra: '' }];
-  const ordemG = (a, b) => ((datasT(a) || ['9999'])[0]).localeCompare((datasT(b) || ['9999'])[0]) || a.id - b.id;
-  const corpo = grupos.map(g => (g.rot ? `<div class="g-linha g-grupo"><div class="g-rot">${g.rot}</div>${pista(g.barra)}</div>` : '') + g.ts.slice().sort(ordemG).map(linhaT).join('')).join('');
-  return `<div class="card gantt">
-    <div class="g-linha g-cab"><div class="g-rot">Tarefa / responsável</div><div class="g-pista" style="width:${W}px"><div class="g-meses">${meses}</div><div class="g-dias">${dias}</div></div></div>
+    corpo = gruposEtapa(opts.projetoId, ts, (projeto(opts.projetoId) || {}).cor || 'var(--brand)').map(g => grupo(g, 0)).join('');
+  } else corpo = ts.slice().sort(ordemG).map(t => linhaT(t, 0)).join('');
+  gChaves = chaves;
+  return `<div class="card gantt ${agrupar === 'nada' ? 'plano' : ''}" style="--gw:${gLargura()}px">
+    <div class="g-linha g-cab"><div class="g-rot"><span class="g-nm">Tarefa</span><span class="g-c g-resp">Quem</span><span class="g-c g-ini">Início</span><span class="g-c">Prazo</span><span class="g-puxa" data-g-puxa title="Arraste para alargar ou estreitar esta coluna"></span></div><div class="g-pista" style="width:${W}px"><div class="g-meses">${meses}</div><div class="g-dias">${dias}</div></div></div>
     ${corpo || `<div class="vazio">Nenhuma tarefa para mostrar.</div>`}
   </div>
   <div class="legenda"><span><i style="background:var(--brand)"></i>A fazer</span><span><i style="background:var(--blue)"></i>Em andamento</span><span><i style="background:var(--amber)"></i>Aguardando</span><span><i style="background:var(--red)"></i>Atrasada</span><span><i style="background:var(--green)"></i>Concluída</span>
-  <span>Arraste a barra para mudar as datas, puxe as pontas para mudar início ou prazo. Tarefa sem data: clique no dia da linha dela.</span></div>`;
+  <span><b>Para mexer:</b> arraste a barra para mudar as datas ou puxe as pontas · clique na data ou em “Quem” para trocar · clique no nome para abrir a tarefa · a seta abre e fecha o grupo.</span></div>`;
+}
+// data clicada na tabela do cronograma: abre o calendário do navegador ali mesmo
+function gEscolheData(bt) {
+  const [id, campo] = bt.dataset.gDt.split(':'), t = S.tarefas.find(x => x.id === +id); if (!t) return;
+  let inp = document.getElementById('gData');
+  if (!inp) { inp = document.createElement('input'); inp.type = 'date'; inp.id = 'gData'; inp.tabIndex = -1; inp.setAttribute('aria-hidden', 'true'); inp.style.cssText = 'position:fixed;opacity:0;pointer-events:none;width:1px;height:1px;border:0;padding:0'; document.body.appendChild(inp); }
+  const r = bt.getBoundingClientRect(); inp.style.left = r.left + 'px'; inp.style.top = r.bottom + 'px'; inp.value = t[campo] || '';
+  inp.onchange = () => {
+    const v = inp.value || null; let i = t.inicio, f = t.prazo;
+    if (campo === 'inicio') { i = v; if (i && f && f < i) f = i; } else { f = v; if (i && f && f < i) i = f; }
+    if (i === t.inicio && f === t.prazo) return;
+    salvaDatas(t, i, f, [t.inicio, t.prazo]);
+  };
+  try { inp.showPicker(); } catch { janelaTarefa(t); } // navegador sem calendário próprio: abre a tarefa
 }
 function vCronograma() {
   const g = S.g, ativos = S.pessoas.filter(p => p.ativo);
   const opt = (v, txt, sel) => `<option value="${esc(v)}" ${String(sel) === String(v) ? 'selected' : ''}>${esc(txt)}</option>`;
   const ts = S.tarefas.filter(t => (g.concluidas || t.status !== 'concluida') && (!g.resp || (g.resp === '_eu' ? t.responsavel === S.me.email : t.responsavel === g.resp)) && (!g.proj || t.projetoId === +g.proj));
-  return `<h2>Cronograma</h2><p class="sub">Linha do tempo das tarefas: início, prazo e quem está com cada uma.</p>
+  return `<h2>Cronograma</h2><p class="sub">Linha do tempo das tarefas. Dá para mexer aqui mesmo: arraste as barras, clique nas datas e em quem faz, e use as setas para abrir e fechar projetos e etapas.</p>
     <div class="filtros">
       <select id="gAgr">${opt('projeto', 'Agrupar por projeto', g.agrupar)}${opt('pessoa', 'Agrupar por pessoa', g.agrupar)}${opt('nada', 'Sem agrupar', g.agrupar)}</select>
       <select id="gResp">${opt('', 'Todas as pessoas', g.resp)}${opt('_eu', 'Comigo', g.resp)}${ativos.map(p => opt(p.email, p.nome, g.resp)).join('')}</select>
       <select id="gProj">${opt('', 'Todos os projetos', g.proj)}${S.projetos.filter(p => p.ativo).map(p => opt(p.id, p.nome, g.proj)).join('')}</select>
       <label style="display:flex;align-items:center;gap:6px;color:var(--muted)"><input type="checkbox" id="gConc" ${g.concluidas ? 'checked' : ''}> Mostrar concluídas</label>
-      <button class="btn peq" data-g-hoje>Hoje</button>
-      <div class="alterna"><button data-escala="semanas" class="${g.escala === 'semanas' ? 'ativo' : ''}">Dias</button><button data-escala="meses" class="${g.escala === 'meses' ? 'ativo' : ''}">Meses</button></div>
+      <button class="btn peq" data-g-hoje title="Rolar até hoje">Hoje</button>
+      ${g.agrupar === 'nada' ? '' : gTodosBtns()}
+      ${escalaBtns()}
     </div>${gantt(ts, g.agrupar)}`;
 }
 
@@ -1208,7 +1290,7 @@ function vProjeto() {
       </div>
     </div>
     ${membrosHtml(p)}
-    <div class="secao"><h3>Cronograma do projeto <div class="alterna" style="margin-left:auto"><button data-escala="semanas" class="${salvaEsc === 'semanas' ? 'ativo' : ''}">Dias</button><button data-escala="meses" class="${salvaEsc === 'meses' ? 'ativo' : ''}">Meses</button></div></h3>
+    <div class="secao"><h3>Cronograma do projeto <span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;align-items:center"><button class="btn peq" data-g-hoje title="Rolar até hoje">Hoje</button>${gTodosBtns()}${escalaBtns()}</span></h3>
       ${ets.length ? gantt(r.ts, 'etapa', { projetoId: p.id }) : gantt(r.ts, 'pessoa')}</div>
     ${etapasHtml}
     ${ets.length ? '' : `<div class="secao"><h3>Tarefas abertas <span class="n">${ab.length}</span></h3>${listaHtml(ab, 'Nenhuma tarefa aberta neste projeto.')}</div>
@@ -2225,6 +2307,15 @@ function salvaDatas(t, inicio, prazo, ant) {
   api('PUT', '/api/tarefas/' + t.id, { inicio, prazo }).then(() => { toast(`${t.titulo}: ${brData(inicio)}${inicio !== prazo ? ' a ' + brData(prazo) : ''}`); recarregaSilencioso(); })
     .catch(e => { t.inicio = ant[0]; t.prazo = ant[1]; desenha(); toast(e.message, true); });
 }
+// largura da coluna de nomes: arrastar a divisória do cabeçalho
+let gPuxa = null;
+document.addEventListener('pointerdown', e => {
+  const p = e.target.closest('[data-g-puxa]'); if (!p || e.button !== 0) return;
+  const g = p.closest('.gantt'); gPuxa = { g, x0: e.clientX, w0: gLargura(), p }; p.classList.add('on'); try { p.setPointerCapture(e.pointerId); } catch {} e.preventDefault();
+});
+document.addEventListener('pointermove', e => { if (!gPuxa) return; gPuxa.w = Math.min(720, Math.max(240, gPuxa.w0 + e.clientX - gPuxa.x0)); document.querySelectorAll('.gantt').forEach(g => g.style.setProperty('--gw', gPuxa.w + 'px')); });
+document.addEventListener('pointerup', () => { if (!gPuxa) return; if (gPuxa.w) localSet('gLarg', String(Math.round(gPuxa.w))); gPuxa.p.classList.remove('on'); gPuxa = null; });
+const gDica = (txt, x, y) => { let d = document.getElementById('gDica'); if (!txt) { if (d) d.remove(); return; } if (!d) { d = document.createElement('div'); d.id = 'gDica'; document.body.appendChild(d); } d.textContent = txt; d.style.left = x + 'px'; d.style.top = y + 'px'; };
 document.addEventListener('pointerdown', e => {
   const b = e.target.closest('[data-barra]'); if (!b || e.button !== 0) return;
   const t = S.tarefas.find(x => x.id === +b.dataset.barra); if (!t) return;
@@ -2239,9 +2330,13 @@ document.addEventListener('pointermove', e => {
   if (modo === 'mover') b.style.left = l0 + dd * px + 'px';
   else if (modo === 'e') { const d = Math.min(dd, w0 / px - 1); b.style.left = l0 + d * px + 'px'; b.style.width = w0 - d * px + 'px'; }
   else { const d = Math.max(dd, 1 - w0 / px); b.style.width = w0 + d * px + 'px'; }
+  // datas que a tarefa vai ficar, ao lado do cursor
+  const n = w0 / px - 1; let [i, f] = arr.d;
+  if (modo === 'mover') { i = somaDias(i, dd); f = somaDias(f, dd); } else if (modo === 'e') i = somaDias(i, Math.min(dd, n)); else f = somaDias(f, Math.max(dd, -n));
+  gDica(i === f ? brData(i) : `${brData(i).slice(0, 5)} → ${brData(f).slice(0, 5)}`, e.clientX, e.clientY);
 });
 document.addEventListener('pointerup', () => {
-  if (!arr) return; const a = arr; arr = null;
+  if (!arr) return; const a = arr; arr = null; gDica(null);
   if (!a.moveu) { janelaTarefa(a.t); return; }
   const n = a.w0 / a.px - 1; let [i, f] = a.d, dd = a.dd;
   if (a.modo === 'mover') { i = somaDias(i, dd); f = somaDias(f, dd); }
@@ -2249,7 +2344,7 @@ document.addEventListener('pointerup', () => {
   else f = somaDias(f, Math.max(dd, -n));
   salvaDatas(a.t, i, f, [a.t.inicio, a.t.prazo]);
 });
-document.addEventListener('pointercancel', () => { if (arr) { arr = null; desenha(); } });
+document.addEventListener('pointercancel', () => { gDica(null); if (arr) { arr = null; desenha(); } });
 
 // ---------------- ações ----------------
 // mensagem depois de mudar uma tarefa: enviada para aprovação, concluída, próxima ocorrência criada
@@ -2349,6 +2444,10 @@ main.addEventListener('click', e => {
   const sp = e.target.closest('[data-sair-proj]');
   if (sp) { if (!confirm('Sair deste projeto? Você deixa de ver o projeto e as tarefas dele. Para voltar, um dono precisa te convidar de novo.')) return;
     api('DELETE', `/api/projetos/${sp.dataset.sairProj}/membros/${encodeURIComponent(S.me.email)}`).then(() => { toast('Você saiu do projeto.'); S.projetoSel = null; recarrega(); }).catch(er => toast(er.message, true)); return; }
+  const gf = e.target.closest('[data-g-fecha]'); if (gf) { const k = gf.dataset.gFecha; if (gFech.has(k)) gFech.delete(k); else gFech.add(k); gGuarda(); desenha(); return; }
+  const gt = e.target.closest('[data-g-todos]'); if (gt) { if (gt.dataset.gTodos === 'fechar') gChaves.forEach(k => gFech.add(k)); else gChaves.forEach(k => gFech.delete(k)); gGuarda(); desenha(); return; }
+  const gd = e.target.closest('[data-g-dt]'); if (gd) { gEscolheData(gd); return; }
+  const gn = e.target.closest('[data-g-nova]'); if (gn) { const [pid, eid] = gn.dataset.gNova.split(':'); janelaTarefa(null, { projetoId: +pid, etapaId: eid ? +eid : null }); return; }
   if (e.target.closest('[data-designa]')) return;
   if (e.target.closest('[data-dispensa-agenda]')) { localSet('agendaDispensada', '1'); desenha(); toast('Você pode conectar depois pelo menu da sua conta (canto superior direito).'); return; }
   const ne = e.target.closest('[data-nova-etapa]'); if (ne) { e.preventDefault(); janelaEtapa(+ne.dataset.novaEtapa); return; }

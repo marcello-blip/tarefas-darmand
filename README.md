@@ -161,3 +161,12 @@ Um projeto pode ser dividido em **etapas** (Etapa 1, Etapa 2…), como subprojet
 - A tarefa escolhe a etapa na própria janela (o campo só aparece quando o projeto tem etapas). A etapa tem de ser do mesmo projeto; se a tarefa muda de projeto, sai da etapa.
 - Apagar a etapa não apaga as tarefas: elas continuam no projeto, sem etapa. A próxima vez de uma tarefa que se repete fica na mesma etapa.
 - Na importação, a coluna **Etapa** aceita o nome da etapa ou o número ("2", "Etapa 2").
+
+## Cronograma
+
+O cronograma (Tarefas → Cronograma, e dentro de cada projeto) é uma tabela à esquerda (Tarefa, Quem, Início, Prazo) e a linha do tempo à direita.
+
+- **Grupos que abrem e fecham:** projeto (com as etapas dentro), etapa ou pessoa. A seta de cada grupo abre e fecha; "Fechar tudo" e "Abrir tudo" valem para todos. O que fica fechado é lembrado no navegador. Cada grupo mostra uma barra com o período dele.
+- **Nomes inteiros:** o nome da tarefa quebra em mais linhas em vez de ser cortado, e a coluna pode ser alargada arrastando a divisória do cabeçalho.
+- **Editar ali mesmo** (quem criou a tarefa, o dono do projeto ou um gestor): arrastar a barra muda as datas, puxar as pontas muda início ou prazo (as datas novas aparecem ao lado do cursor), clicar na data abre o calendário, e "Quem" troca o responsável.
+- **Escalas:** Dias, Semanas e Meses.
