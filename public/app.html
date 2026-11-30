@@ -648,6 +648,24 @@ main{width:100%}
 .ac-novo input{flex:1 1 180px;min-width:0;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--campo);font:inherit;color:inherit}
 @media (max-width:1180px){.ac-lin{grid-template-columns:1fr 1fr}.ac-quem,.ac-mods-c{grid-column:1/-1}.ac-niveis{grid-template-columns:1fr 1fr}}
 @media (max-width:560px){.ac-lin{grid-template-columns:1fr}.ac-niveis{grid-template-columns:1fr}.ac-tg{flex-direction:row;gap:14px;flex-wrap:wrap}}
+/* etapas do projeto */
+.etapa{padding:0;margin-bottom:10px;overflow:hidden}
+.etapa>summary{display:flex;align-items:center;gap:10px;padding:12px 16px;cursor:pointer;list-style:none;flex-wrap:wrap}
+.etapa>summary::-webkit-details-marker{display:none}
+.etapa>summary::before{content:'▸';color:var(--muted);font-size:13px;transition:transform .15s;flex:none}
+.etapa[open]>summary::before{transform:rotate(90deg)}
+.et-n{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--brand);background:var(--brand-soft);padding:3px 9px;border-radius:999px;white-space:nowrap}
+.et-n.sem{color:var(--muted);background:var(--gray-soft)}
+.et-nome{font-weight:600;font-size:15px}
+.et-per{color:var(--muted);font-size:12.5px;white-space:nowrap}
+.et-prog{display:flex;align-items:center;gap:8px;margin-left:auto;font-size:12.5px;color:var(--muted);white-space:nowrap}
+.et-prog .barra{width:90px;flex:none}
+.et-bt{display:flex;gap:4px;flex:none}
+.etapa>.lista{border-top:1px solid var(--line)}
+.etapa>.vazio-p{border-top:1px solid var(--line);padding:10px 16px}
+.et-convite{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 16px}
+.et-convite span{flex:1;min-width:220px;color:var(--muted);font-size:13.5px}
+@media (max-width:760px){.et-prog{margin-left:0}.et-bt{flex-basis:100%}}
 /* importar tarefas */
 .imp-acoes{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0 4px}
 .imp-h{margin:14px 0 6px;font-size:13.5px}
@@ -801,6 +819,10 @@ const pessoa = e => S.pessoas.find(p => p.email === e);
 const nome = e => e ? ((pessoa(e) || {}).nome || e) : 'Sem responsável';
 const primeiroNome = e => nome(e).split(' ')[0];
 const projeto = id => S.projetos.find(p => p.id === id);
+// etapas de um projeto (subprojetos): cada tarefa do projeto pode ficar numa etapa
+const etapasDe = pid => (projeto(pid) || {}).etapas || [];
+const etapaDe = t => t.etapaId ? etapasDe(t.projetoId).find(e => e.id === t.etapaId) || null : null;
+const numEtapa = (pid, eid) => etapasDe(pid).findIndex(e => e.id === eid) + 1;
 // projetos são privados: cada um só recebe os projetos dos quais é membro
 const souDono = projId => !!projId && (projeto(projId) || {}).meuPapel === 'dono';
 const membrosDe = projId => { const p = projeto(projId); return p ? (p.membros || []).map(m => m.email) : null; };
@@ -854,7 +876,7 @@ function linha(t) {
   const feito = t.status === 'concluida';
   return `<div class="linha ${feito ? 'feita' : ''}" data-id="${t.id}">
     <button class="chk ${feito ? 'on' : ''}" data-chk="${t.id}" ${podeStatus(t) ? '' : 'disabled'} title="${feito ? 'Reabrir' : 'Concluir'}">${feito ? CHECK : ''}</button>
-    <div class="tit"><span>${esc(t.titulo)}</span><small>${t.origem ? '<span class="st orig" title="Tarefa criada a partir de um comunicado da matriz">📣 Comunicado da matriz</span>' : ''}${chipProjeto(t.projetoId)}${t.status === 'aguardando' ? '<span class="selo hoje">⏳ Aguardando aprovação</span>' : t.status === 'andamento' ? `<span class="st">${STATUS_NOME[t.status]}</span>` : ''}${t.recorrencia ? `<span class="st" title="Repete: ${esc(RECORR_NOME[t.recorrencia])}">🔁 ${esc(RECORR_NOME[t.recorrencia])}</span>` : ''}${avsParticipantes(t)}${t.comentarios ? `<span class="st">💬 ${t.comentarios}</span>` : ''}</small></div>
+    <div class="tit"><span>${esc(t.titulo)}</span><small>${t.origem ? '<span class="st orig" title="Tarefa criada a partir de um comunicado da matriz">📣 Comunicado da matriz</span>' : ''}${chipProjeto(t.projetoId)}${etapaDe(t) && !(S.vista === 'projetos' && S.projetoSel) ? `<span class="st" title="${esc(etapaDe(t).nome)}">Etapa ${numEtapa(t.projetoId, t.etapaId)}</span>` : ''}${t.status === 'aguardando' ? '<span class="selo hoje">⏳ Aguardando aprovação</span>' : t.status === 'andamento' ? `<span class="st">${STATUS_NOME[t.status]}</span>` : ''}${t.recorrencia ? `<span class="st" title="Repete: ${esc(RECORR_NOME[t.recorrencia])}">🔁 ${esc(RECORR_NOME[t.recorrencia])}</span>` : ''}${avsParticipantes(t)}${t.comentarios ? `<span class="st">💬 ${t.comentarios}</span>` : ''}</small></div>
     <span class="pri p${t.prioridade} esconde-p">${t.prioridade >= 3 ? PRI[t.prioridade] : ''}</span>
     <span class="esconde-p">${avatar(t.responsavel, 'p')}</span>
     ${seloPrazo(t)}
@@ -988,6 +1010,7 @@ function gantt(ts, agrupar, opts = {}) {
   for (const t of ts) { const d = datasT(t); if (d) { if (d[0] < ini) ini = d[0]; if (d[1] > fim) fim = d[1]; } }
   const projsVis = agrupar === 'projeto' ? S.projetos.filter(p => ts.some(t => t.projetoId === p.id) || opts.projetos?.includes(p.id)) : [];
   for (const p of projsVis) { if (p.inicio && p.inicio < ini) ini = p.inicio; if (p.fim && p.fim > fim) fim = p.fim; }
+  if (agrupar === 'etapa') for (const e of etapasDe(opts.projetoId)) { if (e.inicio && e.inicio < ini) ini = e.inicio; if (e.fim && e.fim > fim) fim = e.fim; }
   ini = somaDias(ini, -3); fim = somaDias(fim, 10);
   // começa num domingo para as semanas ficarem alinhadas
   const d0 = new Date(ini + 'T12:00'); ini = somaDias(ini, -d0.getDay());
@@ -1027,6 +1050,14 @@ function gantt(ts, agrupar, opts = {}) {
       return { rot: `<i style="width:10px;height:10px;border-radius:3px;background:${esc(p.cor)};flex:none"></i><span class="nm" data-abre-proj="${p.id}">${esc(p.nome)}</span><span class="ct">${pts.length}</span><button class="btn peq" data-nova-no-proj="${p.id}" title="Nova tarefa neste projeto">+</button>`, ts: pts, barra: pb };
     });
     const sem = ts.filter(t => !t.projetoId); if (sem.length) grupos.push({ rot: '<span class="nm">Sem projeto</span>', ts: sem, barra: '' });
+  } else if (agrupar === 'etapa') {
+    const ets = etapasDe(opts.projetoId), cor = (projeto(opts.projetoId) || {}).cor || 'var(--brand)';
+    grupos = ets.map((e, i) => {
+      const ets_ts = ts.filter(t => t.etapaId === e.id);
+      const eb = e.inicio || e.fim ? `<div class="g-barra proj" style="left:${x(e.inicio || e.fim)}px;width:${(difDias(e.inicio || e.fim, e.fim || e.inicio) + 1) * px}px;background:${esc(cor)}" title="Etapa ${i + 1}: ${brData(e.inicio)} a ${brData(e.fim)}"></div>` : '';
+      return { rot: `<span class="nm" title="${esc(e.nome)}">Etapa ${i + 1} · ${esc(e.nome)}</span><span class="ct">${ets_ts.length}</span><button class="btn peq" data-nova-na-etapa="${e.id}" title="Nova tarefa nesta etapa">+</button>`, ts: ets_ts, barra: eb };
+    });
+    const sem = ts.filter(t => !ets.some(e => e.id === t.etapaId)); if (sem.length) grupos.push({ rot: '<span class="nm">Sem etapa</span>', ts: sem, barra: '' });
   } else grupos = [{ rot: null, ts, barra: '' }];
   const ordemG = (a, b) => ((datasT(a) || ['9999'])[0]).localeCompare((datasT(b) || ['9999'])[0]) || a.id - b.id;
   const corpo = grupos.map(g => (g.rot ? `<div class="g-linha g-grupo"><div class="g-rot">${g.rot}</div>${pista(g.barra)}</div>` : '') + g.ts.slice().sort(ordemG).map(linhaT).join('')).join('');
@@ -1116,6 +1147,24 @@ function vProjeto() {
   const p = projeto(S.projetoSel); if (!p) { S.projetoSel = null; return vProjetos(); }
   const r = resumoProj(p), ab = r.ts.filter(t => t.status !== 'concluida').sort(ordem), feitas = r.ts.filter(t => t.status === 'concluida').sort((a, b) => b.concluidaEm - a.concluidaEm);
   const salvaEsc = S.g.escala;
+  // etapas: as tarefas do projeto aparecem agrupadas por etapa (Etapa 1, Etapa 2…), cada uma com o seu andamento
+  const ets = p.etapas || [], dono = podeEditarProj(p), feita = t => t.status === 'concluida';
+  const blocoEtapa = (e, i) => {
+    const ts = r.ts.filter(t => t.etapaId === e.id), fe = ts.filter(feita).length, pct = ts.length ? Math.round(fe / ts.length * 100) : 0;
+    const sit = !ts.length ? ['', 'sem tarefas'] : fe === ts.length ? ['ok', 'concluída'] : e.fim && e.fim < hoje() ? ['atrasada', 'atrasada'] : ts.some(t => t.status !== 'afazer') ? ['hoje', 'em andamento'] : ['', 'não iniciada'];
+    return `<details class="etapa card" data-recolhe="etapa.${e.id}" ${localGet('abre.etapa.' + e.id) === '0' ? '' : 'open'}>
+      <summary><span class="et-n">Etapa ${i + 1}</span><b class="et-nome">${esc(e.nome)}</b><span class="selo ${sit[0]}">${sit[1]}</span>
+        ${e.inicio || e.fim ? `<span class="et-per">${e.inicio ? curta(e.inicio) : '?'} a ${e.fim ? curta(e.fim) : '?'}</span>` : ''}
+        <span class="et-prog"><span class="barra"><i style="width:${pct}%;background:${esc(p.cor)}"></i></span>${fe} de ${ts.length}</span>
+        <span class="et-bt"><button class="btn peq" data-nova-na-etapa="${e.id}" title="Nova tarefa nesta etapa">+ Tarefa</button>${dono ? `<button class="btn peq" data-etapa-move="${e.id}" data-dir="-1" ${i === 0 ? 'disabled' : ''} title="Mover a etapa para cima" aria-label="Mover a etapa para cima">↑</button><button class="btn peq" data-etapa-move="${e.id}" data-dir="1" ${i === ets.length - 1 ? 'disabled' : ''} title="Mover a etapa para baixo" aria-label="Mover a etapa para baixo">↓</button><button class="btn peq" data-edita-etapa="${e.id}">Editar</button>` : ''}</span></summary>
+      ${ts.length ? `<div class="lista">${ts.slice().sort(ordem).map(linha).join('')}</div>` : '<div class="vazio-p">Nenhuma tarefa nesta etapa ainda.</div>'}
+    </details>`;
+  };
+  const semEtapa = r.ts.filter(t => !ets.some(e => e.id === t.etapaId));
+  const etapasHtml = ets.length
+    ? `<div class="secao"><h3>Etapas <span class="n">${ets.length}</span>${dono ? `<button class="btn peq" data-nova-etapa="${p.id}" style="margin-left:auto">+ Etapa</button>` : ''}</h3>${ets.map(blocoEtapa).join('')}
+        ${semEtapa.length ? `<details class="etapa card" data-recolhe="etapa.sem.${p.id}" ${localGet('abre.etapa.sem.' + p.id) === '0' ? '' : 'open'}><summary><span class="et-n sem">Sem etapa</span><b class="et-nome">Tarefas do projeto fora das etapas</b><span class="et-prog">${semEtapa.filter(feita).length} de ${semEtapa.length}</span></summary><div class="lista">${semEtapa.slice().sort(ordem).map(linha).join('')}</div></details>` : ''}</div>`
+    : dono ? `<div class="secao"><h3>Etapas</h3><div class="card et-convite"><span>Divida o projeto em etapas (Etapa 1, Etapa 2…) para organizar as tarefas por fase e acompanhar o andamento de cada uma.</span><button class="btn prim" data-nova-etapa="${p.id}">+ Criar a primeira etapa</button></div></div>` : '';
   const html = `<button class="voltar" data-voltar-proj>‹ Todos os projetos</button>
     <div class="card phead" style="border-top-color:${esc(p.cor)}">
       <h2>${esc(p.nome)} <span class="saude ${r.saude[0]}">${r.saude[1]}</span>
@@ -1135,9 +1184,10 @@ function vProjeto() {
     </div>
     ${membrosHtml(p)}
     <div class="secao"><h3>Cronograma do projeto <div class="alterna" style="margin-left:auto"><button data-escala="semanas" class="${salvaEsc === 'semanas' ? 'ativo' : ''}">Dias</button><button data-escala="meses" class="${salvaEsc === 'meses' ? 'ativo' : ''}">Meses</button></div></h3>
-      ${gantt(r.ts, 'pessoa')}</div>
-    <div class="secao"><h3>Tarefas abertas <span class="n">${ab.length}</span></h3>${listaHtml(ab, 'Nenhuma tarefa aberta neste projeto.')}</div>
-    ${feitas.length ? `<div class="secao"><h3>Concluídas <span class="n">${feitas.length}</span></h3>${listaHtml(feitas, '')}</div>` : ''}`;
+      ${ets.length ? gantt(r.ts, 'etapa', { projetoId: p.id }) : gantt(r.ts, 'pessoa')}</div>
+    ${etapasHtml}
+    ${ets.length ? '' : `<div class="secao"><h3>Tarefas abertas <span class="n">${ab.length}</span></h3>${listaHtml(ab, 'Nenhuma tarefa aberta neste projeto.')}</div>
+    ${feitas.length ? `<div class="secao"><h3>Concluídas <span class="n">${feitas.length}</span></h3>${listaHtml(feitas, '')}</div>` : ''}`}`;
   return html;
 }
 
@@ -1496,11 +1546,35 @@ function vEquipe() {
 }
 
 // ---------------- janelas ----------------
+// ---------------- etapa do projeto ----------------
+function janelaEtapa(projId, e) {
+  const nova = !e, n = nova ? etapasDe(projId).length + 1 : numEtapa(projId, e.id); e = e || { nome: '', inicio: '', fim: '' };
+  const j = abreJanela(nova ? `Nova etapa (Etapa ${n})` : `Etapa ${n}`, `
+    <label class="campo"><span>Nome da etapa</span><input id="eNome" maxlength="80" value="${esc(e.nome)}" placeholder="Ex.: Planejamento, Compra de materiais, Montagem…"></label>
+    <div class="duas"><label class="campo"><span>Início <span class="dica">(opcional)</span></span><input type="date" id="eIni" value="${esc(e.inicio || '')}"></label>
+      <label class="campo"><span>Fim previsto <span class="dica">(opcional)</span></span><input type="date" id="eFim" value="${esc(e.fim || '')}"></label></div>
+    ${nova ? '' : '<p class="st" style="margin:0">Apagar a etapa não apaga as tarefas: elas continuam no projeto, sem etapa.</p>'}`,
+    `${nova ? '' : '<button class="btn perigo esq" id="eDel">Apagar etapa</button>'}<button class="btn" id="eCanc">Cancelar</button><button class="btn prim" id="eSalva">${nova ? 'Criar etapa' : 'Salvar'}</button>`);
+  j.querySelector('#eCanc').onclick = fechaJanela;
+  const salva = async () => {
+    const d = { nome: $('#eNome').value, inicio: $('#eIni').value || null, fim: $('#eFim').value || null };
+    if (!d.nome.trim()) { toast('Dê um nome à etapa.', true); $('#eNome').focus(); return; }
+    try { await api(nova ? 'POST' : 'PUT', nova ? `/api/projetos/${projId}/etapas` : '/api/etapas/' + e.id, d); fechaJanela(); toast(nova ? 'Etapa criada.' : 'Etapa salva.'); await recarrega(); } catch (er) { toast(er.message, true); }
+  };
+  j.querySelector('#eSalva').onclick = salva;
+  j.querySelector('#eNome').addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); salva(); } });
+  const del = j.querySelector('#eDel');
+  if (del) del.onclick = async () => {
+    if (del.dataset.c !== '1') { del.dataset.c = '1'; del.textContent = 'Confirmar: apagar etapa'; return; }
+    try { const r = await api('DELETE', '/api/etapas/' + e.id); fechaJanela(); toast(r.tarefasSemEtapa ? `Etapa apagada. ${r.tarefasSemEtapa} ${r.tarefasSemEtapa === 1 ? 'tarefa ficou' : 'tarefas ficaram'} sem etapa.` : 'Etapa apagada.'); await recarrega(); } catch (er) { toast(er.message, true); }
+  };
+}
+
 // ---------------- importar tarefas (colar da planilha ou abrir um arquivo .csv) ----------------
 // Tudo acontece na tela: a pessoa cola as linhas, confere como cada coluna foi entendida e só então as tarefas são criadas,
 // uma a uma, pelas mesmas rotas e regras de sempre.
 const semAcento = s => String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
-const IMP_CAMPOS = [['titulo', 'Título da tarefa'], ['descricao', 'Detalhes'], ['responsavel', 'Responsável'], ['prazo', 'Prazo'], ['inicio', 'Início'], ['prioridade', 'Prioridade'], ['projeto', 'Projeto'], ['repetir', 'Repetir'], ['situacao', 'Situação']];
+const IMP_CAMPOS = [['titulo', 'Título da tarefa'], ['descricao', 'Detalhes'], ['responsavel', 'Responsável'], ['prazo', 'Prazo'], ['inicio', 'Início'], ['prioridade', 'Prioridade'], ['projeto', 'Projeto'], ['etapa', 'Etapa do projeto'], ['repetir', 'Repetir'], ['situacao', 'Situação']];
 const IMP_NOMES = {
   titulo: ['titulo', 'tarefa', 'tarefas', 'atividade', 'atividades', 'o que', 'o que fazer', 'nome', 'assunto', 'acao', 'demanda', 'item'],
   descricao: ['descricao', 'detalhes', 'detalhe', 'obs', 'observacao', 'observacoes', 'notas', 'nota', 'como', 'comentario', 'comentarios'],
@@ -1509,6 +1583,7 @@ const IMP_NOMES = {
   inicio: ['inicio', 'comeco', 'data inicio', 'data de inicio', 'data inicial', 'comeca em'],
   prioridade: ['prioridade', 'urgencia', 'importancia'],
   projeto: ['projeto', 'frente', 'campanha'],
+  etapa: ['etapa', 'fase', 'subprojeto', 'sub-projeto', 'sub projeto'],
   repetir: ['repetir', 'repete', 'repeticao', 'recorrencia', 'frequencia', 'periodicidade'],
   situacao: ['situacao', 'status', 'andamento', 'estado'],
 };
@@ -1583,6 +1658,10 @@ function impTarefa(cols) {
   const st = semAcento(v('situacao')); if (st && IMP_SIT[st]) t.status = IMP_SIT[st];
   const pj = semAcento(v('projeto')); t.projetoId = I.proj ? +I.proj : null;
   if (pj) { const a = S.projetos.filter(x => x.ativo && semAcento(x.nome) === pj); if (a.length === 1) t.projetoId = a[0].id; else av.push(`projeto "${v('projeto')}" não encontrado${I.proj ? '' : ': fica sem projeto'}`); }
+  // etapa: pelo nome, ou pelo número ("2", "Etapa 2"), dentro do projeto da tarefa
+  const et = semAcento(v('etapa')); t.etapaId = null;
+  if (et) { const es = etapasDe(t.projetoId), m = et.match(/^(?:etapa|fase)?\s*(\d+)$/), a = es.find(x => semAcento(x.nome) === et) || (m && es[+m[1] - 1]) || null;
+    if (a) t.etapaId = a.id; else av.push(t.projetoId ? `etapa "${v('etapa')}" não existe neste projeto` : `etapa "${v('etapa')}" ignorada: a tarefa está sem projeto`); }
   return { t, av };
 }
 const impDados = () => { const I = S.imp; return I.cab ? I.linhas.slice(1) : I.linhas; };
@@ -1606,7 +1685,7 @@ function impDesenha() {
     return `<tr class="${fora ? 'fora' : ''}"><td><input type="checkbox" data-imp-lin="${x.i}" ${fora ? '' : 'checked'} ${t.titulo ? '' : 'disabled'} aria-label="Importar esta linha"></td>
       <td><b>${esc(t.titulo) || '<i>(sem título: não entra)</i>'}</b>${t.descricao ? `<small>${esc(t.descricao.slice(0, 120))}</small>` : ''}${er ? `<span class="imp-er">✖ ${esc(er)}</span>` : ''}${x.av.length ? `<span class="imp-av">⚠ ${esc(x.av.join(' · '))}</span>` : ''}</td>
       <td>${t.responsavel ? esc(primeiroNome(t.responsavel)) : '<span class="st">ninguém</span>'}</td><td>${t.prazo ? brData(t.prazo) : '<span class="st">sem prazo</span>'}${t.recorrencia ? ` 🔁` : ''}</td>
-      <td>${t.prioridade !== 2 ? PRI[t.prioridade] : ''}${t.status !== 'afazer' ? ` <span class="st">${STATUS_NOME[t.status]}</span>` : ''}</td><td>${t.projetoId ? esc((projeto(t.projetoId) || {}).nome || '') : ''}</td></tr>`; };
+      <td>${t.prioridade !== 2 ? PRI[t.prioridade] : ''}${t.status !== 'afazer' ? ` <span class="st">${STATUS_NOME[t.status]}</span>` : ''}</td><td>${t.projetoId ? esc((projeto(t.projetoId) || {}).nome || '') : ''}${t.etapaId ? ` <span class="st">Etapa ${numEtapa(t.projetoId, t.etapaId)}</span>` : ''}</td></tr>`; };
   const comAviso = itens.filter(x => x.av.length && !I.fora.has(x.i) && x.t.titulo).length;
   box.innerHTML = `<h4 class="imp-h">Como entendi cada coluna <span class="st">confira e troque se precisar</span></h4>${mapaHtml}${ops}
     ${temTit ? '' : '<div class="aviso" style="border-color:var(--amber)">Escolha acima qual coluna tem o <b>título da tarefa</b>.</div>'}
@@ -1621,7 +1700,7 @@ async function impImporta() {
   bt.disabled = true; I.erros = {}; let ok = 0; const feitas = new Set();
   for (const [k, x] of fila.entries()) {
     bt.textContent = `Importando ${k + 1} de ${fila.length}…`;
-    try { await api('POST', '/api/tarefas', { titulo: x.t.titulo, descricao: x.t.descricao, responsavel: x.t.responsavel, projetoId: x.t.projetoId, prioridade: x.t.prioridade, prazo: x.t.prazo, inicio: x.t.inicio, recorrencia: x.t.recorrencia, status: x.t.status }); ok++; feitas.add(x.i); }
+    try { await api('POST', '/api/tarefas', { titulo: x.t.titulo, descricao: x.t.descricao, responsavel: x.t.responsavel, projetoId: x.t.projetoId, prioridade: x.t.prioridade, prazo: x.t.prazo, inicio: x.t.inicio, recorrencia: x.t.recorrencia, status: x.t.status, etapaId: x.t.etapaId }); ok++; feitas.add(x.i); }
     catch (e) { if (e.message === 'login') return; I.erros[x.i] = e.message; }
   }
   const falhas = fila.length - ok;
@@ -1691,6 +1770,7 @@ function janelaTarefa(t, padrao) {
     <div class="duas">
       <label class="campo"><span>Responsável</span><select id="tResp" ${dis}>${opcoesResp(t.projetoId, t.responsavel)}</select></label>
       <label class="campo"><span>Projeto</span><select id="tProj" ${dis}>${opt('', 'Sem projeto', t.projetoId)}${S.projetos.filter(p => p.ativo || p.id === t.projetoId).map(p => opt(p.id, p.nome, t.projetoId)).join('')}</select></label>
+      <label class="campo" id="tEtapaL" style="display:none"><span>Etapa</span><select id="tEtapa" ${dis}></select></label>
       <label class="campo"><span>Início</span><input type="date" id="tIni" value="${esc(t.inicio || '')}" ${dis}></label>
       <label class="campo"><span>Prazo</span><input type="date" id="tPrazo" value="${esc(t.prazo || '')}" ${dis}></label>
       <label class="campo"><span>Situação</span><select id="tSt" ${st ? '' : 'disabled'}>${STATUS.map(([k, n]) => opt(k, n, t.status)).join('')}</select></label>
@@ -1722,7 +1802,14 @@ function janelaTarefa(t, padrao) {
   j.querySelector('#tParts').addEventListener('change', e => { if (e.target.matches('[data-part]')) { if (e.target.checked) partsSel.add(e.target.value); else partsSel.delete(e.target.value); } });
   j.querySelector('#tResp').addEventListener('change', desenhaParts);
   const selP = j.querySelector('#tProj');
+  const desenhaEtapa = sel => {
+    const pid = selP.value ? +selP.value : null, es = etapasDe(pid), lb = j.querySelector('#tEtapaL');
+    lb.style.display = es.length ? '' : 'none';
+    j.querySelector('#tEtapa').innerHTML = '<option value="">Sem etapa</option>' + es.map((x, i) => `<option value="${x.id}" ${x.id === sel ? 'selected' : ''}>Etapa ${i + 1} · ${esc(x.nome)}</option>`).join('');
+  };
+  desenhaEtapa(t.etapaId || null);
   if (selP) selP.onchange = () => {
+    desenhaEtapa(null);
     const r = j.querySelector('#tResp'), atual = r.value, pid = selP.value ? +selP.value : null;
     r.innerHTML = opcoesResp(pid, '');
     if (atual && [...r.options].some(o => o.value === atual)) r.value = atual;
@@ -1734,6 +1821,7 @@ function janelaTarefa(t, padrao) {
   if (salva) salva.onclick = async () => {
     const dados = tudo ? { titulo: $('#tTit').value, descricao: $('#tDesc').value, responsavel: $('#tResp').value || null, inicio: $('#tIni').value || null, prazo: $('#tPrazo').value || null,
       status: $('#tSt').value, prioridade: +$('#tPri').value, projetoId: $('#tProj').value ? +$('#tProj').value : null, recorrencia: $('#tRec').value || null,
+      etapaId: $('#tEtapaL').style.display === 'none' || !$('#tEtapa').value ? null : +$('#tEtapa').value,
       participantes: $('#tCoop').checked ? [...j.querySelectorAll('[data-part]:checked')].map(x => x.value) : [] } : { status: $('#tSt').value };
     if (tudo && $('#tCoop').checked && !dados.participantes.length) { toast('Escolha pelo menos um participante para a tarefa cooperativa.', true); return; }
     if (tudo && !dados.titulo.trim()) { toast('Dê um título à tarefa.', true); $('#tTit').focus(); return; }
@@ -2164,6 +2252,11 @@ main.addEventListener('click', e => {
     api('DELETE', `/api/projetos/${sp.dataset.sairProj}/membros/${encodeURIComponent(S.me.email)}`).then(() => { toast('Você saiu do projeto.'); S.projetoSel = null; recarrega(); }).catch(er => toast(er.message, true)); return; }
   if (e.target.closest('[data-designa]')) return;
   if (e.target.closest('[data-dispensa-agenda]')) { localSet('agendaDispensada', '1'); desenha(); toast('Você pode conectar depois pelo menu da sua conta (canto superior direito).'); return; }
+  const ne = e.target.closest('[data-nova-etapa]'); if (ne) { e.preventDefault(); janelaEtapa(+ne.dataset.novaEtapa); return; }
+  const ee = e.target.closest('[data-edita-etapa]'); if (ee) { e.preventDefault(); const et = etapasDe(S.projetoSel).find(x => x.id === +ee.dataset.editaEtapa); if (et) janelaEtapa(S.projetoSel, et); return; }
+  const nt = e.target.closest('[data-nova-na-etapa]'); if (nt) { e.preventDefault(); e.stopPropagation(); janelaTarefa(null, { projetoId: S.projetoSel, etapaId: +nt.dataset.novaNaEtapa }); return; }
+  const mv = e.target.closest('[data-etapa-move]'); if (mv) { e.preventDefault(); const ids = etapasDe(S.projetoSel).map(x => x.id), i = ids.indexOf(+mv.dataset.etapaMove), k = i + (+mv.dataset.dir);
+    if (i >= 0 && k >= 0 && k < ids.length) { [ids[i], ids[k]] = [ids[k], ids[i]]; api('PUT', `/api/projetos/${S.projetoSel}/etapas/ordem`, { ids }).then(recarrega).catch(er => toast(er.message, true)); } return; }
   const im = e.target.closest('[data-importar]'); if (im) { e.stopPropagation(); janelaImportar(im.dataset.importar ? { projetoId: +im.dataset.importar } : {}); return; }
   const np = e.target.closest('[data-nova-no-proj]'); if (np) { e.stopPropagation(); janelaTarefa(null, { projetoId: +np.dataset.novaNoProj }); return; }
   const ap = e.target.closest('[data-abre-proj]'); if (ap) { S.vista = 'projetos'; S.projetoSel = +ap.dataset.abreProj; S.gScroll = null; desenha(); window.scrollTo(0, 0); return; }

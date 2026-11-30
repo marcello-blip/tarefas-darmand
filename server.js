@@ -88,7 +88,7 @@ async function initDb() {
     id serial PRIMARY KEY, titulo text NOT NULL, descricao text, responsavel text, criado_por text NOT NULL,
     projeto_id integer, prioridade integer NOT NULL DEFAULT 2, status text NOT NULL DEFAULT 'afazer', inicio date, prazo date,
     criado_em timestamptz NOT NULL DEFAULT now(), atualizado_em timestamptz NOT NULL DEFAULT now(), concluida_em timestamptz,
-    recorrencia text, recorrencia_de integer, origem text)`);
+    recorrencia text, recorrencia_de integer, origem text, etapa_id integer)`);
   // lembretes pessoais: só o dono vê (checklist, lembretes com ou sem data, que podem se repetir)
   await pool.query(`CREATE TABLE IF NOT EXISTS lembretes (
     id serial PRIMARY KEY, dono text NOT NULL, texto text NOT NULL, data date, recorrencia text,
@@ -99,7 +99,7 @@ async function initDb() {
     'ALTER TABLE projetos ADD COLUMN IF NOT EXISTS inicio date', 'ALTER TABLE projetos ADD COLUMN IF NOT EXISTS fim date',
     "ALTER TABLE projetos ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'andamento'", 'ALTER TABLE tarefas ADD COLUMN IF NOT EXISTS inicio date',
     'ALTER TABLE tarefas ADD COLUMN IF NOT EXISTS recorrencia text', 'ALTER TABLE tarefas ADD COLUMN IF NOT EXISTS recorrencia_de integer',
-    'ALTER TABLE pessoas ADD COLUMN IF NOT EXISTS prefs text',
+    'ALTER TABLE pessoas ADD COLUMN IF NOT EXISTS prefs text', 'ALTER TABLE tarefas ADD COLUMN IF NOT EXISTS etapa_id integer',
   ]) { try { await pool.query(sql); } catch (e) { if (process.env.DATABASE_URL !== 'memoria') throw e; } }
   await pool.query(`CREATE TABLE IF NOT EXISTS comentarios (
     id serial PRIMARY KEY, tarefa_id integer NOT NULL, autor text NOT NULL, tipo text NOT NULL DEFAULT 'nota',
@@ -123,6 +123,10 @@ async function initDb() {
     for (const e of membros) if (!donos.includes(e)) await pool.query('INSERT INTO projeto_membros (projeto_id, email, papel, adicionado_por) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING', [p.id, e, 'membro', 'migração']);
   }
   await pool.query('CREATE TABLE IF NOT EXISTS tarefa_participantes (tarefa_id integer NOT NULL, email text NOT NULL, PRIMARY KEY (tarefa_id, email))');
+  // etapas de um projeto (subprojetos): Etapa 1, Etapa 2… cada tarefa do projeto pode ficar numa etapa
+  await pool.query(`CREATE TABLE IF NOT EXISTS projeto_etapas (
+    id serial PRIMARY KEY, projeto_id integer NOT NULL, nome text NOT NULL, ordem integer NOT NULL DEFAULT 0, inicio date, fim date,
+    criado_em timestamptz NOT NULL DEFAULT now())`);
   await agenda.init();
   await portal.init();
   // teste no computador: carrega os dados das lojas de uma pasta (a exportação da tarefa diária) e vincula gerentes de teste
@@ -183,7 +187,7 @@ function tarefaOut(t, nComent, parts) {
   return {
     id: t.id, titulo: t.titulo, descricao: t.descricao || '', responsavel: t.responsavel || null, criadoPor: t.criado_por,
     projetoId: t.projeto_id || null, prioridade: t.prioridade, status: t.status, inicio: fmtData(t.inicio), prazo: fmtData(t.prazo),
-    recorrencia: t.recorrencia || null, participantes: parts || [], origem: t.origem || null,
+    recorrencia: t.recorrencia || null, participantes: parts || [], origem: t.origem || null, etapaId: t.etapa_id || null,
     criadoEm: ms(t.criado_em), atualizadoEm: ms(t.atualizado_em), concluidaEm: ms(t.concluida_em), comentarios: nComent || 0,
   };
 }
@@ -458,10 +462,12 @@ async function validaProjeto(b, ant) {
 }
 app.get('/api/projetos', auth, async (req, res) => {
   const ac = await meusProjetos(req.email);
-  const [r, m] = await Promise.all([pool.query('SELECT * FROM projetos ORDER BY nome'), pool.query('SELECT projeto_id, email, papel FROM projeto_membros')]);
+  const [r, m, e] = await Promise.all([pool.query('SELECT * FROM projetos ORDER BY nome'), pool.query('SELECT projeto_id, email, papel FROM projeto_membros'), pool.query('SELECT * FROM projeto_etapas ORDER BY ordem, id')]);
   res.json(r.rows.filter(p => ac.has(p.id)).map(p => ({ ...projetoOut(p), meuPapel: ac.get(p.id),
-    membros: m.rows.filter(x => x.projeto_id === p.id).map(x => ({ email: x.email, papel: x.papel })) })));
+    membros: m.rows.filter(x => x.projeto_id === p.id).map(x => ({ email: x.email, papel: x.papel })),
+    etapas: e.rows.filter(x => x.projeto_id === p.id).map(etapaOut) })));
 });
+const etapaOut = e => ({ id: e.id, nome: e.nome, ordem: e.ordem, inicio: fmtData(e.inicio), fim: fmtData(e.fim) });
 const addMembro = (pid, email, papel, por) => pool.query(`INSERT INTO projeto_membros (projeto_id, email, papel, adicionado_por) VALUES ($1,$2,$3,$4)
   ON CONFLICT (projeto_id, email) DO UPDATE SET papel = CASE WHEN $3 = 'dono' THEN 'dono' ELSE projeto_membros.papel END`, [pid, email, papel, por]);
 async function pessoaAtiva(e) { const r = await pool.query('SELECT ativo FROM pessoas WHERE email=$1', [String(e || '').toLowerCase()]); return !!(r.rows[0] && r.rows[0].ativo); }
@@ -493,6 +499,60 @@ app.put('/api/projetos/:id', auth, express.json({ limit: '20kb' }), async (req, 
   if (d.nome !== p.nome) for (const t of (await pool.query('SELECT id FROM tarefas WHERE projeto_id=$1', [id])).rows) agenda.tarefa(t.id); // nome do projeto aparece no evento
   res.json({ ok: true });
 });
+// ---------- etapas do projeto ----------
+function validaEtapa(b, ant) {
+  const o = { nome: ant.nome, inicio: fmtData(ant.inicio), fim: fmtData(ant.fim) };
+  if (b.nome !== undefined) o.nome = txt(b.nome, 80);
+  if (!o.nome) return { erro: 'Dê um nome à etapa.' };
+  for (const k of ['inicio', 'fim']) if (b[k] !== undefined) { o[k] = dataOk(b[k]); if (o[k] === undefined) return { erro: 'Data inválida.' }; }
+  if (o.inicio && o.fim && o.fim < o.inicio) return { erro: 'O fim da etapa não pode ser antes do início.' };
+  return { dados: o };
+}
+async function donoDoProjeto(projetoId, req, res) {
+  const papel = projetoId ? await papelNo(projetoId, req.email) : null;
+  if (!papel) { res.status(404).json({ erro: 'Projeto não encontrado.' }); return false; }
+  if (papel !== 'dono') { res.status(403).json({ erro: 'Só os donos do projeto podem criar ou mudar as etapas.' }); return false; }
+  return true;
+}
+app.post('/api/projetos/:id/etapas', auth, express.json({ limit: '5kb' }), async (req, res) => {
+  const pid = parseInt(req.params.id, 10); if (!(await donoDoProjeto(pid, req, res))) return;
+  const v = validaEtapa(req.body || {}, {}); if (v.erro) return res.status(400).json(v);
+  const n = await pool.query('SELECT count(*) AS n, max(ordem) AS m FROM projeto_etapas WHERE projeto_id=$1', [pid]);
+  if (+n.rows[0].n >= 30) return res.status(400).json({ erro: 'Um projeto pode ter até 30 etapas.' });
+  const r = await pool.query('INSERT INTO projeto_etapas (projeto_id, nome, ordem, inicio, fim) VALUES ($1,$2,$3,$4,$5) RETURNING *', [pid, v.dados.nome, (+n.rows[0].m || 0) + 1, v.dados.inicio, v.dados.fim]);
+  res.json(etapaOut(r.rows[0]));
+});
+// nova ordem das etapas: lista com os ids na ordem desejada
+app.put('/api/projetos/:id/etapas/ordem', auth, express.json({ limit: '5kb' }), async (req, res) => {
+  const pid = parseInt(req.params.id, 10); if (!(await donoDoProjeto(pid, req, res))) return;
+  const ids = (Array.isArray(req.body && req.body.ids) ? req.body.ids : []).map(x => parseInt(x, 10));
+  const tem = (await pool.query('SELECT id FROM projeto_etapas WHERE projeto_id=$1', [pid])).rows.map(x => x.id);
+  if (ids.length !== tem.length || !tem.every(id => ids.includes(id))) return res.status(400).json({ erro: 'Lista de etapas incompleta.' });
+  for (const [i, id] of ids.entries()) await pool.query('UPDATE projeto_etapas SET ordem=$2 WHERE id=$1', [id, i + 1]);
+  res.json({ ok: true });
+});
+app.put('/api/etapas/:id', auth, express.json({ limit: '5kb' }), async (req, res) => {
+  const e = (await pool.query('SELECT * FROM projeto_etapas WHERE id=$1', [parseInt(req.params.id, 10)])).rows[0];
+  if (!(await donoDoProjeto(e && e.projeto_id, req, res))) return;
+  const v = validaEtapa(req.body || {}, e); if (v.erro) return res.status(400).json(v);
+  await pool.query('UPDATE projeto_etapas SET nome=$2, inicio=$3, fim=$4 WHERE id=$1', [e.id, v.dados.nome, v.dados.inicio, v.dados.fim]);
+  res.json({ ok: true });
+});
+// apagar a etapa não apaga as tarefas: elas ficam no projeto, sem etapa
+app.delete('/api/etapas/:id', auth, async (req, res) => {
+  const e = (await pool.query('SELECT * FROM projeto_etapas WHERE id=$1', [parseInt(req.params.id, 10)])).rows[0];
+  if (!(await donoDoProjeto(e && e.projeto_id, req, res))) return;
+  const t = await pool.query('UPDATE tarefas SET etapa_id=NULL WHERE etapa_id=$1', [e.id]);
+  await pool.query('DELETE FROM projeto_etapas WHERE id=$1', [e.id]);
+  res.json({ ok: true, tarefasSemEtapa: t.rowCount || 0 });
+});
+// a etapa de uma tarefa tem de ser do mesmo projeto da tarefa
+async function etapaDoProjeto(etapaId, projetoId) {
+  if (!etapaId) return null;
+  const r = await pool.query('SELECT projeto_id, nome FROM projeto_etapas WHERE id=$1', [etapaId]);
+  return r.rows[0] && projetoId && r.rows[0].projeto_id === projetoId ? r.rows[0] : undefined;
+}
+
 // ---------- membros do projeto ----------
 async function exigeDono(req, res) {
   const id = parseInt(req.params.id, 10), papel = await papelNo(id, req.email);
@@ -569,6 +629,7 @@ async function validaTarefa(b, parcial) {
   if (b.prazo !== undefined) { out.prazo = dataOk(b.prazo); if (out.prazo === undefined) return erro('Prazo inválido.'); }
   if (b.inicio !== undefined) { out.inicio = dataOk(b.inicio); if (out.inicio === undefined) return erro('Data de início inválida.'); }
   if (b.recorrencia !== undefined) { out.recorrencia = b.recorrencia || null; if (out.recorrencia && !RECORRENCIAS[out.recorrencia]) return erro('Recorrência inválida.'); }
+  if (b.etapaId !== undefined) { out.etapa_id = b.etapaId ? parseInt(b.etapaId, 10) : null; if (b.etapaId && !Number.isInteger(out.etapa_id)) return erro('Etapa inválida.'); }
   if (b.participantes !== undefined) {
     if (!Array.isArray(b.participantes)) return erro('Participantes inválidos.');
     out.participantes = [...new Set(b.participantes.map(e => String(e || '').toLowerCase()).filter(Boolean))].slice(0, 30);
@@ -592,8 +653,8 @@ async function proximaOcorrencia(t, autor) {
   const prazo = proximaData(base, t.recorrencia);
   const inicio = ini && fim ? somaDias(prazo, -difDias(ini, fim)) : (ini && !fim ? prazo : null);
   const novoPrazo = fim || !ini ? prazo : null;
-  const r = await pool.query(`INSERT INTO tarefas (titulo, descricao, responsavel, criado_por, projeto_id, prioridade, status, inicio, prazo, recorrencia, recorrencia_de)
-    VALUES ($1,$2,$3,$4,$5,$6,'afazer',$7,$8,$9,$10) RETURNING id`, [t.titulo, t.descricao, t.responsavel, t.criado_por, t.projeto_id, t.prioridade, inicio, novoPrazo, t.recorrencia, origem]);
+  const r = await pool.query(`INSERT INTO tarefas (titulo, descricao, responsavel, criado_por, projeto_id, prioridade, status, inicio, prazo, recorrencia, recorrencia_de, etapa_id)
+    VALUES ($1,$2,$3,$4,$5,$6,'afazer',$7,$8,$9,$10,$11) RETURNING id`, [t.titulo, t.descricao, t.responsavel, t.criado_por, t.projeto_id, t.prioridade, inicio, novoPrazo, t.recorrencia, origem, t.etapa_id || null]);
   const nid = r.rows[0].id;
   await gravaParticipantes(nid, await participantesDe(t.id)); // a próxima vez continua cooperativa
   await registraEvento(nid, autor, `criou esta ocorrência da tarefa recorrente (${RECORRENCIAS[t.recorrencia].toLowerCase()}), prazo: ${brData(novoPrazo || inicio)}`);
@@ -604,14 +665,15 @@ async function proximaOcorrencia(t, autor) {
 
 app.post('/api/tarefas', auth, express.json({ limit: '50kb' }), async (req, res) => {
   const v = await validaTarefa(req.body || {}, false); if (v.erro) return res.status(400).json(v);
-  const d = { descricao: null, responsavel: null, projeto_id: null, prioridade: 2, status: 'afazer', inicio: null, prazo: null, recorrencia: null, ...v.dados };
+  const d = { descricao: null, responsavel: null, projeto_id: null, prioridade: 2, status: 'afazer', inicio: null, prazo: null, recorrencia: null, etapa_id: null, ...v.dados };
+  if ((await etapaDoProjeto(d.etapa_id, d.projeto_id)) === undefined) return res.status(400).json({ erro: 'Esta etapa não é do projeto escolhido.' });
   if (d.inicio && d.prazo && d.prazo < d.inicio) return res.status(400).json({ erro: 'O prazo não pode ser antes do início.' });
   const errP = await confereProjeto(d.projeto_id, d.responsavel, req.email); if (errP) return res.status(403).json({ erro: errP });
   const parts = (d.participantes || []).filter(e => e !== d.responsavel);
   const errPa = await confereParticipantes(d.projeto_id, parts, req.email); if (errPa) return res.status(403).json({ erro: errPa });
-  const r = await pool.query(`INSERT INTO tarefas (titulo, descricao, responsavel, criado_por, projeto_id, prioridade, status, inicio, prazo, concluida_em, recorrencia)
-    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
-    [d.titulo, d.descricao, d.responsavel, req.email, d.projeto_id, d.prioridade, d.status, d.inicio, d.prazo, d.status === 'concluida' ? new Date() : null, d.recorrencia]);
+  const r = await pool.query(`INSERT INTO tarefas (titulo, descricao, responsavel, criado_por, projeto_id, prioridade, status, inicio, prazo, concluida_em, recorrencia, etapa_id)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
+    [d.titulo, d.descricao, d.responsavel, req.email, d.projeto_id, d.prioridade, d.status, d.inicio, d.prazo, d.status === 'concluida' ? new Date() : null, d.recorrencia, d.etapa_id]);
   const t = r.rows[0];
   await gravaParticipantes(t.id, parts);
   await registraEvento(t.id, req.email, `criou a tarefa (prazo: ${brData(d.prazo)}${d.recorrencia ? ', repete: ' + RECORRENCIAS[d.recorrencia].toLowerCase() : ''})`);
@@ -636,15 +698,19 @@ app.put('/api/tarefas/:id', auth, express.json({ limit: '50kb' }), async (req, r
     if (d.status === 'concluida') { d.status = 'aguardando'; enviadaParaAprovacao = true; }
     if (t.status === 'concluida' && d.status && d.status !== 'concluida') return res.status(403).json({ erro: 'Esta tarefa já foi aprovada. Para reabrir, fale com quem criou a tarefa ou com o gestor.' });
   }
-  const n = { titulo: t.titulo, descricao: t.descricao, responsavel: t.responsavel, projeto_id: t.projeto_id, prioridade: t.prioridade, status: t.status, inicio: fmtData(t.inicio), prazo: fmtData(t.prazo), recorrencia: t.recorrencia || null, ...d };
+  const n = { titulo: t.titulo, descricao: t.descricao, responsavel: t.responsavel, projeto_id: t.projeto_id, prioridade: t.prioridade, status: t.status, inicio: fmtData(t.inicio), prazo: fmtData(t.prazo), recorrencia: t.recorrencia || null, etapa_id: t.etapa_id || null, ...d };
+  // etapa: tem de ser do projeto; se a tarefa mudou de projeto sem escolher etapa, ela sai da etapa antiga
+  let etapaNova = await etapaDoProjeto(n.etapa_id, n.projeto_id);
+  if (etapaNova === undefined) { if (d.etapa_id) return res.status(400).json({ erro: 'Esta etapa não é do projeto escolhido.' }); n.etapa_id = null; etapaNova = null; }
   if (n.inicio && n.prazo && n.prazo < n.inicio) return res.status(400).json({ erro: 'O prazo não pode ser antes do início.' });
   if (d.projeto_id !== undefined || d.responsavel !== undefined) { const errP = await confereProjeto(n.projeto_id, n.responsavel, req.email); if (errP) return res.status(403).json({ erro: errP }); }
   const partsAntes = t._parts || [];
   const partsDepois = (d.participantes !== undefined ? d.participantes : partsAntes).filter(e => e !== n.responsavel).sort();
   if (d.participantes !== undefined || d.projeto_id !== undefined) { const errPa = await confereParticipantes(n.projeto_id, partsDepois, req.email); if (errPa) return res.status(403).json({ erro: errPa }); }
   const concluida_em = n.status === 'concluida' ? (t.status === 'concluida' ? t.concluida_em : new Date()) : null;
-  await pool.query(`UPDATE tarefas SET titulo=$2, descricao=$3, responsavel=$4, projeto_id=$5, prioridade=$6, status=$7, inicio=$8, prazo=$9, concluida_em=$10, recorrencia=$11, atualizado_em=now() WHERE id=$1`,
-    [id, n.titulo, n.descricao, n.responsavel, n.projeto_id, n.prioridade, n.status, n.inicio, n.prazo, concluida_em, n.recorrencia]);
+  await pool.query(`UPDATE tarefas SET titulo=$2, descricao=$3, responsavel=$4, projeto_id=$5, prioridade=$6, status=$7, inicio=$8, prazo=$9, concluida_em=$10, recorrencia=$11, etapa_id=$12, atualizado_em=now() WHERE id=$1`,
+    [id, n.titulo, n.descricao, n.responsavel, n.projeto_id, n.prioridade, n.status, n.inicio, n.prazo, concluida_em, n.recorrencia, n.etapa_id]);
+  if ((n.etapa_id || null) !== (t.etapa_id || null)) await registraEvento(id, req.email, etapaNova ? `moveu a tarefa para a etapa "${etapaNova.nome}"` : 'tirou a tarefa da etapa');
   // histórico do que importa para o controle
   if (n.status !== t.status) {
     const outro = t.responsavel && t.responsavel !== req.email;

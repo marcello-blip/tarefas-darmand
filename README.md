@@ -150,3 +150,12 @@ Em **Tarefas → ⬆ Importar** (e dentro de um projeto, ao lado de "+ Tarefa"):
 - Datas aceitas: `05/12`, `05/12/2026`, `2026-12-05`, "hoje", "amanhã".
 - Nada é criado antes de conferir a prévia. O que não foi entendido aparece como aviso; o que o servidor recusar (por exemplo, responsável que não é membro do projeto) fica na lista com o motivo, para corrigir e tentar de novo.
 - As tarefas entram pelas rotas normais, com as mesmas permissões de sempre. Limite de 500 linhas por vez. Arquivo `.xlsx` não abre direto: copie e cole, ou salve como CSV.
+
+## Etapas do projeto
+
+Um projeto pode ser dividido em **etapas** (Etapa 1, Etapa 2…), como subprojetos. Na tela do projeto, as tarefas aparecem agrupadas por etapa, cada uma com o seu andamento, e o cronograma também é agrupado por etapa.
+
+- Só os donos do projeto criam, renomeiam, reordenam e apagam etapas; todos os membros veem. Cada etapa tem nome e, se quiser, início e fim previsto.
+- A tarefa escolhe a etapa na própria janela (o campo só aparece quando o projeto tem etapas). A etapa tem de ser do mesmo projeto; se a tarefa muda de projeto, sai da etapa.
+- Apagar a etapa não apaga as tarefas: elas continuam no projeto, sem etapa. A próxima vez de uma tarefa que se repete fica na mesma etapa.
+- Na importação, a coluna **Etapa** aceita o nome da etapa ou o número ("2", "Etapa 2").
