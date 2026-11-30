@@ -141,3 +141,12 @@ Em **Admin → Pessoas e acessos** (só o administrador geral vê), cada pessoa 
 - **No servidor:** quem não é da diretoria recebe os totais de venda e meta de todas as lojas (para a comparação), mas o detalhe das outras lojas não sai do servidor: estoque e movimentação só da própria loja, e da análise das outras só a venda e os vendedores por dia (sem produtos, pagamentos e horários).
 - **Limite conhecido:** o corte por módulo vale nas telas. Quem tem Produto e não tem Vendas não vê as telas de Vendas, mas os totais de venda continuam chegando ao navegador dele, porque as telas de Produto usam esses dados.
 - "Gestor de tarefas" e "Pode entrar" ficam na mesma tela.
+
+## Importar tarefas
+
+Em **Tarefas → ⬆ Importar** (e dentro de um projeto, ao lado de "+ Tarefa"): a pessoa cola as linhas copiadas de uma planilha (Excel ou Google Planilhas) ou abre um arquivo `.csv`. Uma tarefa por linha.
+
+- Colunas reconhecidas pelo nome da primeira linha: Título (ou Tarefa, Atividade), Detalhes, Responsável (nome ou e-mail), Prazo, Início, Prioridade, Projeto, Repetir e Situação. Sem cabeçalho, o sistema adivinha pelo conteúdo, e dá para trocar na tela.
+- Datas aceitas: `05/12`, `05/12/2026`, `2026-12-05`, "hoje", "amanhã".
+- Nada é criado antes de conferir a prévia. O que não foi entendido aparece como aviso; o que o servidor recusar (por exemplo, responsável que não é membro do projeto) fica na lista com o motivo, para corrigir e tentar de novo.
+- As tarefas entram pelas rotas normais, com as mesmas permissões de sempre. Limite de 500 linhas por vez. Arquivo `.xlsx` não abre direto: copie e cole, ou salve como CSV.
