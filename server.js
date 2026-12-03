@@ -753,6 +753,7 @@ app.put('/api/tarefas/:id', auth, express.json({ limit: '50kb' }), async (req, r
   if ((n.etapa_id || null) !== (t.etapa_id || null)) await registraEvento(id, req.email, etapaNova ? `moveu a tarefa para a etapa "${etapaNova.nome}"` : 'tirou a tarefa da etapa');
   // histórico do que importa para o controle
   if (n.status !== t.status) {
+    if (t.origem && n.status !== 'afazer') await portal.cienteAutomatico(t.origem, req.email); // mexeu na tarefa do comunicado: leu o comunicado
     const outro = t.responsavel && t.responsavel !== req.email;
     const txtEv = t.status === 'aguardando' && n.status === 'concluida' && outro ? 'aprovou a tarefa ✅'
       : t.status === 'aguardando' && ['afazer', 'andamento'].includes(n.status) && outro ? `devolveu a tarefa para ajustes (${STATUS_NOME[n.status]})`
@@ -819,6 +820,7 @@ app.put('/api/tarefas/:id/itens/:item', auth, express.json({ limit: '10kb' }), a
     if (t.status === 'concluida' && !total) return res.status(403).json({ erro: 'Esta tarefa já foi aprovada. Para mudar o checklist, fale com quem criou a tarefa.' });
     await pool.query('UPDATE tarefa_itens SET feito_em=$2, feito_por=$3 WHERE id=$1', [it.id, b.feito ? new Date() : null, b.feito ? req.email : null]);
     await registraEvento(id, req.email, b.feito ? `✓ marcou como feito: "${it.texto}"` : `desmarcou: "${it.texto}"`);
+    if (b.feito) await portal.cienteAutomatico(t.origem, req.email); // tarefa de comunicado: quem marca leu o comunicado
     const todos = await itensDe(id), feitos = todos.filter(x => x.feito_em).length;
     let novo = null;
     if (b.feito && feitos === todos.length && ['afazer', 'andamento'].includes(t.status) && !total) novo = 'aguardando';

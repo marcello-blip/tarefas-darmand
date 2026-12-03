@@ -417,5 +417,19 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
     return n;
   }
 
-  return { init, acesso, semeia, grava, le, importaDoPortal, situacao, estado };
+  // quem mexe na tarefa de um comunicado (marca item do checklist, muda a situação) leu o comunicado: registra o "ciente" sozinho.
+  // Só para quem é do público do comunicado (gerente da loja, ou de qualquer loja quando é para todas); o primeiro ciente vale.
+  async function cienteAutomatico(origem, email) {
+    try {
+      if (!origem || !String(origem).startsWith('recado:') || !email) return false;
+      const rec = String(origem).slice(7), d = await le('recados', rec); if (!d) return false;
+      const vinc = await le('gerentes', email); if (!vinc || !(d.para === 'todas' || d.para === vinc.loja)) return false;
+      const nome = ((await pool.query('SELECT nome FROM pessoas WHERE email=$1', [email])).rows[0] || {}).nome || email;
+      const r = await dpool.query('INSERT INTO docs(col,id,data) VALUES($1,$2,$3) ON CONFLICT (col,id) DO NOTHING', ['leituras', rec + '|' + email,
+        J({ recado: rec, email, nome, loja: vinc.loja || null, papel: vinc.papel || 'gerente', em: Date.now(), via: 'checklist' })]);
+      return (r.rowCount || 0) > 0;
+    } catch (e) { console.error('portal: ciente automático falhou', e.message); return false; }
+  }
+
+  return { init, acesso, semeia, grava, le, importaDoPortal, situacao, estado, cienteAutomatico };
 };
