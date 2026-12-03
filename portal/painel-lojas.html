@@ -690,6 +690,9 @@ a.btn{display:inline-block;text-decoration:none;color:var(--ink);white-space:now
 .sl{display:flex;flex-direction:column;gap:6px}
 .slh{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .slh output{font-weight:600;font-size:18px;font-variant-numeric:tabular-nums}
+.ese-hero{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:4px 0 14px}.ese-hero>div{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:12px;background:var(--surface-2)}.ese-hero b{font-size:30px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}.ese-hero .lb,.ese-ef .lb{font-size:12.5px;color:var(--muted)}
+.ese-t td small{font-size:11.5px}
+.ese-ef{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}.ese-ef .ef{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:12px;border:1px solid var(--line)}.ese-ef b{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
 .sl input[type=range]{width:100%;accent-color:var(--brand);margin:0}
 #tip{position:fixed;z-index:50;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 10px;border-radius:8px;font-size:12px;line-height:1.45;max-width:260px;font-variant-numeric:tabular-nums}
 #tip b{display:block;font-weight:600}
@@ -858,7 +861,7 @@ setMini(!!ls.get('menu-mini',false));
 /* ---------- estado ---------- */
 const S={db:null,user:null,me:null,admin:false,lojas:{},vendas:{},analise:{},base:{},ano:{},metas:{},ecommerce:{},estoque:{},mov:{},recados:[],leituras:[],perfis:{},equipeCtx:{},gerentes:{},
   loaded:{lojas:0,vendas:0,analise:0,base:0,ano:0,metas:0,ecommerce:0,estoque:0,recados:0,gerentes:0},slow:false,fatal:null,
-  sel:ls.get('loja-sel',null),view:'visao',dia:null,per:'mes',vendSel:null,fam:null,nProd:12,metaMes:null,ese:{c:0,t:0,p:0},rk:'tk',flash:{},profiles:{},lidos:new Set(ls.get('lidos',[]))};
+  sel:ls.get('loja-sel',null),view:'visao',dia:null,per:'mes',vendSel:null,fam:null,nProd:12,metaMes:null,ese:{},eseL:null,rk:'tk',flash:{},profiles:{},lidos:new Set(ls.get('lidos',[]))};
 
 /* ---------- modelo ---------- */
 let M=null;
@@ -2010,36 +2013,77 @@ function bindEst(){const F=S.ef||(S.ef={});[['fam','ef-fam'],['marca','ef-marca'
 /* ---------- E se? ----------
    Resto do mês simulado = clientes previstos × (1 + Δclientes) × (ticket previsto + Δticket) × (P.A. + ΔP.A.) ÷ P.A.
    (P.A. maior aumenta o ticket mantendo o preço médio por peça.) */
+/* ---------- E se? (sempre em crescimento sobre 2025, nos mesmos dias) ----------
+   Venda = clientes × P.A. (peças por cupom) × preço médio da peça. O resto do mês = venda de 2025 dos dias que faltam × (1+clientes) × (1+P.A.) × (1+preço).
+   As alavancas são o crescimento sobre 2025 de cada variável no resto do mês; o ponto de partida é o crescimento de hoje. */
+function eseBase(l){const day=refOf(l),P=proj(l,day),T=P.T,dias=T.dias||1,T7=per(l,keysOf(day,'7d'));
+  const gC=T.c25?T.n/T.c25-1:null,gT=T.tk25?T.tk/T.tk25-1:null,gV=T.v25?T.v/T.v25-1:null,temPA=T.pa25>0&&T.pa>0;
+  const gA=temPA?T.pa/T.pa25-1:null,gM=temPA&&gT!=null?(1+gT)/(1+gA)-1:null; // preço da peça = ticket ÷ P.A. (fecha a conta)
+  return{day,P,T,dias,T7,gC,gT,gV,temPA,gA,gM,g7:T7.v25?T7.v/T7.v25-1:null}}
+const eseR=x=>Math.round((x||0)*100); // crescimento em % inteiro, para a alavanca
+function eseVal(B){const E=S.ese||{};return{c:E.c!=null?E.c/100:B.gC??0,a:B.temPA?(E.a!=null?E.a/100:B.gA??0):0,m:B.temPA?(E.m!=null?E.m/100:B.gM??0):(E.t!=null?E.t/100:B.gT??0)}}
+function eseCalc(l){const B=eseBase(l),{P}=B,s=eseVal(B),f=(1+s.c)*(1+s.a)*(1+s.m),vrS=P.v25r*f,total=P.T.v+vrS,v25m=P.v25m||(P.T.v25+P.v25r);
+  const cliS=P.c25r*(1+s.c),tkS=cliS?vrS/cliS:P.tk,paS=B.temPA?P.T.pa25*(1+s.a):0;
+  return{...B,s,vrS,total,v25m,cliS,tkS,paS,mult:P.vr?vrS/P.vr:1,g:v25m?total/v25m-1:null,gAtual:v25m?P.total/v25m-1:null}}
 function vEse(){const l=curStore(),day=refOf(l);if(!temBase(l))return head('E se?',lojaNome(l),l,day)+semBase(l);
-  const P=proj(l,day),mn=MESL[+P.m.slice(5)-1];
+  if(S.eseL!==l){S.ese={};S.eseL=l}
+  const B=eseBase(l),{P,T}=B,mn=MESL[+P.m.slice(5)-1];
   if(!P.nd)return`<div class="head"><div><h1>E se? · ${esc(lojaNome(l))}</h1></div></div><p class="empty">${mn[0].toUpperCase()+mn.slice(1)} já fechou para esta loja. A simulação volta com o próximo mês.</p>`;
-  const sl=(k,lb,mi,mx,st)=>`<label class="sl"><span class="slh"><b>${lb}</b><output id="o-${k}"></output></span><input type="range" id="es-${k}" min="${mi}" max="${mx}" step="${st}" value="${S.ese[k]}" aria-label="${lb}"><span class="hint" id="h-${k}"></span></label>`;
-  return`<div class="head"><div><h1>E se? · ${esc(lojaNome(l))}</h1><p>Simulação do resto de ${mn}: ${P.nd} dias de loja depois de ${fD(day)}. O ponto de partida é o ritmo de hoje.</p></div></div>
-  <section class="card"><div class="ch"><h3>Mexa nas alavancas</h3><button class="btn sm" type="button" data-act="esezero">Zerar</button></div>
-  <p class="sub">Nesse ritmo, nos ${P.nd} dias que faltam a loja faz ${nf1(P.cli/P.nd)} clientes por dia, com ticket de ${BRL2.format(P.tk)}${Math.abs(P.tk-P.T.tk)>5?` (no mês até agora: ${BRL2.format(P.T.tk)}; o resto do mês segue o perfil de 2025 dos mesmos dias)`:''} e P.A. de ${nf2(P.T.pa)}. Venda = clientes × ticket; um P.A. maior aumenta o ticket no mesmo preço por peça.</p>
-  <div class="sls">${sl('c','Clientes',-20,40,1)}${sl('t','Ticket médio',-60,120,5)}${sl('p','P.A. · peças por cupom',-0.5,1,0.05)}</div></section><div id="eseOut" class="sec"></div>`}
-function eseCalc(l){const day=refOf(l),P=proj(l,day),E=S.ese,pa=P.T.pa||1,tkS=Math.max(0,(P.tk+E.t)*(pa+E.p)/pa),cliS=P.cli*(1+E.c/100),vrS=cliS*tkS;return{day,P,pa,tkS,cliS,vrS,mult:P.vr?vrS/P.vr:1,total:P.T.v+vrS}}
-function updEse(){const l=curStore(),out=$('#eseOut');if(!out)return;const z=eseCalc(l),{P,day}=z,E=S.ese,ms=P.ms,v25m=P.v25m,mn=MESL[+P.m.slice(5)-1];
-  const fs=(v,f)=>(v>0?'+':v<0?'−':'')+f(Math.abs(v));
-  $('#o-c').textContent=fs(E.c,v=>v+'%');$('#h-c').textContent=`${nf1(P.cli/P.nd)} → ${nf1(z.cliS/P.nd)} clientes por dia`;
-  $('#o-t').textContent=fs(E.t,v=>BRL.format(v));$('#h-t').textContent=`ticket ${BRL2.format(P.tk)} → ${BRL2.format(z.tkS)}${E.p?' (já com o P.A.)':''}`;
-  $('#o-p').textContent=fs(E.p,v=>nf2(v));$('#h-p').textContent=`${nf2(z.pa)} → ${nf2(z.pa+E.p)} peças por cupom · ticket ${sg((z.pa+E.p)/z.pa-1,0)}`;
-  const g=z.total-P.total,st=ms.meta&&z.total>=ms.meta&&z.total>=v25m?'blue':z.total>=v25m?'green':'red',alvo=(n,a)=>a?tile(z.total>=a?'blue':'red',n+' · '+fK(a),z.total>=a?'Bate':'Falta '+fmil(a-z.total),z.total>=a?`sobra ${BRL.format(z.total-a)}`:`${BRL.format((a-z.total)/P.nd)} a mais por dia`):'';
-  let o=`<div class="tiles">${tile(st,'Faturamento previsto do mês',BRL.format(z.total),g?`${sgR(g)} sobre o ritmo atual (${BRL.format(P.total)})`:'igual ao ritmo atual · mexa nas alavancas')}${tile(gr(v25m?z.total/v25m-1:null),'vs '+mn+' de 2025',sg(v25m?z.total/v25m-1:null),BRL.format(v25m))}${alvo('Meta',ms.meta)}${alvo('Bônus',ms.bonus)}${alvo('Super meta',ms.sup)}</div>`;
-  o+=`<section class="card"><div class="ch"><h3>Como fecha o mês</h3><span class="note">pontilhado preto = sua simulação</span></div>${legProj(sit(P.T.v,P.T.md,P.T.v25),1)}<div class="chart" id="cEse"></div></section>`;
+  if(!P.v25r||!T.v25)return`<div class="head"><div><h1>E se? · ${esc(lojaNome(l))}</h1></div></div><p class="empty">Esta loja ainda não tem as vendas de 2025 dos mesmos dias na planilha META. Sem 2025 não dá para simular o crescimento.</p>`;
+  const d=B.dias,lin=(nm,a,b,g,dica)=>`<tr><td data-l="Variável"><b>${nm}</b>${dica?`<small class="note"> ${dica}</small>`:''}</td><td data-l="2025">${a}</td><td data-l="2026">${b}</td><td data-l="Crescimento" class="p ${gr(g)}"><b>${sg(g)}</b></td></tr>`;
+  const fat=[['Clientes',B.gC],...(B.temPA?[['P.A.',B.gA],['Preço da peça',B.gM]]:[['Ticket médio',B.gT]])].filter(x=>x[1]!=null),cima=fat.filter(x=>x[1]>.005).sort((a,b)=>b[1]-a[1]),baixo=fat.filter(x=>x[1]<-.005).sort((a,b)=>a[1]-b[1]);
+  const NM={'Clientes':'clientes','P.A.':'P.A.','Preço da peça':'preço da peça','Ticket médio':'ticket médio'},lista=a=>a.map(([n,g])=>`${NM[n]||n} (${sg(g)})`).join(' e ');
+  const leitura=`${cima.length?`Puxando para cima: <b class="green">${lista(cima)}</b>. `:''}${baixo.length?`Puxando para baixo: <b class="red">${lista(baixo)}</b>.`:''}${!cima.length&&!baixo.length?'Tudo praticamente igual a 2025.':''}`;
+  const sl=(k,lb,v,mi,mx,id)=>`<label class="sl"><span class="slh"><b>${lb}</b><output id="o-${id}"></output></span><input type="range" id="es-${id}" min="${mi}" max="${mx}" step="1" value="${v}" aria-label="${lb}: crescimento sobre 2025 no resto do mês"><span class="hint" id="h-${id}"></span></label>`;
+  const s=eseVal(B);
+  return`<div class="head"><div><h1>E se? · ${esc(lojaNome(l))}</h1><p>Tudo em crescimento sobre 2025, nos mesmos dias. Faltam ${P.nd} dias de loja em ${mn} depois de ${fD(day)}.</p></div></div>
+  <section class="card"><div class="ch"><h3>Seu ritmo hoje</h3><span class="note">${mn} até ${fD(day)} · ${d} dias com venda · contra os mesmos dias de 2025</span></div>
+  <div class="ese-hero"><div><span class="lb">Crescimento da venda</span><b class="${gr(B.gV)}">${sg(B.gV)}</b><span class="note">${BRL.format(T.v)} contra ${BRL.format(T.v25)}</span></div>
+  <div><span class="lb">Últimos 7 dias</span><b class="${gr(B.g7)}">${sg(B.g7)}</b><span class="note">${B.g7==null||B.gV==null?'':B.g7>B.gV+.01?'↑ acelerando em relação ao mês':B.g7<B.gV-.01?'↓ perdendo força em relação ao mês':'no mesmo ritmo do mês'}</span></div></div>
+  <table class="tbl tdia-t ese-t"><thead><tr><th>Variável</th><th>2025</th><th>2026</th><th>Crescimento</th></tr></thead><tbody>
+  ${lin('Venda por dia',BRL.format(T.v25/d),BRL.format(T.v/d),B.gV)}
+  ${lin('Clientes por dia',nf1(T.c25/d),nf1(T.n/d),B.gC)}
+  ${lin('Ticket médio',BRL2.format(T.tk25),BRL2.format(T.tk),B.gT,'= P.A. × preço da peça')}
+  ${B.temPA?lin('P.A.',nf2(T.pa25),nf2(T.pa),B.gA,'peças por cupom')+lin('Preço médio da peça',BRL2.format(T.tk25/T.pa25),BRL2.format(T.tk/T.pa),B.gM,'ticket ÷ P.A.'):''}</tbody></table>
+  <ul class="tdia-m c3"><li class="cab"><span>Variável</span><span>2026</span><span>vs 2025</span></li>
+  ${[['Venda por dia',BRL.format(T.v/d),B.gV,`2025 ${BRL.format(T.v25/d)}`],['Clientes por dia',nf1(T.n/d),B.gC,`2025 ${nf1(T.c25/d)}`],['Ticket médio',BRL2.format(T.tk),B.gT,`2025 ${BRL2.format(T.tk25)}`],...(B.temPA?[['P.A.',nf2(T.pa),B.gA,`2025 ${nf2(T.pa25)}`],['Preço da peça',BRL2.format(T.tk/T.pa),B.gM,`2025 ${BRL2.format(T.tk25/T.pa25)}`]]:[])].map(([n,v,g,s2])=>`<li><b class="dd">${n}</b><b>${v}</b><span class="${gr(g)}">${sg(g)}</span><small>${s2}</small></li>`).join('')}</ul>
+  <p class="sub">${leitura} A venda cresce pela combinação: ${B.temPA?'clientes × P.A. × preço da peça':'clientes × ticket'}${B.gV!=null?` → ${fat.map(([,g])=>`(1 ${g<0?'−':'+'} ${nf1(Math.abs(g*100))}%)`).join(' × ')} = ${sg(B.gV)}`:''}.</p></section>
+  <section class="card"><div class="ch"><h3>Mexa nas variáveis</h3><button class="btn sm" type="button" data-act="esezero">Voltar ao ritmo de hoje</button></div>
+  <p class="sub">Cada alavanca é o crescimento sobre 2025 que a variável terá nos ${P.nd} dias que faltam. Elas começam no crescimento de hoje.</p>
+  <div class="sls">${sl('c','Clientes',eseR(s.c),-40,60,'c')}${B.temPA?sl('a','P.A. · peças por cupom',eseR(s.a),-40,60,'a')+sl('m','Preço médio da peça',eseR(s.m),-40,60,'m'):sl('t','Ticket médio',eseR(s.m),-40,60,'t')}</div></section><div id="eseOut" class="sec"></div>`}
+function updEse(){const l=curStore(),out=$('#eseOut');if(!out)return;const z=eseCalc(l),{P,s}=z,ms=P.ms,v25m=z.v25m,mn=MESL[+P.m.slice(5)-1],nd=P.nd,pp=x=>(x>=0?'+':'−')+nf1(Math.abs(x*100))+' p.p.';
+  const hoje=(g,x)=>Math.round((g||0)*100)===Math.round(x*100)?'igual a hoje':`hoje ${sg(g,0)}`;
+  const oc=$('#o-c');if(oc){oc.textContent=sg(s.c,0);$('#h-c').textContent=`${hoje(z.gC,s.c)} · ${nf1(P.c25r/nd)} clientes por dia nos dias que faltam (2025) → ${nf1(z.cliS/nd)}`}
+  const oa=$('#o-a');if(oa){oa.textContent=sg(s.a,0);$('#h-a').textContent=`${hoje(z.gA,s.a)} · ${nf2(z.T.pa25)} em 2025 → ${nf2(z.paS)} peças por cupom`}
+  const om=$('#o-m');if(om){om.textContent=sg(s.m,0);const pm25=z.T.tk25/z.T.pa25;$('#h-m').textContent=`${hoje(z.gM,s.m)} · ${BRL2.format(pm25)} em 2025 → ${BRL2.format(pm25*(1+s.m))} por peça`}
+  const ot=$('#o-t');if(ot){ot.textContent=sg(s.m,0);$('#h-t').textContent=`${hoje(z.gT,s.m)} · ${BRL2.format(z.T.tk25)} em 2025 → ${BRL2.format(z.T.tk25*(1+s.m))}`}
+  const gRest=P.v25r?z.vrS/P.v25r-1:null,dif=z.g-z.gAtual;
+  // o que cada alvo pede, em crescimento
   const alvos=[['Superar 2025',v25m],['Meta',ms.meta],['Bônus',ms.bonus],['Super meta',ms.sup]].filter(a=>a[1]);
-  o+=`<section class="card"><div class="ch"><h3>O que basta para chegar lá</h3><span class="note">uma alavanca de cada vez, a partir do ritmo atual</span></div><table class="tbl tdia-t"><thead><tr><th>Alvo</th><th>Falta no ritmo atual</th><th>Clientes a mais por dia</th><th>ou ticket a mais</th><th>ou P.A. a mais</th><th>Com a simulação</th></tr></thead><tbody>
-  ${alvos.map(([n,a])=>{const f=a-P.total,ok=z.total>=a;return`<tr><td data-l="Alvo">${n} <span class="note">${BRL.format(a)}</span></td>${f<=0?`<td data-l="Falta" class="p blue">já vem pelo ritmo</td><td data-l="Clientes/dia">—</td><td data-l="ou ticket">—</td><td data-l="ou P.A.">—</td>`:`<td data-l="Falta">${BRL.format(f)}</td><td data-l="Clientes a mais por dia" class="p">+${nf1(f/P.tk/P.nd)} <span class="note">(${sg(f/P.vr,0)})</span></td><td data-l="ou ticket a mais" class="p">+${BRL2.format(f/P.cli)}</td><td data-l="ou P.A. a mais" class="p">+${nf2(z.pa*f/P.vr)}</td>`}<td data-l="Com a simulação" class="p ${ok?'blue':'red'}">${ok?'bate':'faltam '+BRL.format(a-z.total)}</td></tr>`}).join('')}</tbody></table>
-  <ul class="tdia-m c3 alv"><li class="cab"><span>Alvo</span><span>Falta no ritmo</span><span>Simulação</span></li>${alvos.map(([n,a])=>{const f=a-P.total,ok=z.total>=a;return`<li><b class="dd">${n} <span class="note">${fK(a)}</span></b>${f<=0?`<b class="blue">já vem</b>`:`<b>${BRL.format(f)}</b>`}<span class="${ok?'blue':'red'}">${ok?'bate':'faltam '+fK(a-z.total)}</span>${f>0?`<small>basta +${nf1(f/P.tk/P.nd)} clientes por dia (${sg(f/P.vr,0)}) · ou ticket +${BRL2.format(f/P.cli)} · ou P.A. +${nf2(z.pa*f/P.vr)}</small>`:''}</li>`}).join('')}</ul></section>`;
-  const Eq=equipe(l,mtd(day));if(Eq&&Eq.rows.length){const rows=Eq.rows.filter(r=>r.n>=10).map(r=>{const tk=r.v/r.n,pa=r.p/r.n,cr=P.cli*r.n/Eq.n;return{...r,tk,pa,cr,g:Math.max(0,(Eq.tk-tk)*cr)}}).sort((a,b)=>b.g-a.g||a.tk-b.tk),tg=rows.reduce((s,r)=>s+r.g,0);
-    o+=`<section class="card"><div class="ch"><h3>Onde atacar na equipe</h3><span class="note">do pior para o melhor</span></div><p class="sub">Quanto a loja ganha no resto do mês se cada vendedor abaixo da média chegar no ticket da loja (${BRL2.format(Eq.tk)} por cupom), mantendo a sua parte dos atendimentos. Mínimo de 10 cupons, sem trocas.</p>
+  const pede=a=>P.v25r?(a-P.T.v)/P.v25r-1:null;
+  let o=`<div class="tiles">${tile(gr(z.g),'Crescimento do mês previsto',sg(z.g),Math.abs(dif)>.0005?`no ritmo de hoje: ${sg(z.gAtual)} · ${pp(dif)} com a simulação`:'no ritmo de hoje · mexa nas variáveis')}
+  ${tile(gr(gRest),'Resto do mês',sg(gRest),`${nd} dias · ${BRL.format(z.vrS/nd)} por dia (2025: ${BRL.format(P.v25r/nd)})`)}
+  ${tile('','Faturamento previsto',BRL.format(z.total),`${mn} de 2025: ${BRL.format(v25m)}`)}
+  ${ms.meta?tile(z.total>=ms.meta?'blue':'red',`Meta pede ${sg(ms.meta/v25m-1)}`,z.total>=ms.meta?'Bate':`Falta ${pp(pede(ms.meta)-gRest)}`,z.total>=ms.meta?`sobra ${BRL.format(z.total-ms.meta)}`:`o resto do mês precisa crescer ${sg(pede(ms.meta))} (${BRL.format((ms.meta-z.total)/nd)} a mais por dia)`):''}</div>`;
+  o+=`<section class="card"><div class="ch"><h3>Como fecha o mês</h3><span class="note">pontilhado preto = sua simulação</span></div>${legProj(sit(P.T.v,P.T.md,P.T.v25),1)}<div class="chart" id="cEse"></div></section>`;
+  // o que melhora ou piora: efeito de cada variável no crescimento do mês
+  const efe=dv=>v25m?dv/v25m:0,dCli=z.tkS*nd,dTk=z.cliS*10,dPa=z.paS?z.vrS*.1/z.paS:0,d1=z.vrS*.01;
+  const ef=[['1 cliente a mais por dia',dCli,'menos 1 cliente por dia'],['R$ 10 a mais no ticket',dTk,'R$ 10 a menos no ticket'],...(z.temPA?[['0,1 peça a mais por cupom (P.A.)',dPa,'0,1 peça a menos por cupom']]:[]),['1 ponto a mais de crescimento em clientes, P.A. ou preço',d1,'1 ponto a menos']];
+  o+=`<section class="card"><div class="ch"><h3>O que melhora ou piora</h3><span class="note">efeito no crescimento do mês, a partir da simulação</span></div>
+  <div class="ese-ef">${ef.map(([n,dv,neg])=>`<div class="ef"><span class="lb">${n}</span><b class="green">${pp(efe(dv))}</b><span class="note">+${BRL.format(dv)} no mês</span><span class="note red">${neg}: ${pp(-efe(dv))}</span></div>`).join('')}</div>
+  ${z.g7!=null&&z.gV!=null?`<p class="sub">Se o resto do mês seguir o ritmo dos últimos 7 dias (${sg(z.g7)}), o mês fecha em <b class="${gr(v25m?(P.T.v+P.v25r*(1+z.g7))/v25m-1:null)}">${sg(v25m?(P.T.v+P.v25r*(1+z.g7))/v25m-1:null)}</b> sobre 2025.</p>`:''}</section>`;
+  o+=`<section class="card"><div class="ch"><h3>O que cada alvo pede</h3><span class="note">em crescimento sobre 2025 · uma variável de cada vez, a partir do ritmo de hoje</span></div><table class="tbl tdia-t"><thead><tr><th>Alvo</th><th>Crescimento do mês</th><th>O resto do mês precisa crescer</th><th>Hoje cresce</th><th>Só com clientes</th><th>ou só com ticket</th><th>Com a simulação</th></tr></thead><tbody>
+  ${alvos.map(([n,a])=>{const pr=pede(a),gh=P.fv-1,f=a-P.total,ok=z.total>=a,gc=(1+pr)/(1+gh);return`<tr><td data-l="Alvo">${n} <span class="note">${BRL.format(a)}</span></td><td data-l="Crescimento do mês">${sg(a/v25m-1)}</td><td data-l="Resto precisa" class="p ${pr<=gh?'blue':'red'}">${sg(pr)}</td><td data-l="Hoje cresce">${sg(gh)}</td>${f<=0?'<td data-l="Só com clientes" class="p blue">já vem pelo ritmo</td><td data-l="ou só com ticket">—</td>':`<td data-l="Só com clientes" class="p">clientes ${sg((1+(z.gC??0))*gc-1,0)} <span class="note">+${nf1(f/P.tk/nd)} clientes/dia</span></td><td data-l="ou só com ticket" class="p">ticket ${sg((1+(z.gT??0))*gc-1,0)} <span class="note">+${BRL2.format(f/P.cli)}</span></td>`}<td data-l="Com a simulação" class="p ${ok?'blue':'red'}">${ok?'bate':'falta '+pp(pr-gRest)}</td></tr>`}).join('')}</tbody></table>
+  <ul class="tdia-m c3 alv"><li class="cab"><span>Alvo</span><span>Resto precisa</span><span>Simulação</span></li>${alvos.map(([n,a])=>{const pr=pede(a),gh=P.fv-1,f=a-P.total,ok=z.total>=a,gc=(1+pr)/(1+gh);return`<li><b class="dd">${n} <span class="note">${sg(a/v25m-1,0)} no mês</span></b><b class="${pr<=gh?'blue':'red'}">${sg(pr)}</b><span class="${ok?'blue':'red'}">${ok?'bate':'falta '+pp(pr-gRest)}</span><small>hoje cresce ${sg(gh)}${f>0?` · só com clientes: ${sg((1+(z.gC??0))*gc-1,0)} (+${nf1(f/P.tk/nd)}/dia) · ou só com ticket: ${sg((1+(z.gT??0))*gc-1,0)} (+${BRL2.format(f/P.cli)})`:' · já vem pelo ritmo'}</small></li>`}).join('')}</ul></section>`;
+  const day=z.day,Eq=equipe(l,mtd(day));if(Eq&&Eq.rows.length){const rows=Eq.rows.filter(r=>r.n>=10).map(r=>{const tk=r.v/r.n,pa=r.p/r.n,cr=P.cli*r.n/Eq.n;return{...r,tk,pa,cr,g:Math.max(0,(Eq.tk-tk)*cr)}}).sort((a,b)=>b.g-a.g||a.tk-b.tk),tg=rows.reduce((s2,r)=>s2+r.g,0);
+    o+=`<section class="card"><div class="ch"><h3>Onde atacar na equipe</h3><span class="note">do pior para o melhor</span></div><p class="sub">Quanto o crescimento do mês sobe se cada vendedor abaixo da média chegar no ticket da loja (${BRL2.format(Eq.tk)} por cupom), mantendo a sua parte dos atendimentos. Mínimo de 10 cupons, sem trocas.</p>
     <table class="tbl tdia-t"><thead><tr><th>Vendedor</th><th>Ticket</th><th>vs loja</th><th>P.A.</th><th>vs loja</th><th>Atendimentos até o fim do mês</th><th>Ganho no mês</th></tr></thead><tbody>
-    ${rows.map(r=>`<tr data-act="vend" data-id="${r.id}"><td data-l="Vendedor">${esc(r.nome)}</td><td data-l="Ticket" class="${r.tk>=Eq.tk?'green':'red'}">${BRL2.format(r.tk)}</td><td data-l="vs loja" class="${r.tk>=Eq.tk?'green':'red'}">${sgR(r.tk-Eq.tk)}</td><td data-l="P.A." class="${r.pa>=Eq.pa?'green':'red'}">${nf2(r.pa)}</td><td data-l="vs loja" class="${r.pa>=Eq.pa?'green':'red'}">${(r.pa>=Eq.pa?'+':'−')+nf2(Math.abs(r.pa-Eq.pa))}</td><td data-l="Atendimentos até o fim">${NUM.format(Math.round(r.cr))}</td><td data-l="Ganho no mês" class="p ${r.g?'blue':''}">${r.g?'+'+BRL.format(r.g):'na média ou acima'}</td></tr>`).join('')}
-    <tr class="tot"><td data-l="">Se todos chegarem na média</td><td></td><td></td><td></td><td></td><td></td><td data-l="Ganho no mês">+${BRL.format(tg)} → ${BRL.format(P.total+tg)}</td></tr></tbody></table>
-    <ul class="tdia-m c2${rows.length>12?' cort':''}"><li class="cab"><span>Vendedor</span><span>Ganho no mês</span></li>${rows.map(r=>`<li data-act="vend" data-id="${r.id}"><b class="dd">${esc(r.nome)}</b><b class="${r.g?'blue':''}">${r.g?'+'+BRL.format(r.g):'na média'}</b><small>ticket <i class="${r.tk>=Eq.tk?'green':'red'}">${BRL2.format(r.tk)} (${sgR(r.tk-Eq.tk)})</i> · P.A. <i class="${r.pa>=Eq.pa?'green':'red'}">${nf2(r.pa)} (${(r.pa>=Eq.pa?'+':'−')+nf2(Math.abs(r.pa-Eq.pa))})</i> · ${NUM.format(Math.round(r.cr))} atend. até o fim</small></li>`).join('')}
-    <li class="tot"><b class="dd">Se todos chegarem na média</b><b class="blue">+${BRL.format(tg)}</b><small>o mês iria para ${BRL.format(P.total+tg)}</small></li></ul>${rows.length>12?`<button class="btn sm vermais" data-act="vermais">Ver todos (${rows.length})</button>`:''}</section>`}
+    ${rows.map(r=>`<tr data-act="vend" data-id="${r.id}"><td data-l="Vendedor">${esc(r.nome)}</td><td data-l="Ticket" class="${r.tk>=Eq.tk?'green':'red'}">${BRL2.format(r.tk)}</td><td data-l="vs loja" class="${r.tk>=Eq.tk?'green':'red'}">${sgR(r.tk-Eq.tk)}</td><td data-l="P.A." class="${r.pa>=Eq.pa?'green':'red'}">${nf2(r.pa)}</td><td data-l="vs loja" class="${r.pa>=Eq.pa?'green':'red'}">${(r.pa>=Eq.pa?'+':'−')+nf2(Math.abs(r.pa-Eq.pa))}</td><td data-l="Atendimentos até o fim">${NUM.format(Math.round(r.cr))}</td><td data-l="Ganho no mês" class="p ${r.g?'blue':''}">${r.g?`${pp(efe(r.g))} <span class="note">+${BRL.format(r.g)}</span>`:'na média ou acima'}</td></tr>`).join('')}
+    <tr class="tot"><td data-l="">Se todos chegarem na média</td><td></td><td></td><td></td><td></td><td></td><td data-l="Ganho no mês">${pp(efe(tg))} → ${sg(v25m?(P.total+tg)/v25m-1:null)} no mês</td></tr></tbody></table>
+    <ul class="tdia-m c2${rows.length>12?' cort':''}"><li class="cab"><span>Vendedor</span><span>Ganho no mês</span></li>${rows.map(r=>`<li data-act="vend" data-id="${r.id}"><b class="dd">${esc(r.nome)}</b><b class="${r.g?'blue':''}">${r.g?pp(efe(r.g)):'na média'}</b><small>ticket <i class="${r.tk>=Eq.tk?'green':'red'}">${BRL2.format(r.tk)} (${sgR(r.tk-Eq.tk)})</i> · P.A. <i class="${r.pa>=Eq.pa?'green':'red'}">${nf2(r.pa)} (${(r.pa>=Eq.pa?'+':'−')+nf2(Math.abs(r.pa-Eq.pa))})</i>${r.g?` · +${BRL.format(r.g)}`:''}</small></li>`).join('')}
+    <li class="tot"><b class="dd">Se todos chegarem na média</b><b class="blue">${pp(efe(tg))}</b><small>o mês iria para ${sg(v25m?(P.total+tg)/v25m-1:null)} sobre 2025</small></li></ul>${rows.length>12?`<button class="btn sm vermais" data-act="vermais">Ver todos (${rows.length})</button>`:''}</section>`}
   out.innerHTML=o;chartProj($('#cEse'),l,day,z.mult)}
-function bindEse(){['c','t','p'].forEach(k=>{const i=$('#es-'+k);if(i)i.oninput=()=>{S.ese[k]=+i.value;updEse()}});updEse()}
+function bindEse(){['c','a','m','t'].forEach(k=>{const i=$('#es-'+k);if(i)i.oninput=()=>{S.ese[k]=+i.value;updEse()}});updEse()}
 
 /* ---------- Campanhas ---------- */
 function vCampanhas(){const l=curStore(),day=curDay(l);if(!temBase(l))return head('Campanhas',lojaNome(l),l,day)+semBase(l);
@@ -2257,7 +2301,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]
   else if(a==='dfam'){S.fp={t:'fam',id};S.fpChN=10;S.fpPN=15;location.hash='produto'}else if(a==='dlimpa'){S.df={};S.nProd=12;render()}
   else if(a==='dmat'){const F={};id.split('|').forEach(p=>{const[k,v]=p.split(':');F[k]=v});S.df=F;S.dem='refs';S.nProd=12;render();window.scrollTo({top:0,behavior:'smooth'})}
   else if(a==='vendgo'){S.sel='todas';S.vendG=id;if(S.view!=='equipe')location.hash='equipe';else render();setTimeout(()=>$('#ficha')?.scrollIntoView({behavior:'smooth',block:'start'}),120)}
-  else if(a==='rk'){S.rk=id;render()}else if(a==='esezero'){S.ese={c:0,t:0,p:0};render()}
+  else if(a==='rk'){S.rk=id;render()}else if(a==='esezero'){S.ese={};render()}
   else if(a==='fam'){S.fam=id||null;S.nProd=12;render()}else if(a==='mais'){S.nProd+=12;render()}
   else if(a==='sel'){S.sel=id;ls.set('loja-sel',id);S.dia=null;location.hash='visao'}
   else if(a==='pct'){const l=curStore(),m=S.metaMes||refOf(l).slice(0,7),v=v25mes(l,m)||(M.ano[l]?.[m]?.v25||0),p=pnum($('#mt-pct').value)/100;if(v&&p){$('#mt-meta').value=fMilhar(v*(1+p));$('#mt-bonus').value=fMilhar(v*(1+p+.04));$('#mt-super').value=fMilhar(v*(1+p+.08))}}
