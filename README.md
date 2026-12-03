@@ -199,3 +199,9 @@ O sistema pode ser instalado como aplicativo (ícone na tela do celular ou do co
 - **Ciente automático:** quando o gerente marca um item do checklist (ou muda a situação da tarefa do comunicado), o comunicado conta como lido por ele, com a indicação "pelo checklist".
 - **Na tarefa:** quem faz (responsável e participantes) marca os itens; cada marcação entra no histórico com nome e hora. Ao marcar o primeiro, a tarefa vai para "Fazendo"; quando quem faz marca o último, vai para "Aguardando aprovação" de quem pediu. Depois de aprovada, ninguém além de quem pediu desmarca.
 - Quem criou a tarefa (ou o dono do projeto, ou um gestor) inclui, tira e renomeia itens. Toda tarefa pode ter checklist, não só as de comunicado; a próxima vez de uma tarefa que se repete vem com o checklist desmarcado.
+
+## Metas da planilha (tarefa diária)
+
+- As metas do mês, as vendas de 2025 dia a dia e a **meta de ticket médio** (célula "META 330" no quadro da direita) vêm das planilhas META 2026 das lojas, lidas pela tarefa diária (`montar.ps1`, no computador que roda a tarefa).
+- Se uma planilha tiver duas abas do mesmo mês, vale a mais preenchida (com meta e com as vendas de 2025); a outra é ignorada e aparece no relatório da tarefa.
+- O ticket médio acumulado do mês (Vendas → Visão geral) mostra a comparação com 2025 e a meta de ticket da planilha.
