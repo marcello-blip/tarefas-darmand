@@ -205,3 +205,11 @@ O sistema pode ser instalado como aplicativo (ícone na tela do celular ou do co
 - As metas do mês, as vendas de 2025 dia a dia e a **meta de ticket médio** (célula "META 330" no quadro da direita) vêm das planilhas META 2026 das lojas, lidas pela tarefa diária (`montar.ps1`, no computador que roda a tarefa).
 - Se uma planilha tiver duas abas do mesmo mês, vale a mais preenchida (com meta e com as vendas de 2025); a outra é ignorada e aparece no relatório da tarefa.
 - O ticket médio acumulado do mês (Vendas → Visão geral) mostra a comparação com 2025 e a meta de ticket da planilha.
+- As metas diárias da planilha repartem a meta do mês: quando a coluna dos dias soma outro valor (outro percentual sobre 2025), o sistema ajusta os dias na mesma proporção para a "meta até o dia" fechar com a meta do mês.
+
+## Percentuais: crescimento sobre 2025
+
+- Todo percentual de venda nas telas de Vendas e no Início é **crescimento sobre 2025** (mesmos dias). A meta aparece em reais: quanto a loja está acima ou abaixo da meta prevista até o dia.
+- Pódio das lojas, corrida do mês, cartão de crescimento, velocímetros e placar do Grupo seguem a ordem do crescimento sobre 2025. Na corrida, a 🏁 de cada pista marca o crescimento que a meta pede.
+- Vendedores têm dois pódios, no Grupo e na Equipe da loja: **faturamento** e **ticket médio** (mínimo de 10 cupons no mês, sem trocas).
+- No Início, o cartão da loja mostra o crescimento sobre 2025, e "Lojas abaixo de 2025" lista quem está vendendo menos que no ano passado.

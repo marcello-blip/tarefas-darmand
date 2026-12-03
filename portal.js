@@ -358,20 +358,23 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
   // ---------- resumo para o Início (minha loja no mês, lojas abaixo do ritmo, comunicados sem ciente) ----------
   app.get('/papi/resumo', pauth, async (req, res) => {
     if (!req.admin && !req.vinc) return res.json({ acesso: false });
-    const [lojas, vendas, metas, ger, recs, leit] = await Promise.all(['lojas', 'vendas', 'metas', 'gerentes', 'recados', 'leituras'].map(leCol));
+    const [lojas, vendas, metas, ger, recs, leit, bases] = await Promise.all(['lojas', 'vendas', 'metas', 'gerentes', 'recados', 'leituras', 'base'].map(leCol));
     const meses = vendas.map(v => v.data && v.data.mes).filter(Boolean).sort(), mes = meses[meses.length - 1] || null;
     const soma = o => Object.values(o || {}).reduce((s, x) => s + (typeof x === 'number' ? x : (x && x.v) || 0), 0);
     const gerDe = id => ger.filter(g => g.data && g.data.loja === id && (g.data.papel || 'gerente') === 'gerente').map(g => g.id);
     const linhas = [];
     for (const l of lojas.sort((a, b) => ((a.data.ordem || 99) - (b.data.ordem || 99)))) {
       if (!req.modulos.includes('vendas') || (req.lojas !== 'todas' && !req.lojas.includes(l.id))) continue;
-      const v = vendas.find(x => x.id === `${l.id}_${mes}`), m = metas.find(x => x.id === `${l.id}_${mes}`);
+      const v = vendas.find(x => x.id === `${l.id}_${mes}`), m = metas.find(x => x.id === `${l.id}_${mes}`), b = bases.find(x => x.id === `${l.id}_${mes}`);
       if (!v) continue;
       const dias = Object.keys(v.data.dias || {}).filter(d => (v.data.dias[d].v || 0) > 0).sort(), ult = dias[dias.length - 1] || null;
       const vendido = soma(v.data.dias), meta = m ? +m.data.meta || 0 : 0;
-      // ritmo: o que a meta diária pedia até o último dia com venda
-      const esperado = m && ult ? Object.entries(m.data.metaDias || {}).filter(([d]) => d <= ult).reduce((s, [, x]) => s + (+x || 0), 0) : 0;
-      linhas.push({ id: l.id, nome: l.data.nome || l.id, vendido, meta, esperado, ultimoDia: ult ? { dia: `${mes}-${ult}`, v: v.data.dias[ult].v || 0, meta: m ? +(m.data.metaDias || {})[ult] || 0 : 0 } : null, gerentes: gerDe(l.id) });
+      // ritmo: o que a meta diária pedia até o último dia com venda (as metas diárias repartem a meta do mês, mesmo quando a planilha soma outro valor)
+      const md = (m && m.data.metaDias) || {}, smd = Object.values(md).reduce((t, x) => t + (+x || 0), 0), f = smd > 0 && meta ? meta / smd : 1;
+      const esperado = m && ult ? Object.entries(md).filter(([d]) => d <= ult).reduce((t, [, x]) => t + (+x || 0), 0) * f : 0;
+      // 2025 nos mesmos dias (planilha META): base do crescimento
+      const v25 = b && ult ? Object.entries(b.data.dias || {}).filter(([d]) => d <= ult && ((v.data.dias[d] || {}).v || 0) > 0).reduce((t, [, x]) => t + (+x.v25 || 0), 0) : 0;
+      linhas.push({ id: l.id, nome: l.data.nome || l.id, vendido, meta, esperado, v25, ultimoDia: ult ? { dia: `${mes}-${ult}`, v: v.data.dias[ult].v || 0, meta: m ? (+md[ult] || 0) * f : 0 } : null, gerentes: gerDe(l.id) });
     }
     const meus = req.modulos.includes('pessoas') ? recs.filter(r => r.data && (req.admin || r.data.para === 'todas' || r.data.para === req.vinc.loja)) : [];
     const lidos = new Set(leit.filter(x => x.data && x.data.email === req.email).map(x => x.data.recado));

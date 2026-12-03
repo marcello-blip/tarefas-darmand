@@ -579,7 +579,7 @@ main{width:100%}
 .loja-barra{height:8px;border-radius:4px;background:var(--gray-soft);margin:8px 0 6px;overflow:hidden}
 .loja-barra i{display:block;height:100%;border-radius:4px;background:var(--green)}
 .loja-barra i.atras{background:var(--amber)}
-.loja-nota{font-size:12.5px;color:var(--muted)}
+.loja-nota{font-size:12.5px;color:var(--muted)}.loja-nota .cres-up{color:var(--green)}.loja-nota .cres-dn{color:var(--red)}
 .loja-lin{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
 .loja-lin .tit{flex:1;min-width:0}
 .loja-lin .tit b{display:block;font-weight:600}
@@ -1514,16 +1514,18 @@ function vInicio() {
   const R$ = v => 'R$ ' + Math.round(v || 0).toLocaleString('pt-BR'), rs = S.resumo && S.resumo.acesso ? S.resumo : null;
   let cartaoLoja = '', cartaoRitmo = '', cartaoCom = '';
   if (rs && rs.lojas.length) {
-    const tot = rs.lojas.reduce((a, l) => ({ v: a.v + l.vendido, m: a.m + l.meta, e: a.e + l.esperado }), { v: 0, m: 0, e: 0 });
+    const tot = rs.lojas.reduce((a, l) => ({ v: a.v + l.vendido, m: a.m + l.meta, e: a.e + l.esperado, v25: a.v25 + (l.v25 || 0) }), { v: 0, m: 0, e: 0, v25: 0 });
+    const pc = x => (x >= 0 ? '+' : '−') + Math.abs(x * 100).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%', dR = x => (x >= 0 ? '+' : '−') + R$(Math.abs(x));
+    const cres = tot.v25 ? tot.v / tot.v25 - 1 : null;
     const pct = tot.m ? tot.v / tot.m : 0, ritmo = tot.e ? tot.v / tot.e : null, mesNome = MESES[+rs.mes.slice(5) - 1];
     const ult = rs.lojas.map(l => l.ultimoDia && l.ultimoDia.dia).filter(Boolean).sort().pop();
     cartaoLoja = `<div class="card bloco"><div class="bloco-cab"><h3>🏬 ${rs.lojas.length > 1 ? 'A rede em ' + mesNome : esc(rs.lojas[0].nome) + ' em ' + mesNome}</h3><button class="btn peq" data-ir-portal="vendas:visao">ver vendas</button></div>
       <div class="loja-num"><b>${R$(tot.v)}</b><span>meta ${tot.m ? R$(tot.m) : 'não definida'}</span></div>
       ${tot.m ? `<div class="loja-barra"><i class="${ritmo != null && ritmo < 1 ? 'atras' : ''}" style="width:${Math.min(100, pct * 100).toFixed(0)}%"></i></div>` : ''}
-      <div class="loja-nota">${tot.m ? `<b>${Math.round(pct * 100)}%</b> da meta do mês` : ''}${ritmo != null ? ` · ${ritmo >= 1 ? 'no ritmo' : `${Math.round((1 - ritmo) * 100)}% abaixo do ritmo`}` : ''}${ult ? ` · vendas até ${brData(ult).slice(0, 5)}` : ''}</div></div>`;
+      <div class="loja-nota">${cres != null ? `<b class="${cres >= 0 ? 'cres-up' : 'cres-dn'}">${pc(cres)}</b> sobre 2025` : ''}${tot.e ? `${cres != null ? ' · ' : ''}meta até aqui ${dR(tot.v - tot.e)}` : ''}${ult ? ` · vendas até ${brData(ult).slice(0, 5)}` : ''}</div></div>`;
     if (rs.admin) {
-      const atras = rs.lojas.filter(l => l.esperado && l.vendido / l.esperado < 1).sort((a, b) => a.vendido / a.esperado - b.vendido / b.esperado).slice(0, 4);
-      if (atras.length) cartaoRitmo = `<div class="card bloco"><div class="bloco-cab"><h3>📉 Lojas abaixo do ritmo</h3></div>${atras.map(l => `<div class="loja-lin"><div class="tit"><b>${esc(l.nome)}</b><small>${Math.round(l.vendido / l.esperado * 100)}% do que a meta pedia até aqui</small></div><button class="btn peq" data-plano="${esc(l.id)}">Plano de ação</button></div>`).join('')}</div>`;
+      const atras = rs.lojas.filter(l => l.v25 && l.vendido < l.v25).sort((a, b) => a.vendido / a.v25 - b.vendido / b.v25).slice(0, 4);
+      if (atras.length) cartaoRitmo = `<div class="card bloco"><div class="bloco-cab"><h3>📉 Lojas abaixo de 2025</h3></div>${atras.map(l => `<div class="loja-lin"><div class="tit"><b>${esc(l.nome)}</b><small>${pc(l.vendido / l.v25 - 1)} sobre 2025${l.esperado ? ` · meta até aqui ${dR(l.vendido - l.esperado)}` : ''}</small></div><button class="btn peq" data-plano="${esc(l.id)}">Plano de ação</button></div>`).join('')}</div>`;
     }
   }
   if (rs && rs.naoLidos && rs.naoLidos.length) cartaoCom = `<div class="card bloco"><div class="bloco-cab"><h3>📣 Comunicados novos <span class="n">${rs.naoLidos.length}</span></h3><button class="btn peq" data-ir-portal="pessoas:comunicados">abrir</button></div>${rs.naoLidos.map(r => `<div class="com-lin" data-ir-portal="pessoas:comunicados"><b>${esc(r.titulo)}</b>${r.acao ? '<span class="selo hoje">pede ação</span>' : ''}</div>`).join('')}</div>`;
@@ -2582,7 +2584,8 @@ main.addEventListener('click', e => {
   if (ir) { S.vista = 'tarefas'; S.modo = 'lista'; S.f = { q: '', resp: ir.hasAttribute('data-eu') ? '_eu' : '', proj: '', sit: 'abertas', prazo: { atrasadas: 'atrasada', hoje: 'hoje', semana: 'semana' }[ir.dataset.ir] }; desenha(); window.scrollTo(0, 0); return; }
   const ip = e.target.closest('[data-ir-portal]'); if (ip) { const [mod, v] = ip.dataset.irPortal.split(':'); S.pv[mod] = v; vaiModulo(mod); return; }
   const pl = e.target.closest('[data-plano]'); if (pl) { const l = S.resumo.lojas.find(x => x.id === pl.dataset.plano), g = l.gerentes.find(em => pessoa(em) && pessoa(em).ativo);
-    janelaTarefa(null, { titulo: `Plano de ação · ${l.nome}: ${Math.round(l.vendido / l.esperado * 100)}% do ritmo da meta`, descricao: `A loja vendeu R$ ${Math.round(l.vendido).toLocaleString('pt-BR')} no mês; a meta pedia R$ ${Math.round(l.esperado).toLocaleString('pt-BR')} até aqui (meta do mês: R$ ${Math.round(l.meta).toLocaleString('pt-BR')}).\n\nO que vamos fazer para recuperar:\n1. \n2. \n3. `, responsavel: g || S.me.email, prioridade: 3, prazo: somaDias(hoje(), 3) });
+    const cr = l.v25 ? l.vendido / l.v25 - 1 : null;
+    janelaTarefa(null, { titulo: `Plano de ação · ${l.nome}${cr != null ? `: ${(cr >= 0 ? '+' : '−') + Math.abs(cr * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% sobre 2025` : ''}`, descricao: `A loja vendeu R$ ${Math.round(l.vendido).toLocaleString('pt-BR')} no mês${l.v25 ? ` (2025 nos mesmos dias: R$ ${Math.round(l.v25).toLocaleString('pt-BR')})` : ''}; a meta pedia R$ ${Math.round(l.esperado).toLocaleString('pt-BR')} até aqui (meta do mês: R$ ${Math.round(l.meta).toLocaleString('pt-BR')}).\n\nO que vamos fazer para recuperar:\n1. \n2. \n3. `, responsavel: g || S.me.email, prioridade: 3, prazo: somaDias(hoje(), 3) });
     if (!g) toast('Esta loja ainda não tem gerente vinculado. Escolha o responsável.', true); return; }
   const cap = e.target.closest('[data-captura]'); if (cap) { capturaRapida(cap.dataset.captura); return; }
   if (e.target.closest('[data-reuniao]')) { const q = $('#qTxt'); janelaReuniao({ titulo: q ? q.value : '', data: ($('#qData') || {}).value || undefined }); return; }
