@@ -901,7 +901,10 @@ function build(){
 }
 const lojaNome=id=>id==='todas'?'Todas as lojas':S.lojas[id]?.nome||id;
 function vinc(){return S.me?.id?S.gerentes[S.me.id]:null}
-function curStore(){if(S.ver){if(S.sel==='todas'&&M.base.todas)return'todas';if(S.sel&&S.lojas[S.sel])return S.sel;return M.base.todas?'todas':(M.stores.find(s=>M.base[s.id])?.id||M.stores[0]?.id)}return vinc()?.loja||null}
+// lojas liberadas para quem não vê todas (uma ou mais); quem tem mais de uma escolhe no seletor
+function minhas(){const a=Array.isArray(S.me?.lojas)?S.me.lojas:null;return a&&a.length?a:(vinc()?.loja?[vinc().loja]:[])}
+const minhaLoja=l=>S.ver||minhas().includes(l);
+function curStore(){if(S.ver){if(S.sel==='todas'&&M.base.todas)return'todas';if(S.sel&&S.lojas[S.sel])return S.sel;return M.base.todas?'todas':(M.stores.find(s=>M.base[s.id])?.id||M.stores[0]?.id)}const ms=minhas();return ms.includes(S.sel)?S.sel:(ms[0]||null)}
 const temBase=l=>!!M.base[l];
 function refOf(l){const st=M.by[l];if(!st)return M.ref;const ks=Object.keys(st.daily).filter(x=>st.daily[x].v>0).sort();return ks[ks.length-1]||M.ref}
 function firstOf(l){const ks=Object.keys(M.by[l]?.daily||{}).sort();return ks[0]||M.ref}
@@ -1523,7 +1526,7 @@ function vEquipeGrupo(){const per=S.per==='dia'?'mes':S.per,k2=S.rk,[nm,f,,dir]=
 // ficha do vendedor: resumo em frases, posição no grupo, semanas, mês a mês, dia da semana e famílias
 /* ---------- Contexto do vendedor: o gerente conta quem é a pessoa; a diretoria lê na visita à loja ----------
    dados pessoais: o servidor só entrega e aceita para a diretoria e o gerente da própria loja */
-const ctxPode=l=>S.admin||(vinc()?.loja===l&&(vinc()?.papel||'gerente')==='gerente');
+const ctxPode=l=>S.admin||(minhas().includes(l)&&(vinc()?.papel||'gerente')==='gerente');
 const CTX_CAMPOS=[['idade','Idade','ex.: 27 anos',20],['desde','Na loja desde','ex.: março de 2023',40],['funcao','Função','ex.: vendedor, subgerente, caixa',60]];
 const CTX_TEXTOS=[['sobre','Quem é','Como é a pessoa, de onde vem, como chegou na loja, o que ela faz no dia a dia.',1500],['familia','Família e momento de vida','Com quem mora, filhos, algo importante acontecendo na vida dela.',800],['fortes','Pontos fortes','No que ela é muito boa.',800],['atencao','Pontos de atenção','O que precisa melhorar ou acompanhar.',800],['objetivo','Objetivo','O que ela quer: crescer na loja, estudar, comprar algo…',400]];
 function ctxCard(l,id,nomeV){const k=l+'|'+id,c=S.equipeCtx[k],pode=ctxPode(l),ed=S.ctxEd===k,fl=S.flash.ctx?`<span class="status ${S.flash.ctx.c}">${esc(S.flash.ctx.t)}</span>`:'';
@@ -1543,7 +1546,7 @@ function ctxCard(l,id,nomeV){const k=l+'|'+id,c=S.equipeCtx[k],pode=ctxPode(l),e
       ${notas.map(n=>`<div class="ctx-n"><span class="m">${fDH(n.em)} · ${esc((n.nome||n.por||'').replace(/\s*\(.*$/,''))}</span><p>${esc(n.t)}</p>${S.admin||n.por===S.me?.id?`<button class="x" type="button" data-act="ctxapaga" data-id="${esc(k)}" data-em="${n.em}" title="Apagar anotação" aria-label="Apagar anotação">×</button>`:''}</div>`).join('')||'<p class="note">Nenhuma anotação ainda.</p>'}</div>`:''}</section>`}
 // vendedores que venderam do 1º dia do mês anterior até o último dia fechado (quem saiu da loja some sozinho)
 function dias2m(l){const ref=refOf(l),ini=addMes(ref.slice(0,7),-1)+'-01',o=[];for(let d=ini;d<=ref;d=add(d,1))o.push(d);return o}
-function vTime(){const l=S.ver?curStore():vinc()?.loja;
+function vTime(){const l=curStore();
   if(!l)return`<div class="center"><h2>Você ainda não está vinculado a uma loja</h2></div>`;
   if(l==='todas'){const L=M.stores.filter(s=>M.ana[s.id]).map(s=>{const E=equipe(s.id,dias2m(s.id)),rs=E?E.rows:[],f=rs.filter(r=>S.equipeCtx[s.id+'|'+r.id]).length;return{s,n:rs.length,f}});
     return`<div class="head"><div><h1>Contexto das equipes</h1><p>Quem é cada vendedor, contado pelo gerente da loja · escolha a loja no menu ao lado para ver as pessoas</p></div></div>
@@ -2182,7 +2185,7 @@ function bindPerfil(){const q=$('#pf-quem');if(q)q.onchange=()=>{S.pfEm=q.value;
     im.onerror=()=>flash('pf','Não foi possível abrir essa imagem.','err');im.src=u}}
 
 /* ---------- Comunicados: a diretoria escreve; o gerente vê ao abrir o portal e marca "Ciente"; a diretoria vê quem leu ---------- */
-const recMeus=()=>{if(S.admin)return S.recados;const l=vinc()?.loja;return S.recados.filter(r=>r.para==='todas'||r.para===l)};
+const recMeus=()=>{if(S.admin)return S.recados;const ms=minhas();return S.recados.filter(r=>r.para==='todas'||ms.includes(r.para))};
 const recLeitura=r=>S.leituras.find(x=>x.recado===r.id&&x.email===S.me?.id);
 const recNaoLidos=()=>S.admin||!S.me?.id?[]:recMeus().filter(r=>!recLeitura(r));
 const fDH=t=>{const d=new Date(t);return d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' às '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})};
@@ -2192,8 +2195,8 @@ function faixaRecados(){const u=recNaoLidos();if(!u.length||S.view==='comunicado
   return`<section class="comfx" aria-label="Comunicados novos"><div class="comfx-h"><b>${u.length===1?'Você tem 1 comunicado novo':`Você tem ${u.length} comunicados novos`}</b>${u.length>m.length?`<a href="#comunicados">ver todos</a>`:''}</div>
   ${m.map(r=>`<article class="com novo"><div class="com-t"><span class="com-m">${fDH(r.criadoEm)} · para ${esc(recPara(r))}</span><b>${esc(r.titulo)}</b><p>${esc(r.texto)}</p></div><button class="btn pri" data-act="ciente" data-id="${esc(r.id)}">Ciente</button></article>`).join('')}</section>`}
 function vComunicados(){const fl=k=>S.flash[k]?`<span class="status ${S.flash[k].c}">${esc(S.flash[k].t)}</span>`:'';
-  if(!S.admin){const l=vinc()?.loja,rs=recMeus().slice().sort((a,b)=>(!!recLeitura(a)-!!recLeitura(b))||(b.criadoEm-a.criadoEm));
-    return`<div class="head"><div><h1>Comunicados</h1><p>Recados da diretoria para ${esc(l?lojaNome(l):'a sua loja')} e para todas as lojas · marque <b>Ciente</b> depois de ler</p></div></div>${fl('com')}
+  if(!S.admin){const ms=minhas(),l=ms.length===1?ms[0]:null,rs=recMeus().slice().sort((a,b)=>(!!recLeitura(a)-!!recLeitura(b))||(b.criadoEm-a.criadoEm));
+    return`<div class="head"><div><h1>Comunicados</h1><p>Recados da diretoria para ${esc(l?lojaNome(l):ms.length>1?ms.map(lojaNome).join(', '):'a sua loja')} e para todas as lojas · marque <b>Ciente</b> depois de ler</p></div></div>${fl('com')}
     <section class="coml">${rs.map(r=>{const x=recLeitura(r);return`<article class="com${x?'':' novo'}"><div class="com-t"><span class="com-m">${fDH(r.criadoEm)} · para ${esc(recPara(r))}</span><b>${esc(r.titulo)}</b><p>${esc(r.texto)}</p>${r.acao?`<div class="com-ac"><b>Ação pedida pela matriz · prazo ${fPrazo(r.acao.prazo)}</b>${(r.acomp||[]).map(a=>`${(a.itens||[]).length?`<ul class="ck-meu">${a.itens.map(i=>`<li class="${i.feito?'ok':''}">${i.feito?'✓':'○'} ${esc(i.texto)}${i.feito?` <small>${fDHc(i.feitoEm)}</small>`:''}</li>`).join('')}</ul>`:''}<div class="com-p"><span class="com-pe ${AC_ST[a.status][0]}" ${EMBED?`data-act="abretarefa" data-id="${a.tarefa}"`:''}>${a.status==='concluida'?'✓ Concluída':a.status==='aguardando'?'Você terminou · a matriz vai conferir':(a.itens||[]).length?`${ckConta(a)} feitos · abrir para marcar`:'Está nas suas tarefas · abrir'}</span></div>`).join('')}</div>`:''}</div>${x?`<span class="com-ok">✓ Ciente em ${fDH(x.em)}${x.via==='checklist'?' (pelo checklist)':''}</span>`:`<button class="btn pri" data-act="ciente" data-id="${esc(r.id)}">Ciente</button>`}</article>`}).join('')||'<p class="empty">Nenhum comunicado por enquanto.</p>'}</section>`}
   const pr=id=>S.profiles[id]?.name||id;
   const lista=S.recados.map(r=>{const esp=Object.entries(S.gerentes).filter(([,g])=>r.para==='todas'||g.loja===r.para),lid=S.leituras.filter(x=>x.recado===r.id),le=new Set(lid.map(x=>x.email)),pend=esp.filter(([e])=>!le.has(e)),n=esp.length,c=esp.filter(([e])=>le.has(e)).length;
@@ -2216,7 +2219,7 @@ function draw(){const main=$('#main');const keep={};main.querySelectorAll('input
   if(!Object.values(S.loaded).every(Boolean)){main.innerHTML=`<div class="center"><h2>Carregando o portal…</h2><p>${S.slow?'Os dados estão demorando. O portal atualiza sozinho quando responder.':'Buscando vendas, metas e o comparativo com 2025.'}</p></div>`;return}
   build();for(const x in _md)delete _md[x];const l=curStore();
   $('#nav').innerHTML=nav();setTema();
-  $('#loja').innerHTML=S.ver?`<span>Loja</span><select id="sel-loja" aria-label="Loja">${M.base.todas?`<option value="todas" ${l==='todas'?'selected':''}>Todas as lojas</option>`:''}${M.stores.map(s=>`<option value="${esc(s.id)}" ${s.id===l?'selected':''}>${esc(s.nome)}${temBase(s.id)?'':' (em conferência)'}</option>`).join('')}</select>`:`<span>Loja</span><b>${esc(l?lojaNome(l):'—')}</b>`;
+  $('#loja').innerHTML=S.ver||minhas().length>1?`<span>Loja</span><select id="sel-loja" aria-label="Loja">${S.ver&&M.base.todas?`<option value="todas" ${l==='todas'?'selected':''}>Todas as lojas</option>`:''}${M.stores.filter(s=>minhaLoja(s.id)).map(s=>`<option value="${esc(s.id)}" ${s.id===l?'selected':''}>${esc(s.nome)}${temBase(s.id)?'':' (em conferência)'}</option>`).join('')}</select>`:`<span>Loja</span><b>${esc(l?lojaNome(l):'—')}</b>`;
   $('#who').innerHTML=S.me?`<a href="#perfil" class="who-av" title="${S.admin?'Personagens':'Meu personagem'}">${avatar(S.me.id,26)}</a><span>${esc(S.me.name||'Você')}${S.admin?' · matriz':''}</span>${window.portalSair?'<button class="sair" type="button" onclick="portalSair()" title="Sair do portal">Sair</button>':''}`:'';
   $('#mtit').textContent=l?lojaNome(l):'Portal do Gerente';
   const sl=$('#sel-loja');if(sl)sl.onchange=()=>{S.sel=sl.value;ls.set('loja-sel',S.sel);S.dia=null;S.vendSel=null;S.fam=null;S.metaMes=null;render()};
@@ -2238,9 +2241,9 @@ function draw(){const main=$('#main');const keep={};main.querySelectorAll('input
   if(S.view==='metas'){bindMeta();bindMetaG()}if(S.view==='demanda')bindDem();if(S.view==='estoque')bindEst();if(S.view==='produto')bindProduto();
   {const b=$('#eg-busca');if(b){const run=()=>{const v=b.value.trim().toLowerCase();const te=document.querySelector('.tbl.eg');if(v&&te&&te.classList.contains('cort')){te.classList.remove('cort');const nb=te.nextElementSibling;if(nb&&nb.classList.contains('vermais'))nb.remove()}document.querySelectorAll('.tbl.eg tbody tr').forEach(tr=>tr.style.display=!v||tr.dataset.nome.includes(v)?'':'none')};b.oninput=run;run()}}if(S.view==='ese')bindEse();if(S.view==='admin'){bindAdmin();profiles()}if(S.view==='comunicados'&&S.admin){bindAdmin();profiles()}if(S.view==='perfil')bindPerfil();if(!S._profOk&&S.user&&Object.keys(S.gerentes).length){S._profOk=1;profiles()}}
 const EMBED=window.self!==window.top;
-function avisaGestao(){if(!EMBED)return;try{const l=curStore();parent.postMessage({portal:1,view:S.view,admin:!!S.admin,loja:l,lojaNome:l?lojaNome(l):'',lojas:S.ver?[...(M.base.todas?[{id:'todas',nome:'Todas as lojas'}]:[]),...M.stores.map(s=>({id:s.id,nome:s.nome+(temBase(s.id)?'':' (em conferência)')}))]:[],naoLidos:recNaoLidos().length},location.origin)}catch(e){}}
+function avisaGestao(){if(!EMBED)return;try{const l=curStore();parent.postMessage({portal:1,view:S.view,admin:!!S.admin,loja:l,lojaNome:l?lojaNome(l):'',lojas:S.ver||minhas().length>1?[...(S.ver&&M.base.todas?[{id:'todas',nome:'Todas as lojas'}]:[]),...M.stores.filter(s=>minhaLoja(s.id)).map(s=>({id:s.id,nome:s.nome+(temBase(s.id)?'':' (em conferência)')}))]:[],naoLidos:recNaoLidos().length},location.origin)}catch(e){}}
 addEventListener('message',e=>{if(e.origin!==location.origin||!e.data)return;const d=e.data;
-  if(d.portalCmd==='loja'&&S.ver){S.sel=d.id;ls.set('loja-sel',S.sel);S.dia=null;S.vendSel=null;S.fam=null;S.metaMes=null;render()}
+  if(d.portalCmd==='loja'&&(S.ver||minhas().includes(d.id))){S.sel=d.id;ls.set('loja-sel',S.sel);S.dia=null;S.vendSel=null;S.fam=null;S.metaMes=null;render()}
   else if(d.portalCmd==='tema'){setTema(d.tema==='escuro'?'dark':'light');render()}
   else if(d.portalCmd==='recados'&&window.portalRecarrega){portalRecarrega('recados')}});
 const AC_ST={afazer:['','não começou'],andamento:['and','fazendo'],aguardando:['agu','terminou · falta conferir'],concluida:['ok','✓ concluiu']};

@@ -606,6 +606,8 @@ main{width:100%}
 .ac-c>span{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:3px}
 .ac-c select{width:100%;padding:7px 8px;border-radius:10px;border:1px solid var(--line);background:var(--campo);font:inherit;color:inherit}
 .ac-c select.falta{border-color:var(--amber);box-shadow:0 0 0 2px var(--amber-soft)}
+.ac-lojas{position:relative}.ac-lojas>summary{list-style:none;cursor:pointer;padding:7px 24px 7px 8px;border-radius:10px;border:1px solid var(--line);background:var(--campo);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative}.ac-lojas>summary::-webkit-details-marker{display:none}.ac-lojas>summary::after{content:"▾";position:absolute;right:8px;top:7px;color:var(--muted)}.ac-lojas.falta>summary{border-color:var(--amber);box-shadow:0 0 0 2px var(--amber-soft)}
+.ac-lojas-l{position:absolute;z-index:30;top:calc(100% + 4px);left:0;min-width:230px;display:flex;flex-direction:column;gap:2px;padding:8px;border-radius:12px;border:1px solid var(--line);background:var(--solido);box-shadow:var(--shadow)}.ac-lojas-l label{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;cursor:pointer}.ac-lojas-l label:hover{background:var(--surface2)}.ac-lojas-l label.todas{border-bottom:1px solid var(--line);border-radius:8px 8px 0 0;margin-bottom:2px}
 .ac-mods{display:flex;gap:6px;flex-wrap:wrap}
 .ac-mods label{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;border:1px solid var(--line);background:var(--campo);font-size:12px;cursor:pointer;white-space:nowrap}
 .ac-mods label.on{background:var(--brand-soft);border-color:transparent;color:var(--brand);font-weight:600}
@@ -1644,8 +1646,10 @@ const NIVEL = { admin: ['Administrador geral', 'Vê tudo e define o acesso de to
   gerente: ['Gerente de loja', 'Vê a própria loja em detalhe e a comparação com as outras. Recebe as tarefas dos comunicados.'], equipe: ['Equipe', 'Só tarefas. Dá para liberar módulos apenas para consulta.'] };
 const MODS_NOME = { vendas: 'Vendas', produto: 'Produto', pessoas: 'Pessoas' };
 // o que está escolhido na linha (rascunho enquanto falta algo, senão o que veio do servidor)
-const acEstado = p => ({ nivel: p.nivel, loja: p.loja || '', modulos: p.modulos.slice(), gestor: p.gestor, ativo: p.ativo, ...(S.acDraft[p.email] || {}) });
-const acFalta = e => e.nivel === 'gerente' && (!e.loja || e.loja === 'todas') ? 'Escolha a loja deste gerente para salvar.' : e.nivel === 'equipe' && e.modulos.length && !e.loja ? 'Escolha de qual loja a pessoa vê os dados (ou todas as lojas) para salvar.' : '';
+// lojas: 'todas' ou a lista das lojas que a pessoa vê (uma ou mais)
+const acEstado = p => ({ nivel: p.nivel, lojas: p.lojas === 'todas' ? 'todas' : (Array.isArray(p.lojas) ? p.lojas : p.loja ? [p.loja] : []).slice(), modulos: p.modulos.slice(), gestor: p.gestor, ativo: p.ativo, ...(S.acDraft[p.email] || {}) });
+const acFalta = e => e.nivel === 'gerente' && (e.lojas === 'todas' || !e.lojas.length) ? 'Escolha a loja (ou as lojas) deste gerente para salvar.' : e.nivel === 'equipe' && e.modulos.length && e.lojas !== 'todas' && !e.lojas.length ? 'Escolha de quais lojas a pessoa vê os dados (ou todas as lojas) para salvar.' : '';
+const acLojasTxt = e => e.lojas === 'todas' ? 'Todas as lojas' : !e.lojas.length ? (e.nivel === 'equipe' ? 'Nenhuma' : 'Escolha…') : e.lojas.map(id => (S.acessos.lojas.find(l => l.id === id) || { nome: id }).nome).join(', ');
 function vAcessos() {
   const A = S.acessos;
   if (!A) { api('GET', '/api/acessos').then(a => { S.acessos = a; if (S.vista === 'acessos') desenha(); }).catch(e => toast(e.message, true)); return '<div class="carregando">Carregando…</div>'; }
@@ -1654,12 +1658,13 @@ function vAcessos() {
   const conta = k => A.pessoas.filter(p => p.ativo && p.nivel === k).length;
   const linhaAc = p => {
     const e = acEstado(p), falta = acFalta(e), todas = e.nivel === 'admin' || e.nivel === 'diretoria', trava = p.fixo ? 'disabled' : '';
+    // várias lojas: lista de caixinhas que abre ao clicar (Todas as lojas só para quem consulta)
     const lojaSel = todas ? '<b style="display:block;padding:7px 0">Todas as lojas</b>'
-      : `<select data-ac-loja class="${falta ? 'falta' : ''}" ${trava}><option value="">${e.nivel === 'equipe' ? 'Nenhuma' : 'Escolha…'}</option>${A.lojas.map(l => `<option value="${esc(l.id)}" ${l.id === e.loja ? 'selected' : ''}>${esc(l.nome)}</option>`).join('')}${e.nivel === 'equipe' ? `<option value="todas" ${e.loja === 'todas' ? 'selected' : ''}>Todas as lojas (só consulta)</option>` : ''}</select>`;
+      : `<details class="ac-lojas ${falta ? 'falta' : ''}" ${S.acAberto === p.email ? 'open' : ''} data-ac-det><summary ${trava ? 'aria-disabled="true"' : ''}>${esc(acLojasTxt(e))}</summary><div class="ac-lojas-l">${e.nivel === 'equipe' ? `<label class="todas"><input type="checkbox" data-ac-todas ${e.lojas === 'todas' ? 'checked' : ''} ${trava}>Todas as lojas (só consulta)</label>` : ''}${A.lojas.map(l => `<label><input type="checkbox" data-ac-loja="${esc(l.id)}" ${e.lojas !== 'todas' && e.lojas.includes(l.id) ? 'checked' : ''} ${trava || (e.lojas === 'todas' ? 'disabled' : '')}>${esc(l.nome)}</label>`).join('')}</div></details>`;
     return `<div class="ac-lin ${e.ativo ? '' : 'inativo'}" data-ac="${esc(p.email)}">
       <div class="ac-quem">${avatar(p.email)}<div><b>${esc(p.nome)}${p.fixo ? ' <span class="tag">fixo</span>' : ''}</b><small>${esc(p.email)}${p.cargo ? ' · ' + esc(p.cargo) : ''} · ${p.ultimoAcesso ? 'entrou ' + quando(p.ultimoAcesso) : 'ainda não entrou'}${p.avisos ? ' · 🔔 avisos ligados' : ''}</small></div></div>
       <label class="ac-c"><span>Nível</span><select data-ac-nivel ${trava}>${Object.entries(NIVEL).map(([k, [n]]) => `<option value="${k}" ${k === e.nivel ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-      <label class="ac-c"><span>Loja</span>${lojaSel}</label>
+      <div class="ac-c"><span>Lojas</span>${lojaSel}</div>
       <div class="ac-c ac-mods-c"><span>Módulos além de Tarefas</span><div class="ac-mods">${Object.entries(MODS_NOME).map(([k, n]) => { const on = e.nivel === 'admin' || e.modulos.includes(k), tr = p.fixo || e.nivel === 'admin'; return `<label class="${on ? 'on' : ''} ${tr ? 'travado' : ''}"><input type="checkbox" data-ac-mod="${k}" ${on ? 'checked' : ''} ${tr ? 'disabled' : ''}>${n}</label>`; }).join('')}</div></div>
       <div class="ac-c ac-tg"><label title="Pode editar e aprovar qualquer tarefa que enxerga e cadastrar pessoas"><input type="checkbox" data-ac-gestor ${e.gestor || e.nivel === 'admin' ? 'checked' : ''} ${p.fixo || e.nivel === 'admin' ? 'disabled' : ''}>Gestor de tarefas</label>
         <label title="Sem isso a pessoa não consegue entrar"><input type="checkbox" data-ac-ativo ${e.ativo ? 'checked' : ''} ${trava}>Pode entrar</label></div>
@@ -1677,15 +1682,16 @@ function vAcessos() {
 async function acMuda(el) {
   const lin = el.closest('[data-ac]'), email = lin.dataset.ac, p = S.acessos.pessoas.find(x => x.email === email); if (!p) return;
   const antes = acEstado(p), e = { ...antes };
-  if (el.matches('[data-ac-nivel]')) { e.nivel = el.value; e.modulos = e.nivel === 'equipe' ? [] : ['vendas', 'produto', 'pessoas']; if (e.nivel === 'gerente' && e.loja === 'todas') e.loja = ''; if (e.nivel === 'equipe') e.loja = ''; if (e.nivel === 'admin' || e.nivel === 'diretoria') e.gestor = true; }
-  else if (el.matches('[data-ac-loja]')) e.loja = el.value;
+  if (el.matches('[data-ac-nivel]')) { e.nivel = el.value; e.modulos = e.nivel === 'equipe' ? [] : ['vendas', 'produto', 'pessoas']; if (e.nivel === 'gerente' && e.lojas === 'todas') e.lojas = []; if (e.nivel === 'equipe') e.lojas = []; if (e.nivel === 'admin' || e.nivel === 'diretoria') { e.gestor = true; e.lojas = []; } }
+  else if (el.matches('[data-ac-todas]')) { e.lojas = el.checked ? 'todas' : []; S.acAberto = email; }
+  else if (el.matches('[data-ac-loja]')) { const id = el.dataset.acLoja, cur = e.lojas === 'todas' ? [] : e.lojas; e.lojas = el.checked ? [...new Set([...cur, id])] : cur.filter(x => x !== id); S.acAberto = email; }
   else if (el.matches('[data-ac-mod]')) e.modulos = ['vendas', 'produto', 'pessoas'].filter(k => k === el.dataset.acMod ? el.checked : e.modulos.includes(k));
   else if (el.matches('[data-ac-gestor]')) e.gestor = el.checked;
   else if (el.matches('[data-ac-ativo]')) e.ativo = el.checked;
   S.acDraft[email] = e;
   if (acFalta(e)) { desenha(); return; }
   try {
-    await api('PUT', '/api/acessos/' + encodeURIComponent(email), { nivel: e.nivel, loja: e.loja || null, modulos: e.modulos, gestor: e.gestor, ativo: e.ativo });
+    await api('PUT', '/api/acessos/' + encodeURIComponent(email), { nivel: e.nivel, lojas: e.lojas, modulos: e.modulos, gestor: e.gestor, ativo: e.ativo });
     delete S.acDraft[email]; S.acessos = await api('GET', '/api/acessos'); toast(`Acesso de ${p.nome.split(' ')[0]} salvo: ${NIVEL[e.nivel][0]}.`); await recarrega();
   } catch (er) { delete S.acDraft[email]; toast(er.message, true); desenha(); }
 }
@@ -2666,6 +2672,7 @@ main.addEventListener('click', e => {
   const it = e.target.closest('[data-id]'); if (it) { const t = S.tarefas.find(x => x.id === +it.dataset.id); if (t) janelaTarefa(t); }
 });
 main.addEventListener('change', e => { if (e.target.closest('[data-ac]') && !e.target.matches('#acBusca')) acMuda(e.target); });
+main.addEventListener('toggle', e => { if (e.target.matches && e.target.matches('[data-ac-det]')) { const em = e.target.closest('[data-ac]').dataset.ac; if (e.target.open) { S.acAberto = em; document.querySelectorAll('[data-ac-det][open]').forEach(d => { if (d !== e.target) d.open = false; }); } else if (S.acAberto === em) S.acAberto = null; } }, true);
 main.addEventListener('input', e => { if (e.target.id === 'acBusca') { S.acQ = e.target.value; const pos = e.target.selectionStart; desenha(); const b = document.getElementById('acBusca'); if (b) { b.focus(); b.setSelectionRange(pos, pos); } } });
 main.addEventListener('submit', async e => {
   if (e.target.id !== 'acNovo') return; e.preventDefault();

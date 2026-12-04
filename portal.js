@@ -84,15 +84,18 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
   // ---------- níveis de acesso ----------
   // admin (administrador geral): vê tudo e define o acesso dos outros. Quem está em ADMIN_EMAILS é sempre admin.
   // diretoria: todas as lojas; escreve comunicados e metas; não mexe nos acessos.
-  // gerente: uma loja (vínculo em docs/gerentes, papel "gerente"); compara com as outras, sem o detalhe delas.
-  // equipe: só tarefas. Se o administrador marcar módulos, a pessoa só consulta: uma loja (papel "leitor") ou todas.
+  // gerente: uma ou mais lojas (vínculo em docs/gerentes: loja = a principal, lojas = todas as dele; papel "gerente"); compara com as outras, sem o detalhe delas.
+  // equipe: só tarefas. Se o administrador marcar módulos, a pessoa só consulta: uma ou mais lojas (papel "leitor") ou todas.
   const NIVEIS = ['admin', 'diretoria', 'gerente', 'equipe'], MODULOS = ['vendas', 'produto', 'pessoas'];
   const VISTAS = { vendas: ['visao', 'vendas', 'metas', 'ano', 'ese', 'campanhas', 'rede'], produto: ['demanda', 'produto', 'estoque'], pessoas: ['comunicados', 'equipe', 'perfil'] };
+  // lojas de um vínculo: a lista (quando tem mais de uma) ou a loja principal
+  const lojasDoVinc = v => !v ? [] : Array.isArray(v.lojas) && v.lojas.length ? v.lojas.map(String) : v.loja ? [String(v.loja)] : [];
+  const daLoja = (req, l) => req.lojas === 'todas' || (Array.isArray(req.lojas) && req.lojas.includes(String(l)));
   function calcula(p, vinc) {
     const papelV = vinc ? (vinc.papel || 'gerente') : null;
     const nivel = isAdmin(p.email) ? 'admin' : NIVEIS.includes(p.nivel) ? p.nivel : papelV === 'gerente' ? 'gerente' : 'equipe';
     let modulos = nivel === 'admin' ? MODULOS : p.acesso_modulos != null ? String(p.acesso_modulos).split(',').filter(m => MODULOS.includes(m)) : nivel === 'equipe' ? [] : MODULOS;
-    const lojas = nivel === 'admin' || nivel === 'diretoria' ? 'todas' : nivel === 'equipe' && p.acesso_lojas === 'todas' ? 'todas' : vinc && vinc.loja ? [vinc.loja] : [];
+    const lojas = nivel === 'admin' || nivel === 'diretoria' ? 'todas' : nivel === 'equipe' && p.acesso_lojas === 'todas' ? 'todas' : lojasDoVinc(vinc);
     if (lojas !== 'todas' && !lojas.length) modulos = []; // sem loja não há o que mostrar
     const diretoria = nivel === 'admin' || nivel === 'diretoria';
     // telas da página do portal que a pessoa pode abrir ("time" = contexto dos vendedores: só diretoria e o gerente da loja)
@@ -131,7 +134,7 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
   const tarefasDoRecado = async id => (await pool.query('SELECT id, responsavel, status, prazo, concluida_em, atualizado_em FROM tarefas WHERE origem=$1', ['recado:' + id])).rows;
   const fmtData = v => v == null ? null : (v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
   async function criaTarefasDoRecado(id, d, autor) {
-    const ger = (await leCol('gerentes')).filter(g => g.data && (g.data.papel || 'gerente') === 'gerente' && (d.para === 'todas' || g.data.loja === d.para));
+    const ger = (await leCol('gerentes')).filter(g => g.data && (g.data.papel || 'gerente') === 'gerente' && (d.para === 'todas' || lojasDoVinc(g.data).includes(d.para)));
     let n = 0;
     for (const g of ger) {
       const email = String(g.id).toLowerCase();
@@ -166,7 +169,7 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
 
   // ---------- API usada pela página (pelo shim) ----------
   app.get('/papi/me', pauth, (req, res) => res.json({ id: req.email, email: req.email, admin: req.admin, vinculo: req.vinc, nivel: req.acesso.nivel }));
-  app.get('/papi/me/perfil', pauth, async (req, res) => res.json({ id: req.email, name: req.pessoa.nome || req.email, avatarUrl: req.pessoa.foto || '', canEdit: req.admin, verTodas: req.lojas === 'todas', vistas: req.acesso.vistas, nivel: req.acesso.nivel }));
+  app.get('/papi/me/perfil', pauth, async (req, res) => res.json({ id: req.email, name: req.pessoa.nome || req.email, avatarUrl: req.pessoa.foto || '', canEdit: req.admin, verTodas: req.lojas === 'todas', lojas: req.lojas, vistas: req.acesso.vistas, nivel: req.acesso.nivel }));
   // leitura: a diretoria lê tudo; quem tem loja lê os totais de todas (comparação) e o detalhe só da sua; os demais, nada
   app.get('/papi/col/:col', pauth, async (req, res) => {
     const col = req.params.col; if (!COLS.has(col)) return res.status(404).json({ erro: 'coleção' });
@@ -179,10 +182,10 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
     if (!req.admin && !req.vinc) docs = docs.filter(d => d.id === req.email);
     if (restrito && col === 'analise') docs = docs.map(d => minha(d.id) ? d : { ...d, data: resumida(d.data || {}) });
     // comunicados: quem não é da diretoria só vê os da sua loja e os de todas as lojas; "ciente": cada um só vê o seu
-    if (!req.admin && col === 'recados') docs = req.modulos.includes('pessoas') ? docs.filter(d => d.data && (d.data.para === 'todas' || d.data.para === req.vinc.loja)) : [];
+    if (!req.admin && col === 'recados') docs = req.modulos.includes('pessoas') ? docs.filter(d => d.data && (d.data.para === 'todas' || daLoja(req, d.data.para))) : [];
     if (!req.admin && col === 'leituras') docs = docs.filter(d => d.data && d.data.email === req.email);
     // contexto dos vendedores (dados pessoais): só a diretoria e o gerente da própria loja
-    if (!req.admin && col === 'equipe') docs = ehGerente(req) ? docs.filter(d => d.data && d.data.loja === req.vinc.loja) : [];
+    if (!req.admin && col === 'equipe') docs = ehGerente(req) ? docs.filter(d => d.data && daLoja(req, d.data.loja)) : [];
     if (col === 'recados') docs = await comAcompanhamento(docs, req);
     const versao = docs.reduce((m, d) => Math.max(m, new Date(d.updated_at).getTime()), 0);
     res.json({ docs: docs.map(d => ({ id: d.id, data: d.data })), versao });
@@ -199,7 +202,7 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
   // escrita pela página: metas (diretoria ou gerente da própria loja); recados e vínculos (só diretoria)
   function podeEscrever(req, col, id, data) {
     if (req.admin) return ['metas', 'recados'].includes(col) || (col === 'gerentes' && req.geral); // vínculos: só o administrador geral
-    if (col === 'metas' && ehGerente(req)) { const loja = (data && data.loja) || String(id).split('_')[0]; return loja === req.vinc.loja && String(id).startsWith(req.vinc.loja + '_'); }
+    if (col === 'metas' && ehGerente(req)) { const loja = (data && data.loja) || String(id).split('_')[0]; return daLoja(req, loja) && String(id).startsWith(loja + '_'); }
     return false;
   }
   // "Ciente" de um comunicado: só a própria pessoa (id = <comunicado>|<e-mail>), só em comunicado da sua loja ou de todas.
@@ -208,8 +211,8 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
     if (i < 1 || email !== req.email) return res.status(403).json({ erro: 'sem permissão' });
     const d = await le('recados', rec);
     if (!d) return res.status(404).json({ erro: 'comunicado não encontrado' });
-    if (!req.admin && !(req.vinc && (d.para === 'todas' || d.para === req.vinc.loja))) return res.status(403).json({ erro: 'sem permissão' });
-    const data = { recado: rec, email: req.email, nome: req.pessoa.nome || req.email, loja: req.vinc ? req.vinc.loja : null, papel: req.vinc ? (req.vinc.papel || 'gerente') : 'diretoria', em: Date.now() };
+    if (!req.admin && !(req.vinc && (d.para === 'todas' || daLoja(req, d.para)))) return res.status(403).json({ erro: 'sem permissão' });
+    const data = { recado: rec, email: req.email, nome: req.pessoa.nome || req.email, loja: req.vinc ? (d.para !== 'todas' && daLoja(req, d.para) ? d.para : req.vinc.loja) : null, papel: req.vinc ? (req.vinc.papel || 'gerente') : 'diretoria', em: Date.now() };
     await dpool.query('INSERT INTO docs(col,id,data) VALUES($1,$2,$3) ON CONFLICT (col,id) DO NOTHING', ['leituras', id, J(data)]);
     res.json({ ok: true });
   });
@@ -218,7 +221,7 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
   app.put('/papi/doc/equipe/:id', pauth, express.json({ limit: '100kb' }), async (req, res) => {
     const id = String(req.params.id), i = id.indexOf('|'), loja = id.slice(0, i), vend = id.slice(i + 1);
     if (i < 1 || !vend || vend.length > 40) return res.status(400).json({ erro: 'vendedor inválido' });
-    if (!req.admin && !(ehGerente(req) && req.vinc.loja === loja)) return res.status(403).json({ erro: 'sem permissão' });
+    if (!req.admin && !(ehGerente(req) && daLoja(req, loja))) return res.status(403).json({ erro: 'sem permissão' });
     const b = req.body || {}, ant = (await le('equipe', id)) || {};
     const data = { loja, vend, atualizadoEm: Date.now(), por: req.email };
     for (const [k, max] of Object.entries(EQ_CAMPOS)) { const v = b[k] != null ? b[k] : ant[k]; if (v != null && String(v).trim()) data[k] = String(v).trim().slice(0, max); }
@@ -327,7 +330,7 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
       pessoas: ps.rows.map(p => {
         const v = vinc.get(p.email) || null, a = calcula(p, v);
         return { email: p.email, nome: p.nome, foto: p.foto || '', cargo: p.cargo || '', area: p.area || '', ativo: p.ativo, fixo: isAdmin(p.email), gestor: isAdmin(p.email) || p.papel === 'gestor',
-          ultimoAcesso: p.ultimo_acesso ? new Date(p.ultimo_acesso).getTime() : null, avisos: comAviso.get(p.email) || 0, nivel: a.nivel, modulos: a.modulos, loja: a.lojas === 'todas' ? 'todas' : (a.lojas[0] || null) };
+          ultimoAcesso: p.ultimo_acesso ? new Date(p.ultimo_acesso).getTime() : null, avisos: comAviso.get(p.email) || 0, nivel: a.nivel, modulos: a.modulos, loja: a.lojas === 'todas' ? 'todas' : (a.lojas[0] || null), lojas: a.lojas === 'todas' ? 'todas' : a.lojas };
       }) });
   });
   app.put('/api/acessos/:email', pauth, soGeral, express.json({ limit: '10kb' }), async (req, res) => {
@@ -337,20 +340,23 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
     if (isAdmin(email)) return erro('Este administrador é fixo (definido na configuração do sistema) e não pode ser alterado aqui.');
     const nivel = String(b.nivel || ''); if (!NIVEIS.includes(nivel)) return erro('Nível de acesso inválido.');
     let modulos = Array.isArray(b.modulos) ? MODULOS.filter(m => b.modulos.includes(m)) : null; // null = padrão do nível
-    let loja = b.loja ? String(b.loja) : null;
     const lojasOk = new Set((await leCol('lojas')).map(l => l.id));
-    if (nivel === 'gerente') { if (!loja || !lojasOk.has(loja)) return erro('Escolha a loja deste gerente.'); }
+    // lojas: lista (uma ou mais) ou 'todas'; 'loja' (uma só) continua valendo
+    let lista = b.lojas === 'todas' || b.loja === 'todas' ? 'todas' : [...new Set((Array.isArray(b.lojas) ? b.lojas : b.loja ? [b.loja] : []).map(String))];
+    if (Array.isArray(lista) && lista.some(l => !lojasOk.has(l))) return erro('Loja inválida.');
+    if (nivel === 'gerente') { if (lista === 'todas' || !lista.length) return erro('Escolha a loja (ou as lojas) deste gerente.'); }
     else if (nivel === 'equipe') {
-      if (modulos && modulos.length) { if (loja !== 'todas' && !lojasOk.has(loja)) return erro('Escolha de qual loja a pessoa vê os dados (ou todas as lojas).'); }
-      else { modulos = []; loja = null; }
-    } else loja = null; // administrador e diretoria: todas as lojas
+      if (modulos && modulos.length) { if (lista !== 'todas' && !lista.length) return erro('Escolha de quais lojas a pessoa vê os dados (ou todas as lojas).'); }
+      else { modulos = []; lista = []; }
+    } else lista = []; // administrador e diretoria: todas as lojas
+    const loja = lista === 'todas' ? 'todas' : lista[0] || null;
     if (nivel === 'admin') modulos = null;
     const papel = nivel === 'admin' ? 'gestor' : b.gestor === undefined ? p.papel : (b.gestor ? 'gestor' : 'membro');
     const ativo = b.ativo === undefined ? p.ativo : !!b.ativo;
     if (email === req.email && (nivel !== 'admin' || !ativo)) return erro('Você não pode tirar o seu próprio acesso de administrador.');
     await pool.query('UPDATE pessoas SET nivel=$2, acesso_modulos=$3, acesso_lojas=$4, papel=$5, ativo=$6 WHERE email=$1', [email, nivel, modulos ? modulos.join(',') : null, loja === 'todas' ? 'todas' : null, papel, ativo]);
     // vínculo com a loja: gerente (cadastra metas, recebe as tarefas dos comunicados) ou leitor (só consulta)
-    if (loja && loja !== 'todas') await grava('gerentes', email, { loja, papel: nivel === 'gerente' ? 'gerente' : 'leitor', vinculadoEm: Date.now(), por: req.email });
+    if (loja && loja !== 'todas') await grava('gerentes', email, { loja, lojas: lista, papel: nivel === 'gerente' ? 'gerente' : 'leitor', vinculadoEm: Date.now(), por: req.email });
     else await dpool.query('DELETE FROM docs WHERE col=$1 AND id=$2', ['gerentes', email]);
     res.json({ ok: true });
   });
@@ -376,7 +382,7 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
       const v25 = b && ult ? Object.entries(b.data.dias || {}).filter(([d]) => d <= ult && ((v.data.dias[d] || {}).v || 0) > 0).reduce((t, [, x]) => t + (+x.v25 || 0), 0) : 0;
       linhas.push({ id: l.id, nome: l.data.nome || l.id, vendido, meta, esperado, v25, ultimoDia: ult ? { dia: `${mes}-${ult}`, v: v.data.dias[ult].v || 0, meta: m ? (+md[ult] || 0) * f : 0 } : null, gerentes: gerDe(l.id) });
     }
-    const meus = req.modulos.includes('pessoas') ? recs.filter(r => r.data && (req.admin || r.data.para === 'todas' || r.data.para === req.vinc.loja)) : [];
+    const meus = req.modulos.includes('pessoas') ? recs.filter(r => r.data && (req.admin || r.data.para === 'todas' || daLoja(req, r.data.para))) : [];
     const lidos = new Set(leit.filter(x => x.data && x.data.email === req.email).map(x => x.data.recado));
     const naoLidos = req.admin ? [] : meus.filter(r => !lidos.has(r.id)).sort((a, b) => b.data.criadoEm - a.data.criadoEm).slice(0, 5).map(r => ({ id: r.id, titulo: r.data.titulo, criadoEm: r.data.criadoEm, acao: !!r.data.acao }));
     res.json({ acesso: true, admin: req.admin, loja: req.vinc ? req.vinc.loja : null, mes, lojas: linhas, naoLidos });
@@ -426,10 +432,10 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
     try {
       if (!origem || !String(origem).startsWith('recado:') || !email) return false;
       const rec = String(origem).slice(7), d = await le('recados', rec); if (!d) return false;
-      const vinc = await le('gerentes', email); if (!vinc || !(d.para === 'todas' || d.para === vinc.loja)) return false;
+      const vinc = await le('gerentes', email); if (!vinc || !(d.para === 'todas' || lojasDoVinc(vinc).includes(d.para))) return false;
       const nome = ((await pool.query('SELECT nome FROM pessoas WHERE email=$1', [email])).rows[0] || {}).nome || email;
       const r = await dpool.query('INSERT INTO docs(col,id,data) VALUES($1,$2,$3) ON CONFLICT (col,id) DO NOTHING', ['leituras', rec + '|' + email,
-        J({ recado: rec, email, nome, loja: vinc.loja || null, papel: vinc.papel || 'gerente', em: Date.now(), via: 'checklist' })]);
+        J({ recado: rec, email, nome, loja: (d.para !== 'todas' ? d.para : vinc.loja) || null, papel: vinc.papel || 'gerente', em: Date.now(), via: 'checklist' })]);
       return (r.rowCount || 0) > 0;
     } catch (e) { console.error('portal: ciente automático falhou', e.message); return false; }
   }
