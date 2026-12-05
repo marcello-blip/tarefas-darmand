@@ -1519,9 +1519,9 @@ function vInicio() {
     const tot = rs.lojas.reduce((a, l) => ({ v: a.v + l.vendido, m: a.m + l.meta, e: a.e + l.esperado, v25: a.v25 + (l.v25 || 0) }), { v: 0, m: 0, e: 0, v25: 0 });
     const pc = x => (x >= 0 ? '+' : '−') + Math.abs(x * 100).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%', dR = x => (x >= 0 ? '+' : '−') + R$(Math.abs(x));
     const cres = tot.v25 ? tot.v / tot.v25 - 1 : null;
-    const pct = tot.m ? tot.v / tot.m : 0, ritmo = tot.e ? tot.v / tot.e : null, mesNome = MESES[+rs.mes.slice(5) - 1];
+    const pct = tot.m ? tot.v / tot.m : 0, ritmo = tot.e ? tot.v / tot.e : null, mesNome = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'][+rs.mes.slice(5) - 1];
     const ult = rs.lojas.map(l => l.ultimoDia && l.ultimoDia.dia).filter(Boolean).sort().pop();
-    cartaoLoja = `<div class="card bloco"><div class="bloco-cab"><h3>🏬 ${rs.lojas.length > 1 ? 'A rede em ' + mesNome : esc(rs.lojas[0].nome) + ' em ' + mesNome}</h3><button class="btn peq" data-ir-portal="vendas:visao">ver vendas</button></div>
+    cartaoLoja = `<div class="card bloco"><div class="bloco-cab"><h3>🏬 ${rs.admin ? 'Grupo em ' + mesNome : rs.lojas.length > 3 ? 'Suas ' + rs.lojas.length + ' lojas em ' + mesNome : esc(rs.lojas.map(l => l.nome).join(' e ')) + ' em ' + mesNome}</h3><button class="btn peq" data-ir-portal="vendas:visao">ver vendas</button></div>
       <div class="loja-num"><b>${R$(tot.v)}</b><span>meta ${tot.m ? R$(tot.m) : 'não definida'}</span></div>
       ${tot.m ? `<div class="loja-barra"><i class="${ritmo != null && ritmo < 1 ? 'atras' : ''}" style="width:${Math.min(100, pct * 100).toFixed(0)}%"></i></div>` : ''}
       <div class="loja-nota">${cres != null ? `<b class="${cres >= 0 ? 'cres-up' : 'cres-dn'}">${pc(cres)}</b> sobre 2025` : ''}${tot.e ? `${cres != null ? ' · ' : ''}meta até aqui ${dR(tot.v - tot.e)}` : ''}${ult ? ` · vendas até ${brData(ult).slice(0, 5)}` : ''}</div></div>`;
