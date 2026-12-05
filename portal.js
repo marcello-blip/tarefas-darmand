@@ -362,15 +362,15 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
   });
 
   // ---------- resumo para o Início (minha loja no mês, lojas abaixo do ritmo, comunicados sem ciente) ----------
-  app.get('/papi/resumo', pauth, async (req, res) => {
-    if (!req.admin && !req.vinc) return res.json({ acesso: false });
-    const [lojas, vendas, metas, ger, recs, leit, bases] = await Promise.all(['lojas', 'vendas', 'metas', 'gerentes', 'recados', 'leituras', 'base'].map(leCol));
+  // vendas do mês mais recente, loja a loja (Início e aviso de vendas atualizadas). pode(id) diz quais lojas entram.
+  async function vendasDoMes(pode) {
+    const [lojas, vendas, metas, ger, bases] = await Promise.all(['lojas', 'vendas', 'metas', 'gerentes', 'base'].map(leCol));
     const meses = vendas.map(v => v.data && v.data.mes).filter(Boolean).sort(), mes = meses[meses.length - 1] || null;
     const soma = o => Object.values(o || {}).reduce((s, x) => s + (typeof x === 'number' ? x : (x && x.v) || 0), 0);
     const gerDe = id => ger.filter(g => g.data && g.data.loja === id && (g.data.papel || 'gerente') === 'gerente').map(g => g.id);
     const linhas = [];
     for (const l of lojas.sort((a, b) => ((a.data.ordem || 99) - (b.data.ordem || 99)))) {
-      if (!req.modulos.includes('vendas') || (req.lojas !== 'todas' && !req.lojas.includes(l.id))) continue;
+      if (!pode(l.id)) continue;
       const v = vendas.find(x => x.id === `${l.id}_${mes}`), m = metas.find(x => x.id === `${l.id}_${mes}`), b = bases.find(x => x.id === `${l.id}_${mes}`);
       if (!v) continue;
       const dias = Object.keys(v.data.dias || {}).filter(d => (v.data.dias[d].v || 0) > 0).sort(), ult = dias[dias.length - 1] || null;
@@ -382,6 +382,11 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
       const v25 = b && ult ? Object.entries(b.data.dias || {}).filter(([d]) => d <= ult && ((v.data.dias[d] || {}).v || 0) > 0).reduce((t, [, x]) => t + (+x.v25 || 0), 0) : 0;
       linhas.push({ id: l.id, nome: l.data.nome || l.id, vendido, meta, esperado, v25, ultimoDia: ult ? { dia: `${mes}-${ult}`, v: v.data.dias[ult].v || 0, meta: m ? (+md[ult] || 0) * f : 0 } : null, gerentes: gerDe(l.id) });
     }
+    return { mes, linhas };
+  }
+  app.get('/papi/resumo', pauth, async (req, res) => {
+    if (!req.admin && !req.vinc) return res.json({ acesso: false });
+    const [{ mes, linhas }, recs, leit] = await Promise.all([vendasDoMes(id => req.modulos.includes('vendas') && (req.lojas === 'todas' || req.lojas.includes(id))), leCol('recados'), leCol('leituras')]);
     const meus = req.modulos.includes('pessoas') ? recs.filter(r => r.data && (req.admin || r.data.para === 'todas' || daLoja(req, r.data.para))) : [];
     const lidos = new Set(leit.filter(x => x.data && x.data.email === req.email).map(x => x.data.recado));
     const naoLidos = req.admin ? [] : meus.filter(r => !lidos.has(r.id)).sort((a, b) => b.data.criadoEm - a.data.criadoEm).slice(0, 5).map(r => ({ id: r.id, titulo: r.data.titulo, criadoEm: r.data.criadoEm, acao: !!r.data.acao }));
@@ -409,6 +414,29 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
   app.get('/api/ingest/lista/:col', exigeToken, async (req, res) => {
     const r = await dpool.query('SELECT id, version, updated_at FROM docs WHERE col=$1 ORDER BY id', [req.params.col]);
     res.json(r.rows);
+  });
+  // fim de cada rodada da tarefa diária: aviso no celular dos administradores (quem desligou "Vendas atualizadas" não recebe)
+  //   o texto sai dos dados já gravados: grupo no mês, crescimento sobre 2025 (mesmos dias), melhor e pior loja; "nota" vai no fim (ex.: erro da rodada)
+  async function textoVendas() {
+    const { linhas } = await vendasDoMes(() => true);
+    const pc = x => (x >= 0 ? '+' : '−') + Math.abs(x * 100).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%';
+    const v = linhas.reduce((t, l) => t + l.vendido, 0), v25 = linhas.reduce((t, l) => t + (l.v25 || 0), 0);
+    const ult = linhas.map(l => l.ultimoDia && l.ultimoDia.dia).filter(Boolean).sort().pop();
+    if (!linhas.length) return 'Sem vendas do mês no painel.';
+    const cr = linhas.filter(l => l.v25).map(l => ({ nome: l.nome, g: l.vendido / l.v25 - 1 })).sort((a, b) => b.g - a.g);
+    return `Grupo R$ ${Math.round(v).toLocaleString('pt-BR')} no mês${v25 ? ` · ${pc(v / v25 - 1)} sobre 2025` : ''}${ult ? ` · vendas até ${ult.slice(8)}/${ult.slice(5, 7)}` : ''}.`
+      + (cr.length > 1 ? ` Melhor: ${cr[0].nome} ${pc(cr[0].g)}. Pior: ${cr[cr.length - 1].nome} ${pc(cr[cr.length - 1].g)}.` : '');
+  }
+  app.post('/api/ingest/aviso', exigeToken, express.json({ limit: '10kb' }), async (req, res) => {
+    const b = req.body || {}, hora = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', hour12: false }).format(new Date());
+    const titulo = String(b.titulo || `Vendas atualizadas · ${+hora}h`).trim().slice(0, 80);
+    const nota = String(b.nota || '').trim().slice(0, 200), corpo = (String(b.corpo || '').trim() || await textoVendas()) + (nota ? ' ' + nota : '');
+    if (!avisos) return res.status(503).json({ erro: 'avisos' });
+    if (b.previa) return res.json({ titulo, corpo });
+    const ps = (await pool.query('SELECT email, nivel FROM pessoas WHERE ativo = true')).rows.filter(p => isAdmin(p.email) || p.nivel === 'admin');
+    const r = { pessoas: ps.length, aparelhos: 0, enviados: 0 };
+    for (const p of ps) { const x = await avisos.avisa(p.email, 'vendas', { titulo, corpo, url: '/', tag: 'vendas-' + new Date().toISOString().slice(0, 13) }); r.aparelhos += x.aparelhos; r.enviados += x.ok; }
+    res.json(r);
   });
 
   // ---------- carga para teste no computador: lê pastas <pasta>/<coleção>/<id>.json (a exportação da tarefa diária) ----------
