@@ -692,6 +692,7 @@ a.btn{display:inline-block;text-decoration:none;color:var(--ink);white-space:now
 .slh output{font-weight:600;font-size:18px;font-variant-numeric:tabular-nums}
 .ese-hero{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:4px 0 14px}.ese-hero>div{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:12px;background:var(--surface-2)}.ese-hero b{font-size:30px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}.ese-hero .lb,.ese-ef .lb{font-size:12.5px;color:var(--muted)}
 .ese-t td small{font-size:11.5px}
+.ese-pk td,li.ese-pk{background:var(--surface-2)}.ese-h4{margin:18px 0 6px;font-size:14px}
 .ese-ef{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}.ese-ef .ef{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:12px;border:1px solid var(--line)}.ese-ef b{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
 .sl input[type=range]{width:100%;accent-color:var(--brand);margin:0}
 #tip{position:fixed;z-index:50;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 10px;border-radius:8px;font-size:12px;line-height:1.45;max-width:260px;font-variant-numeric:tabular-nums}
@@ -2022,12 +2023,20 @@ function bindEst(){const F=S.ef||(S.ef={});[['fam','ef-fam'],['marca','ef-marca'
 function eseBase(l){const day=refOf(l),P=proj(l,day),T=P.T,dias=T.dias||1,T7=per(l,keysOf(day,'7d'));
   const gC=T.c25?T.n/T.c25-1:null,gT=T.tk25?T.tk/T.tk25-1:null,gV=T.v25?T.v/T.v25-1:null,temPA=T.pa25>0&&T.pa>0;
   const gA=temPA?T.pa/T.pa25-1:null,gM=temPA&&gT!=null?(1+gT)/(1+gA)-1:null; // preço da peça = ticket ÷ P.A. (fecha a conta)
-  return{day,P,T,dias,T7,gC,gT,gV,temPA,gA,gM,g7:T7.v25?T7.v/T7.v25-1:null}}
+  return{day,P,T,dias,T7,gC,gT,gV,temPA,gA,gM,F:eseFut(l,day),g7:T7.v25?T7.v/T7.v25-1:null}}
+// os dias que faltam no desenho de 2025: totais, semanas (segunda a domingo) e o maior dia — é aqui que aparece o pico do mês
+function eseFut(l,day){const m=day.slice(0,7),B=M.base[l]||{},o={v25:0,c25:0,p25:0,cup25:0,dias:0,sem:[],pico:null};let w=null;
+  for(let d=+day.slice(8)+1;d<=dim(m);d++){const x=m+'-'+pad(d),b=B[x]||{},v=+b.v25||0;if(!(v>0))continue;const c=+b.c25||0;
+    o.v25+=v;o.c25+=c;if(b.n25){o.p25+=+b.p25||0;o.cup25+=+b.n25||0}o.dias++;
+    if(!w||new Date(x+'T12:00:00').getDay()===1){w={de:x,ate:x,v25:0,c25:0,dias:0};o.sem.push(w)}w.ate=x;w.v25+=v;w.c25+=c;w.dias++;
+    if(!o.pico||v>o.pico.v25)o.pico={dia:x,v25:v}}
+  o.tk25=o.c25?o.v25/o.c25:0;o.pa25=o.cup25?o.p25/o.cup25:0;o.pd25=o.dias?o.v25/o.dias:0;return o}
 const eseR=x=>Math.round((x||0)*100); // crescimento em % inteiro, para a alavanca
-function eseVal(B){const E=S.ese||{};return{c:E.c!=null?E.c/100:B.gC??0,a:B.temPA?(E.a!=null?E.a/100:B.gA??0):0,m:B.temPA?(E.m!=null?E.m/100:B.gM??0):(E.t!=null?E.t/100:B.gT??0)}}
-function eseCalc(l){const B=eseBase(l),{P}=B,s=eseVal(B),f=(1+s.c)*(1+s.a)*(1+s.m),vrS=P.v25r*f,total=P.T.v+vrS,v25m=P.v25m||(P.T.v25+P.v25r);
-  const cliS=P.c25r*(1+s.c),tkS=cliS?vrS/cliS:P.tk,paS=B.temPA?P.T.pa25*(1+s.a):0;
-  return{...B,s,vrS,total,v25m,cliS,tkS,paS,mult:P.vr?vrS/P.vr:1,g:v25m?total/v25m-1:null,gAtual:v25m?P.total/v25m-1:null}}
+function eseVal(B){const E=S.ese||{},c=E.c!=null?E.c/100:B.gC??0,t=E.t!=null?E.t/100:B.gT??0,a=B.temPA?(E.a!=null?E.a/100:B.gA??0):0;return{c,t,a,m:B.temPA?(1+t)/(1+a)-1:t}}
+function eseCalc(l){const B=eseBase(l),{P,F}=B,s=eseVal(B),f=(1+s.c)*(1+s.t),vrS=P.v25r*f,total=P.T.v+vrS,v25m=P.v25m||(P.T.v25+P.v25r);
+  // dias que faltam: clientes e ticket de 2025 desses dias (o pico tem outro ticket e outro fluxo) × a simulação
+  const cliS=P.c25r*(1+s.c),tk25r=P.c25r?P.v25r/P.c25r:P.T.tk25,tkS=cliS?vrS/cliS:P.tk,pa25r=F.pa25||P.T.pa25,paS=B.temPA?pa25r*(1+s.a):0;
+  return{...B,s,f,vrS,total,v25m,cliS,tk25r,tkS,pa25r,paS,mult:P.vr?vrS/P.vr:1,g:v25m?total/v25m-1:null,gAtual:v25m?P.total/v25m-1:null}}
 function vEse(){const l=curStore(),day=refOf(l);if(!temBase(l))return head('E se?',lojaNome(l),l,day)+semBase(l);
   if(S.eseL!==l){S.ese={};S.eseL=l}
   const B=eseBase(l),{P,T}=B,mn=MESL[+P.m.slice(5)-1];
@@ -2050,16 +2059,15 @@ function vEse(){const l=curStore(),day=refOf(l);if(!temBase(l))return head('E se
   ${B.temPA?lin('P.A.',nf2(T.pa25),nf2(T.pa),B.gA,'peças por cupom')+lin('Preço médio da peça',BRL2.format(T.tk25/T.pa25),BRL2.format(T.tk/T.pa),B.gM,'ticket ÷ P.A.'):''}</tbody></table>
   <ul class="tdia-m c3"><li class="cab"><span>Variável</span><span>2026</span><span>vs 2025</span></li>
   ${[['Venda por dia',BRL.format(T.v/d),B.gV,`2025 ${BRL.format(T.v25/d)}`],['Clientes por dia',nf1(T.n/d),B.gC,`2025 ${nf1(T.c25/d)}`],['Ticket médio',BRL2.format(T.tk),B.gT,`2025 ${BRL2.format(T.tk25)}`],...(B.temPA?[['P.A.',nf2(T.pa),B.gA,`2025 ${nf2(T.pa25)}`],['Preço da peça',BRL2.format(T.tk/T.pa),B.gM,`2025 ${BRL2.format(T.tk25/T.pa25)}`]]:[])].map(([n,v,g,s2])=>`<li><b class="dd">${n}</b><b>${v}</b><span class="${gr(g)}">${sg(g)}</span><small>${s2}</small></li>`).join('')}</ul>
-  <p class="sub">${leitura} A venda cresce pela combinação: ${B.temPA?'clientes × P.A. × preço da peça':'clientes × ticket'}${B.gV!=null?` → ${fat.map(([,g])=>`(1 ${g<0?'−':'+'} ${nf1(Math.abs(g*100))}%)`).join(' × ')} = ${sg(B.gV)}`:''}.</p></section>
+  <p class="sub">${leitura} A venda cresce pela combinação: clientes × ticket médio${B.gV!=null&&B.gC!=null&&B.gT!=null?` → ${[B.gC,B.gT].map(g=>`(1 ${g<0?'−':'+'} ${nf1(Math.abs(g*100))}%)`).join(' × ')} = ${sg(B.gV)}`:''}${B.temPA?'; o ticket é P.A. × preço da peça':''}.</p></section>
   <section class="card"><div class="ch"><h3>Mexa nas variáveis</h3><button class="btn sm" type="button" data-act="esezero">Voltar ao ritmo de hoje</button></div>
-  <p class="sub">Cada alavanca é o crescimento sobre 2025 que a variável terá nos ${P.nd} dias que faltam. Elas começam no crescimento de hoje.</p>
-  <div class="sls">${sl('c','Clientes',eseR(s.c),-40,60,'c')}${B.temPA?sl('a','P.A. · peças por cupom',eseR(s.a),-40,60,'a')+sl('m','Preço médio da peça',eseR(s.m),-40,60,'m'):sl('t','Ticket médio',eseR(s.m),-40,60,'t')}</div></section><div id="eseOut" class="sec"></div>`}
+  <p class="sub">Cada alavanca é o crescimento sobre 2025 que a variável terá nos ${P.nd} dias que faltam, comparando com os mesmos dias de 2025 (inclusive o pico). Elas começam no crescimento de hoje.${B.temPA?' Mexer no P.A. leva o ticket junto, com o mesmo preço por peça; mexer no ticket muda o preço por peça.':''}</p>
+  <div class="sls">${sl('c','Clientes',eseR(s.c),-40,60,'c')}${sl('t','Ticket médio',eseR(s.t),-40,60,'t')}${B.temPA?sl('a','P.A. · peças por cupom',eseR(s.a),-40,60,'a'):''}</div></section><div id="eseOut" class="sec"></div>`}
 function updEse(){const l=curStore(),out=$('#eseOut');if(!out)return;const z=eseCalc(l),{P,s}=z,ms=P.ms,v25m=z.v25m,mn=MESL[+P.m.slice(5)-1],nd=P.nd,pp=x=>(x>=0?'+':'−')+nf1(Math.abs(x*100))+' p.p.';
   const hoje=(g,x)=>Math.round((g||0)*100)===Math.round(x*100)?'igual a hoje':`hoje ${sg(g,0)}`;
   const oc=$('#o-c');if(oc){oc.textContent=sg(s.c,0);$('#h-c').textContent=`${hoje(z.gC,s.c)} · ${nf1(P.c25r/nd)} clientes por dia nos dias que faltam (2025) → ${nf1(z.cliS/nd)}`}
-  const oa=$('#o-a');if(oa){oa.textContent=sg(s.a,0);$('#h-a').textContent=`${hoje(z.gA,s.a)} · ${nf2(z.T.pa25)} em 2025 → ${nf2(z.paS)} peças por cupom`}
-  const om=$('#o-m');if(om){om.textContent=sg(s.m,0);const pm25=z.T.tk25/z.T.pa25;$('#h-m').textContent=`${hoje(z.gM,s.m)} · ${BRL2.format(pm25)} em 2025 → ${BRL2.format(pm25*(1+s.m))} por peça`}
-  const ot=$('#o-t');if(ot){ot.textContent=sg(s.m,0);$('#h-t').textContent=`${hoje(z.gT,s.m)} · ${BRL2.format(z.T.tk25)} em 2025 → ${BRL2.format(z.T.tk25*(1+s.m))}`}
+  const oa=$('#o-a');if(oa){oa.textContent=sg(s.a,0);$('#h-a').textContent=`${hoje(z.gA,s.a)} · ${nf2(z.pa25r)} nos dias que faltam (2025) → ${nf2(z.paS)} peças por cupom`}
+  const ot=$('#o-t');if(ot){ot.textContent=sg(s.t,0);$('#h-t').textContent=`${hoje(z.gT,s.t)} · ${BRL2.format(z.tk25r)} nos dias que faltam (2025) → ${BRL2.format(z.tkS)}${z.temPA&&z.paS?` · preço da peça ${BRL2.format(z.tkS/z.paS)} (${sg(s.m,0)})`:''}`}
   const gRest=P.v25r?z.vrS/P.v25r-1:null,dif=z.g-z.gAtual;
   // o que cada alvo pede, em crescimento
   const alvos=[['Superar 2025',v25m],['Meta',ms.meta],['Bônus',ms.bonus],['Super meta',ms.sup]].filter(a=>a[1]);
@@ -2068,10 +2076,11 @@ function updEse(){const l=curStore(),out=$('#eseOut');if(!out)return;const z=ese
   ${tile(gr(gRest),'Resto do mês',sg(gRest),`${nd} dias · ${BRL.format(z.vrS/nd)} por dia (2025: ${BRL.format(P.v25r/nd)})`)}
   ${tile('','Faturamento previsto',BRL.format(z.total),`${mn} de 2025: ${BRL.format(v25m)}`)}
   ${ms.meta?tile(z.total>=ms.meta?'blue':'red',`Meta pede ${sg(ms.meta/v25m-1)}`,z.total>=ms.meta?'Bate':`Falta ${pp(pede(ms.meta)-gRest)}`,z.total>=ms.meta?`sobra ${BRL.format(z.total-ms.meta)}`:`o resto do mês precisa crescer ${sg(pede(ms.meta))} (${BRL.format((ms.meta-z.total)/nd)} a mais por dia)`):''}</div>`;
+  o+=esePF(z,mn);
   o+=`<section class="card"><div class="ch"><h3>Como fecha o mês</h3><span class="note">pontilhado preto = sua simulação</span></div>${legProj(sit(P.T.v,P.T.md,P.T.v25),1)}<div class="chart" id="cEse"></div></section>`;
   // o que melhora ou piora: efeito de cada variável no crescimento do mês
   const efe=dv=>v25m?dv/v25m:0,dCli=z.tkS*nd,dTk=z.cliS*10,dPa=z.paS?z.vrS*.1/z.paS:0,d1=z.vrS*.01;
-  const ef=[['1 cliente a mais por dia',dCli,'menos 1 cliente por dia'],['R$ 10 a mais no ticket',dTk,'R$ 10 a menos no ticket'],...(z.temPA?[['0,1 peça a mais por cupom (P.A.)',dPa,'0,1 peça a menos por cupom']]:[]),['1 ponto a mais de crescimento em clientes, P.A. ou preço',d1,'1 ponto a menos']];
+  const ef=[['1 cliente a mais por dia',dCli,'menos 1 cliente por dia'],['R$ 10 a mais no ticket',dTk,'R$ 10 a menos no ticket'],...(z.temPA?[['0,1 peça a mais por cupom (P.A.)',dPa,'0,1 peça a menos por cupom']]:[]),['1 ponto a mais de crescimento em clientes ou ticket',d1,'1 ponto a menos']];
   o+=`<section class="card"><div class="ch"><h3>O que melhora ou piora</h3><span class="note">efeito no crescimento do mês, a partir da simulação</span></div>
   <div class="ese-ef">${ef.map(([n,dv,neg])=>`<div class="ef"><span class="lb">${n}</span><b class="green">${pp(efe(dv))}</b><span class="note">+${BRL.format(dv)} no mês</span><span class="note red">${neg}: ${pp(-efe(dv))}</span></div>`).join('')}</div>
   ${z.g7!=null&&z.gV!=null?`<p class="sub">Se o resto do mês seguir o ritmo dos últimos 7 dias (${sg(z.g7)}), o mês fecha em <b class="${gr(v25m?(P.T.v+P.v25r*(1+z.g7))/v25m-1:null)}">${sg(v25m?(P.T.v+P.v25r*(1+z.g7))/v25m-1:null)}</b> sobre 2025.</p>`:''}</section>`;
@@ -2086,7 +2095,22 @@ function updEse(){const l=curStore(),out=$('#eseOut');if(!out)return;const z=ese
     <ul class="tdia-m c2${rows.length>12?' cort':''}"><li class="cab"><span>Vendedor</span><span>Ganho no mês</span></li>${rows.map(r=>`<li data-act="vend" data-id="${r.id}"><b class="dd">${esc(r.nome)}</b><b class="${r.g?'blue':''}">${r.g?pp(efe(r.g)):'na média'}</b><small>ticket <i class="${r.tk>=Eq.tk?'green':'red'}">${BRL2.format(r.tk)} (${sgR(r.tk-Eq.tk)})</i> · P.A. <i class="${r.pa>=Eq.pa?'green':'red'}">${nf2(r.pa)} (${(r.pa>=Eq.pa?'+':'−')+nf2(Math.abs(r.pa-Eq.pa))})</i>${r.g?` · +${BRL.format(r.g)}`:''}</small></li>`).join('')}
     <li class="tot"><b class="dd">Se todos chegarem na média</b><b class="blue">${pp(efe(tg))}</b><small>o mês iria para ${sg(v25m?(P.total+tg)/v25m-1:null)} sobre 2025</small></li></ul>${rows.length>12?`<button class="btn sm vermais" data-act="vermais">Ver todos (${rows.length})</button>`:''}</section>`}
   out.innerHTML=o;chartProj($('#cEse'),l,day,z.mult)}
-function bindEse(){['c','a','m','t'].forEach(k=>{const i=$('#es-'+k);if(i)i.oninput=()=>{S.ese[k]=+i.value;updEse()}});updEse()}
+function bindEse(){['c','t','a'].forEach(k=>{const i=$('#es-'+k);if(i)i.oninput=()=>{if(k==='a'){const s0=eseVal(eseBase(curStore())),t1=((1+s0.t)*(1+i.value/100)/(1+s0.a)-1)*100,it=$('#es-t');S.ese.t=t1;if(it)it.value=Math.round(t1)}S.ese[k]=+i.value;updEse()}});updEse()}
+// presente (até hoje) x futuro (dias que faltam, com a simulação), semana a semana, com o pico de 2025
+function esePF(z,mn){const{P,T,F,s}=z,dP=T.dias||1,dF=F.dias||z.P.nd||1,dm=x=>x.slice(8)+'/'+x.slice(5,7),pr=(a,b)=>a&&b?a/b-1:null;
+  const L=[['Venda por dia',T.v25/dP,T.v/dP,P.v25r/dF,z.vrS/dF,BRL],['Clientes por dia',T.c25/dP,T.n/dP,P.c25r/dF,z.cliS/dF,{format:nf1}],['Ticket médio',T.tk25,T.tk,z.tk25r,z.tkS,BRL2],
+    ...(z.temPA?[['P.A.',T.pa25,T.pa,z.pa25r,z.paS,{format:nf2}],['Preço da peça',T.tk25/T.pa25,T.tk/T.pa,z.pa25r?z.tk25r/z.pa25r:0,z.paS?z.tkS/z.paS:0,BRL2]]:[])];
+  const r=T.v25&&F.pd25?F.pd25/(T.v25/dP):null,pk=F.sem.reduce((a,w)=>!a||w.v25/w.dias>a.v25/a.dias?w:a,null);
+  const ler=r==null?'':r>1.05?`Em 2025 os dias que faltam venderam <b>${BRL.format(F.pd25)} por dia</b>, ${Math.round((r-1)*100)}% a mais que os dias até aqui: o mais forte de ${mn} ainda está pela frente${pk?`, com o pico na semana de ${dm(pk.de)} a ${dm(pk.ate)}`:''}. Por isso a previsão segue 2025 dia a dia, e não a média de hoje.`:r<.95?`Em 2025 os dias que faltam venderam ${BRL.format(F.pd25)} por dia, ${sg(r-1,0)} em relação aos dias até aqui: o mais forte de ${mn} já passou. A previsão segue 2025 dia a dia.`:`Em 2025 os dias que faltam venderam parecido com os dias até aqui (${BRL.format(F.pd25)} por dia).`;
+  let o=`<section class="card"><div class="ch"><h3>Presente e futuro</h3><span class="note">hoje = até ${dm(z.day)} · faltam = ${dF} dias, com a sua simulação</span></div><p class="sub">${ler}</p>
+  <table class="tbl tdia-t"><thead><tr><th>Variável</th><th>Até hoje · 2025</th><th>Até hoje · 2026</th><th>Cresce</th><th>Dias que faltam · 2025</th><th>Previsto 2026</th><th>Cresce</th></tr></thead><tbody>
+  ${L.map(([n,a,b,c,d,f])=>`<tr><td data-l="Variável"><b>${n}</b></td><td data-l="Até hoje · 2025">${f.format(a)}</td><td data-l="Até hoje · 2026">${f.format(b)}</td><td data-l="Cresce" class="p ${gr(pr(b,a))}">${sg(pr(b,a))}</td><td data-l="Faltam · 2025">${f.format(c)}</td><td data-l="Previsto 2026">${f.format(d)}</td><td data-l="Cresce" class="p ${gr(pr(d,c))}"><b>${sg(pr(d,c))}</b></td></tr>`).join('')}</tbody></table>
+  <ul class="tdia-m c3"><li class="cab"><span>Variável</span><span>Até hoje</span><span>Faltam</span></li>${L.map(([n,a,b,c,d,f])=>`<li><b class="dd">${n}</b><b class="${gr(pr(b,a))}">${sg(pr(b,a))}</b><span class="${gr(pr(d,c))}">${sg(pr(d,c))}</span><small>até hoje ${f.format(b)} (2025 ${f.format(a)}) · faltam ${f.format(d)} (2025 ${f.format(c)})</small></li>`).join('')}</ul>`;
+  if(F.sem.length){const tot=z.vrS||1;o+=`<h4 class="ese-h4">Semana a semana até o fim de ${mn}</h4><table class="tbl tdia-t"><thead><tr><th>Semana</th><th>Dias</th><th>2025</th><th>2025 por dia</th><th>Previsto 2026</th><th>Do que falta</th></tr></thead><tbody>
+    ${F.sem.map(w=>`<tr class="${w===pk?'ese-pk':''}"><td data-l="Semana">${dm(w.de)}${w.ate!==w.de?' a '+dm(w.ate):''}${w===pk&&F.sem.length>1?' <b class="note">· pico</b>':''}</td><td data-l="Dias">${w.dias}</td><td data-l="2025">${BRL.format(w.v25)}</td><td data-l="2025 por dia">${BRL.format(w.v25/w.dias)}</td><td data-l="Previsto 2026"><b>${BRL.format(w.v25*z.f)}</b></td><td data-l="Do que falta">${nf1(w.v25*z.f/tot*100)}%</td></tr>`).join('')}</tbody></table>
+    <ul class="tdia-m c3"><li class="cab"><span>Semana</span><span>Previsto</span><span>Do que falta</span></li>${F.sem.map(w=>`<li class="${w===pk?'ese-pk':''}"><b class="dd">${dm(w.de)}${w.ate!==w.de?' a '+dm(w.ate):''}${w===pk&&F.sem.length>1?' · pico':''}</b><b>${BRL.format(w.v25*z.f)}</b><span>${nf1(w.v25*z.f/tot*100)}%</span><small>2025: ${BRL.format(w.v25)} em ${w.dias} dias (${BRL.format(w.v25/w.dias)} por dia)</small></li>`).join('')}</ul>
+    ${F.pico?`<p class="sub">Maior dia que falta: <b>${dm(F.pico.dia)}</b> · em 2025 vendeu ${BRL.format(F.pico.v25)}; com a simulação, ${BRL.format(F.pico.v25*z.f)}.</p>`:''}`}
+  return o+'</section>'}
 
 /* ---------- Campanhas ---------- */
 function vCampanhas(){const l=curStore(),day=curDay(l);if(!temBase(l))return head('Campanhas',lojaNome(l),l,day)+semBase(l);
