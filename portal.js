@@ -399,16 +399,20 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
   app.post('/api/ingest', exigeToken, express.json({ limit: '60mb' }), async (req, res) => {
     const writes = Array.isArray(req.body && req.body.writes) ? req.body.writes : [];
     if (!writes.length || writes.length > 500) return res.status(400).json({ erro: 'writes: 1 a 500' });
-    for (const w of writes) if (!w || typeof w !== 'object' || !COLS.has(w.collection) || !w.doc_id || !['set', 'update', 'delete'].includes(w.op)) return res.status(400).json({ erro: 'escrita inválida', w: { op: w && w.op, collection: w && w.collection, doc_id: w && w.doc_id } });
+    // op "planilha": grava o que veio da planilha, menos por cima de um documento cadastrado à mão no portal (ex.: metas que o gerente ajustou)
+    for (const w of writes) if (!w || typeof w !== 'object' || !COLS.has(w.collection) || !w.doc_id || !['set', 'update', 'delete', 'planilha'].includes(w.op)) return res.status(400).json({ erro: 'escrita inválida', w: { op: w && w.op, collection: w && w.collection, doc_id: w && w.doc_id } });
     const c = await dpool.connect();
     try {
       await c.query('BEGIN');
+      let gravados = 0; const mantidos = [];
       for (const w of writes) {
         if (w.op === 'delete') await c.query('DELETE FROM docs WHERE col=$1 AND id=$2', [w.collection, w.doc_id]);
         else if (w.op === 'update') { const a = await c.query('SELECT data FROM docs WHERE col=$1 AND id=$2', [w.collection, w.doc_id]); await grava(w.collection, w.doc_id, { ...(a.rows[0] ? a.rows[0].data : {}), ...w.data }, c); }
+        else if (w.op === 'planilha') { const a = await c.query('SELECT data FROM docs WHERE col=$1 AND id=$2', [w.collection, w.doc_id]); const ant = a.rows[0] && a.rows[0].data; if (ant && ant.origem === 'cadastrada no portal') { mantidos.push(w.doc_id); continue } await grava(w.collection, w.doc_id, w.data, c); }
         else await grava(w.collection, w.doc_id, w.data, c);
+        gravados++;
       }
-      await c.query('COMMIT'); res.json({ ok: true, gravados: writes.length });
+      await c.query('COMMIT'); res.json({ ok: true, gravados, mantidos });
     } catch (e) { await c.query('ROLLBACK'); res.status(500).json({ erro: String(e.message || e) }); } finally { c.release(); }
   });
   app.get('/api/ingest/lista/:col', exigeToken, async (req, res) => {
