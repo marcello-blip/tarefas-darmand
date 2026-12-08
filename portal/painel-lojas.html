@@ -934,8 +934,14 @@ function dia(l,x){const r=M.by[l]?.daily[x],b=(M.base[l]||{})[x],a=M.ana[l]?.dia
 function per(l,keys){const o={v:0,n:0,v25:0,c25:0,md:0,p:0,cup:0,p25:0,cup25:0,dias:0};for(const x of keys){const d=dia(l,x);if(!d.aberto)continue;o.dias++;for(const f of['v','n','v25','c25','md','p','cup','p25','cup25'])o[f]+=d[f]}
   o.tk=o.n?o.v/o.n:0;o.tk25=o.c25?o.v25/o.c25:0;o.pa=o.cup?o.p/o.cup:0;o.pa25=o.cup25?o.p25/o.cup25:0;o.pm=o.p?o.v/o.p:0;return o}
 const mtd=day=>{const o=[];for(let d=1;d<=+day.slice(8);d++)o.push(day.slice(0,8)+pad(d));return o};
-function keysOf(day,p){if(p==='dia')return[day];if(p==='7d'){const o=[];for(let i=6;i>=0;i--)o.push(add(day,-i));return o}if(p==='30d'){const o=[];for(let i=29;i>=0;i--)o.push(add(day,-i));return o}return mtd(day)}
-const PERT={dia:'no dia','7d':'nos últimos 7 dias',mes:'no mês','30d':'nos últimos 30 dias'};
+// período livre da Equipe: S.eq1..S.eq2 (padrão: do dia 1º do mês até o dia escolhido), cortado no último dia com dados
+function keysInt(day){let a=S.eq1||day.slice(0,8)+'01',b=S.eq2||day;if(b>day)b=day;if(a>b)[a,b]=[b,a];const o=[];for(let x=a;x<=b&&o.length<550;x=add(x,1))o.push(x);return o}
+function keysOf(day,p){if(p==='dia')return[day];if(p==='int')return keysInt(day);if(p==='7d'){const o=[];for(let i=6;i>=0;i--)o.push(add(day,-i));return o}if(p==='30d'){const o=[];for(let i=29;i>=0;i--)o.push(add(day,-i));return o}return mtd(day)}
+const PERT={dia:'no dia','7d':'nos últimos 7 dias',mes:'no mês','30d':'nos últimos 30 dias',get int(){return S.eqTxt||'no período'}};
+const txtInt=ks=>ks.length>1?`de ${ks[0].slice(8)}/${ks[0].slice(5,7)}${ks[0].slice(0,4)!==ks.at(-1).slice(0,4)?'/'+ks[0].slice(2,4):''} a ${ks.at(-1).slice(8)}/${ks.at(-1).slice(5,7)}${ks[0].slice(0,4)!==ks.at(-1).slice(0,4)?'/'+ks.at(-1).slice(2,4):''}`:'em '+ks[0].slice(8)+'/'+ks[0].slice(5,7);
+// seletor da Equipe: botões de período + "de/até" quando o período é livre
+function perEq(opts,lojas,day,keys){let h=segPer(opts);if(S.per!=='int')return h;const dmin=lojas.map(l=>Object.keys(M.ana[l]?.dias||{}).sort()[0]).filter(Boolean).sort()[0]||day,inp=(id,lb,v)=>`<label class="dt"><span>${lb}</span><input type="date" id="${id}" value="${v}" min="${dmin}" max="${day}"></label>`;
+  return`<div class="perc">${h}${inp('eq-de','De',keys[0])}${inp('eq-ate','Até',keys.at(-1))}</div>`}
 function restam(l,day){const m=day.slice(0,7),md=metaDia(l,m);let n=0;for(let d=+day.slice(8)+1;d<=dim(m);d++)if((md[m+'-'+pad(d)]||0)>0)n++;return n}
 function v25mes(l,m){const B=M.base[l]||{};let s=0;for(let d=1;d<=dim(m);d++)s+=+(B[m+'-'+pad(d)]?.v25||0);return s}
 
@@ -1316,10 +1322,11 @@ function podio(tit,sub,it){if(!it.length)return'';const ord=[1,0,2].filter(i=>it
 function podioLojas(H){const it=H.slice().sort((a,b)=>a.pos-b.pos).slice(0,3).map(h=>{const g=gerenteDe(h.s.id);return{id:h.s.id,nome:h.s.nome,av:g?(px=>avatar(g,px)):null,quem:g?(S.profiles[g]?.name||'').replace(/\s*\(.*$/,'').split(' ')[0]:'',sub:`${BRL.format(h.T.v)} vendidos`,val:h.g25??0,fmt:'pct',txt:sg(h.g25),cls:gr(h.g25)}});
   return podio('Pódio das lojas','quem mais cresce sobre 2025 no mês até o dia',it)}
 // dois pódios de vendedor: faturamento e ticket médio (mínimo 10 cupons no mês, sem trocas)
-function podioVend(l){const G=redeVend(),rows=G.rows.filter(r=>!l||r.loja===l).sort((a,b)=>b.v-a.v).slice(0,3);
-  return podio(l?'Pódio de faturamento':'Faturamento · campeões do grupo',l?'quem mais vendeu no mês na loja · sem trocas':'quem mais vendeu no mês entre todas as lojas · sem trocas',rows.map(r=>({nome:r.nome,sub:l?`${r.n} cupons · ticket ${BRL.format(r.tk)}`:`${esc(r.lojaN)} · ticket ${BRL.format(r.tk)}`,val:r.v,fmt:'brl',txt:BRL.format(r.v),cls:''})))}
-function podioTicket(l){const G=redeVend(),rows=G.rows.filter(r=>!l||r.loja===l).sort((a,b)=>b.tk-a.tk).slice(0,3);
-  return podio(l?'Pódio de ticket médio':'Ticket médio · campeões do grupo',l?'maior ticket médio do mês na loja · mínimo 10 cupons':'maior ticket médio do mês entre todas as lojas · mínimo 10 cupons',rows.map(r=>({nome:r.nome,sub:l?`${r.n} cupons · ${BRL.format(r.v)}`:`${esc(r.lojaN)} · ${r.n} cupons`,val:r.tk,fmt:'brl2',txt:BRL2.format(r.tk),cls:''})))}
+const vendRows=(l,keys)=>keys?(equipe(l,keys)?.rows||[]).filter(r=>r.n>=10).map(r=>({...r,tk:r.v/r.n})):redeVend().rows.filter(r=>!l||r.loja===l);
+function podioVend(l,keys){const rows=vendRows(l,keys).sort((a,b)=>b.v-a.v).slice(0,3);
+  return podio(l?'Pódio de faturamento':'Faturamento · campeões do grupo',l?`quem mais vendeu ${keys?PERT.int:'no mês'} na loja · sem trocas`:'quem mais vendeu no mês entre todas as lojas · sem trocas',rows.map(r=>({nome:r.nome,sub:l?`${r.n} cupons · ticket ${BRL.format(r.tk)}`:`${esc(r.lojaN)} · ticket ${BRL.format(r.tk)}`,val:r.v,fmt:'brl',txt:BRL.format(r.v),cls:''})))}
+function podioTicket(l,keys){const rows=vendRows(l,keys).sort((a,b)=>b.tk-a.tk).slice(0,3);
+  return podio(l?'Pódio de ticket médio':'Ticket médio · campeões do grupo',l?`maior ticket médio ${keys?PERT.int:'do mês'} na loja · mínimo 10 cupons`:'maior ticket médio do mês entre todas as lojas · mínimo 10 cupons',rows.map(r=>({nome:r.nome,sub:l?`${r.n} cupons · ${BRL.format(r.v)}`:`${esc(r.lojaN)} · ${r.n} cupons`,val:r.tk,fmt:'brl2',txt:BRL2.format(r.tk),cls:''})))}
 function conquistas(l,day){const m=day.slice(0,7),ds=mtd(day).map(x=>({x,...dia(l,x)})).filter(d=>d.aberto),T=per(l,mtd(day)),ms=metaMes(l,m),h=dia(l,day),o=[];if(!ds.length)return'';
   let sm=0;for(let i=ds.length-1;i>=0&&ds[i].md>0&&ds[i].v>=ds[i].md;i--)sm++;
   let s25=0;for(let i=ds.length-1;i>=0&&ds[i].v25>0&&ds[i].v>=ds[i].v25;i--)s25++;
@@ -1543,10 +1550,10 @@ function equipeResumo(l,day){const E=equipe(l,mtd(day));if(!E||!E.rows.length)re
 function equipeBarras(l,day){const E=equipe(l,mtd(day));if(!E)return'';const rs=E.rows.filter(r=>r.n>=10).reverse();if(!rs.length)return'';const mx=Math.max(...rs.map(r=>r.v));
   return`<section class="card"><div class="ch"><h3>Venda de cada vendedor no mês</h3><span class="note">do pior para o melhor · % = participação na venda da loja · mínimo de 10 cupons</span></div>${hbar(rs.map(r=>({label:r.nome,v:r.v,fmt:`${BRL.format(r.v)} · ${P0(r.v/E.v)}`,act:'vend',id:r.id})),mx,Math.ceil(rs.length/2))}</section>`}
 function vEquipe(){const l=curStore(),day=curDay(l);if(l==='todas')return vEquipeGrupo();if(!M.ana[l])return head('Equipe',lojaNome(l),l,day)+semBase(l);
-  const keys=keysOf(day,S.per),E=equipe(l,keys),Eh=equipe(l,[day]),E25=equipe(l,keys.map(k25));
-  let o=head(`Equipe · ${esc(lojaNome(l))}`,`Sem trocas · verde = melhor que a média da loja, vermelho = pior · menos de 10 cupons fica sem cor`,l,day,segPer([['dia','Dia'],['7d','7 dias'],['mes','Mês'],['30d','30 dias']]));
+  const keys=keysOf(day,S.per),E=equipe(l,keys),Eh=equipe(l,[day]),int=S.per==='int';S.eqTxt=txtInt(keys);
+  let o=head(`Equipe · ${esc(lojaNome(l))}`,`Sem trocas · verde = melhor que a média da loja, vermelho = pior · menos de 10 cupons fica sem cor${int?` · período ${S.eqTxt} (${keys.length} dias)`:''}`,l,day,perEq([['dia','Dia'],['7d','7 dias'],['mes','Mês'],['30d','30 dias'],['int','Período']],[l],refOf(l),keys));
   if(!E.rows.length)return o+'<p class="empty">Sem vendas no período.</p>';
-  if(S.per!=='dia')o+=`<div class="two">${podioVend(l)}${podioTicket(l)}</div>`;
+  if(S.per!=='dia')o+=`<div class="two">${podioVend(l,int?keys:null)}${podioTicket(l,int?keys:null)}</div>`;
   o+=secPerfil([l],day);
   const ok=E.rows.filter(r=>r.n>=10),pick=f=>(ok.length?ok:E.rows).slice().sort((a,b)=>f(b)-f(a))[0];
   const dd=[['Maior venda',pick(r=>r.v),r=>BRL.format(r.v)],['Maior ticket',pick(r=>r.v/r.n),r=>BRL2.format(r.v/r.n)],['Maior P.A.',pick(r=>r.p/r.n),r=>nf2(r.p/r.n)+' peças'],['Menor desconto',pick(r=>-r.d/(r.v+r.d)),r=>nf1(r.d/(r.v+r.d)*100)+'%'],['Mais clientes',pick(r=>r.n),r=>NUM.format(r.n)+' cupons']];
@@ -1579,13 +1586,13 @@ function tendencia(H,ref){const ini=add(ref,-27),a=soma(H.filter(r=>r.x>=ini&&r.
 function spark(vals,w=76,h=24){const v=vals.map(x=>x||null),li=v.map((y,i)=>[y,i]).filter(z=>z[0]!=null);if(li.length<2)return'<span class="note">—</span>';const ok=li.map(z=>z[0]),mn=Math.min(...ok),mx=Math.max(...ok),X=i=>2+i*(w-4)/(v.length-1),Y=y=>h-3-(mx>mn?(y-mn)/(mx-mn):.5)*(h-6);
   let d='',on=false;v.forEach((y,i)=>{if(y==null){on=false;return}d+=(on?'L':'M')+X(i).toFixed(1)+' '+Y(y).toFixed(1);on=true});const last=li[li.length-1],c=last[0]>=li[0][0]?'var(--green)':'var(--red)';
   return`<svg class="spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><path d="${d}" fill="none" stroke="${c}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${X(last[1]).toFixed(1)}" cy="${Y(last[0]).toFixed(1)}" r="2.4" fill="${c}"/></svg>`}
-function vEquipeGrupo(){const per=S.per==='dia'?'mes':S.per,k2=S.rk,[nm,f,,dir]=RK[k2],q=S.egLoja||'',rows=[];
+function vEquipeGrupo(){const per=S.per==='dia'?'mes':S.per,lojasG=M.stores.filter(s=>M.ana[s.id]&&temBase(s.id)).map(s=>s.id),refG=lojasG.map(refOf).sort().at(-1)||M.ref,kG=keysOf(refG,per);if(per==='int')S.eqTxt=txtInt(kG);const k2=S.rk,[nm,f,,dir]=RK[k2],q=S.egLoja||'',rows=[];
   for(const s of M.stores){if(!M.ana[s.id]||!temBase(s.id))continue;const ref=refOf(s.id),E=equipe(s.id,keysOf(ref,per));if(!E)continue;
     E.rows.filter(r=>r.n>=10).forEach(r=>{const H=histVend(s.id,r.id),T=tendencia(H,ref);rows.push({loja:s.id,lojaN:s.nome,id:r.id,nome:r.nome,v:r.v,n:r.n,p:r.p,d:r.d,tk:r.v/r.n,pa:r.p/r.n,dc:r.d/(r.v+r.d),tr:T.r,sp:semanas(H,ref,6).map(w=>w.n?w.tk:null)})})}
   const G=soma(rows),avg={tk:G.tk,pa:G.pa,v:rows.length?G.v/rows.length:0,dc:G.dc};
   rows.slice().sort((a,b)=>dir*(f(b)-f(a))).forEach((r,i)=>r.pos=i+1);
   const vis=rows.filter(r=>!q||r.loja===q).sort((a,b)=>b.pos-a.pos); // do pior para o melhor
-  let o=`<div class="head"><div><h1>Equipe · todas as lojas</h1><p>Vendedores do grupo ${PERT[per]} · clique num vendedor para abrir a ficha completa</p></div><div class="ctrl">${segPer([['7d','7 dias'],['mes','Mês'],['30d','30 dias']])}</div></div>`;
+  let o=`<div class="head"><div><h1>Equipe · todas as lojas</h1><p>Vendedores do grupo ${PERT[per]} · clique num vendedor para abrir a ficha completa</p></div><div class="ctrl">${perEq([['7d','7 dias'],['mes','Mês'],['30d','30 dias'],['int','Período']],lojasG,refG,kG)}</div></div>`;
   const sel=S.vendG&&rows.find(r=>r.loja+'|'+r.id===S.vendG);
   if(sel)o+=fichaVend(sel.loja,sel.id,refOf(sel.loja),true);
   o+=`<section class="card"><div class="ch"><h3>Ranking do grupo · ${nm}</h3>${segRk()}</div>
@@ -2324,17 +2331,18 @@ function draw(){const main=$('#main');const keep={};main.querySelectorAll('input
   if(!V[S.view]||(S.view==='admin'&&!S.admin))S.view='visao';
   if(S.vistasOk&&S.vistasOk.length&&!S.vistasOk.includes(S.view)&&S.view!=='admin')S.view=S.vistasOk[0];
   if(S.view==='demanda'&&S.per==='dia')S.per='mes';
+  if(S.per==='int'&&S.view!=='equipe')S.per='mes';
   const aviso=l==='todas'&&S.view!=='rede'&&S.view!=='admin'?`<div class="chips aviso"><span class="chip on">Visão do grupo</span><span class="chip lg">soma das lojas conferidas no centavo: ${M.okTodas.map(x=>esc(lojaNome(x))).join(', ')}</span>${M.stores.length>M.okTodas.length?`<span class="chip">${M.stores.length-M.okTodas.length} lojas em conferência ficam de fora</span>`:''}</div>`:'';
   const akey=S.view+'|'+l+'|'+S.per,anim=!(S.animados||(S.animados=new Set())).has(akey);S.animados.add(akey);main.classList.toggle('anim',anim);if(anim)setTimeout(()=>contar(main),60);
   main.innerHTML=faixaRecados()+aviso+V[S.view]()+`<p class="foot">Fonte: Omie (cupons NFC-e, NF-e de venda e pedidos sem NF) e planilha META 2026 da loja · mesmas regras do Jornal de Vendas</p>`;
-  for(const[id,v]of Object.entries(keep)){const e=document.getElementById(id);if(e&&!/^(mt-|dp-|dx-q|fp-)/.test(id))e.value=v}
+  for(const[id,v]of Object.entries(keep)){const e=document.getElementById(id);if(e&&!/^(mt-|dp-|dx-q|fp-|eq-)/.test(id))e.value=v}
   main.querySelectorAll('table.tbl:not(.dref):not(.mg)').forEach(t=>{if(t.querySelectorAll('thead th').length>8)t.classList.add('larga')});
   // listas longas: no celular mostram os 3 primeiros e um botão "Ver mais"
   main.querySelectorAll('ol.trab').forEach(o=>{const n=o.children.length;if(n>4){o.classList.add('cort');o.insertAdjacentHTML('afterend',`<button class="btn sm vermais" data-act="vermais">Ver mais ${n-3}</button>`)}});
   main.querySelectorAll('table.tbl:not(.tdia-t):not(.mg):not(.dref):not(.etab)').forEach(t=>{const n=t.querySelectorAll('tbody tr:not(.tot)').length;if(n>8){t.classList.add('cort');t.insertAdjacentHTML('afterend',`<button class="btn sm vermais" data-act="vermais">Ver todas (${n})</button>`)}});
   main.querySelectorAll('.hb').forEach(h=>{const n=h.children.length;if(n>12){h.classList.add('cort');h.insertAdjacentHTML('afterend',`<button class="btn sm vermais" data-act="vermais">Ver todas (${n})</button>`)}});
   avisaGestao();
-  if(S.view==='metas'){bindMeta();bindMetaG()}if(S.view==='demanda')bindDem();if(S.view==='estoque')bindEst();if(S.view==='produto')bindProduto();
+  if(S.view==='metas'){bindMeta();bindMetaG()}if(S.view==='demanda')bindDem();if(S.view==='equipe')[['eq1','eq-de'],['eq2','eq-ate']].forEach(([k,id])=>{const e=document.getElementById(id);if(e)e.onchange=()=>{if(e.value){S[k]=e.value;render()}}});if(S.view==='estoque')bindEst();if(S.view==='produto')bindProduto();
   {const b=$('#eg-busca');if(b){const run=()=>{const v=b.value.trim().toLowerCase();const te=document.querySelector('.tbl.eg');if(v&&te&&te.classList.contains('cort')){te.classList.remove('cort');const nb=te.nextElementSibling;if(nb&&nb.classList.contains('vermais'))nb.remove()}document.querySelectorAll('.tbl.eg tbody tr').forEach(tr=>tr.style.display=!v||tr.dataset.nome.includes(v)?'':'none')};b.oninput=run;run()}}if(S.view==='ese')bindEse();if(S.view==='admin'){bindAdmin();profiles()}if(S.view==='comunicados'&&S.admin){bindAdmin();profiles()}if(S.view==='perfil')bindPerfil();if(!S._profOk&&S.user&&Object.keys(S.gerentes).length){S._profOk=1;profiles()}}
 const EMBED=window.self!==window.top;
 function avisaGestao(){if(!EMBED)return;try{const l=curStore();parent.postMessage({portal:1,view:S.view,admin:!!S.admin,loja:l,lojaNome:l?lojaNome(l):'',lojas:S.ver||minhas().length>1?[...(S.ver&&M.base.todas?[{id:'todas',nome:'Todas as lojas'}]:[]),...M.stores.filter(s=>minhaLoja(s.id)).map(s=>({id:s.id,nome:s.nome+(temBase(s.id)?'':' (em conferência)')}))]:[],naoLidos:recNaoLidos().length},location.origin)}catch(e){}}
