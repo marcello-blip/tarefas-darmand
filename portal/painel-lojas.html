@@ -113,7 +113,11 @@ main{container-type:inline-size;container-name:main}
 #who .sair{margin-left:auto;background:transparent;border:1px solid rgba(255,255,255,.35);color:inherit;border-radius:8px;padding:3px 9px;font:inherit;font-size:12px;cursor:pointer}#who .sair:hover{background:rgba(255,255,255,.12)}
 /* ficha do produto */
 .fps{display:flex;flex-direction:column;gap:10px}.fps .chips{margin:0}
-.anochart{display:block;width:100%;height:auto}.anochart g[data-tip]{cursor:default}
+.anochart{display:block;width:100%;height:auto}
+.ano-ctrl{margin:-4px 0 14px}.ano-ctrl .seg,.card .ch .seg.sm{max-width:100%}
+.hmw{overflow-x:auto;margin:0 -4px}.hm{width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed}.hm th{font-size:11.5px;color:var(--muted);font-weight:500;padding:2px}.hm td{border-radius:6px;text-align:center;font-size:12.5px;padding:9px 2px;font-variant-numeric:tabular-nums;color:var(--ink);cursor:default}.hm td.lb{text-align:left;background:none;font-weight:600;padding-left:4px;width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hm td.tot{font-weight:700;box-shadow:inset 0 0 0 1.5px var(--ink)}
+.qbars{display:grid;gap:8px;margin:6px 0 14px}.qbar{display:flex;height:28px;border-radius:8px;overflow:hidden;margin-top:3px}.qbar span{display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden}
+tr.sep td{border-top:2px solid var(--line)}.anochart g[data-tip]{cursor:default}
 /* busca da ficha do produto: caixa larga e lista de sugestões própria */
 .fpbusca>label{display:block;font-size:12.5px;font-weight:500;color:var(--muted);margin-bottom:7px}
 .fpq{position:relative}
@@ -1362,11 +1366,6 @@ function vVendas(){const l=curStore(),day=curDay(l);if(!temBase(l))return head('
 /* ---------- Ano: o ano inteiro contra 2025 e contra a meta ----------
    meses fechados: resumo do ano (planilha META, mesma soma da tela Vendas); mês atual: até o último dia fechado.
    A meta só existe nos meses em que a planilha META da loja tem META preenchida (hoje, de agosto em diante). */
-function anoDados(l){const day=curDay(l),cur=day.slice(0,7),y=cur.slice(0,4),A=M.ano[l]||{},rows=[];
-  for(let i=1;i<=12;i++){const m=`${y}-${String(i).padStart(2,'0')}`;if(m>cur)break;
-    if(m<cur){const a=A[m];if(!a)continue;const ms=metaMes(l,m);rows.push({m,v26:+a.v26||0,v25:+a.v25||0,c26:a.c26,c25:a.c25,meta:ms.meta||+a.meta||0})}
-    else{const T=per(l,mtd(day)),ms=metaMes(l,m),sd=saude(l,day);rows.push({m,v26:T.v,v25:T.v25,c26:T.n,c25:T.c25,meta:T.md||0,metaMes:ms.meta,parcial:true,ate:day,prev:sd.P.total})}}
-  return rows}
 const corAno=(v,meta,v25)=>meta?sit(v,meta,v25):(v25>0&&v>=v25?'green':'red');
 function somaAno(rows){const s={v26:0,v25:0,mv:0,meta:0,c26:0,c25:0,nAc25:0,nMeta:0,nAcMeta:0,n:rows.length};
   for(const r of rows){s.v26+=r.v26;s.v25+=r.v25;if(r.v26>=r.v25&&r.v25>0)s.nAc25++;if(r.meta>0){s.meta+=r.meta;s.mv+=r.v26;s.nMeta++;if(r.v26>=r.meta)s.nAcMeta++}if(r.c26&&r.c25){s.c26+=r.c26;s.c25+=r.c25}}
@@ -1380,31 +1379,87 @@ function graficoAno(el,rows){if(!el||!rows.length)return;const W=Math.max(280,el
     if(r.meta){const mm=r.parcial?r.meta:r.meta;g+=`<line x1="${(x0-bw-5).toFixed(1)}" x2="${(x0+bw+5).toFixed(1)}" y1="${Y(mm).toFixed(1)}" y2="${Y(mm).toFixed(1)}" style="stroke:var(--ink);stroke-width:2.5;stroke-linecap:round"/>`}
     g+=`<rect x="${(pl+gw*i).toFixed(1)}" y="0" width="${gw.toFixed(1)}" height="${H}" fill="transparent"/></g><text class="ax" x="${x0.toFixed(1)}" y="${H-8}" text-anchor="middle"${r.parcial?' style="font-weight:600"':''}>${mesN}</text>`});
   el.innerHTML=`<svg class="anochart" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Venda por mês: 2025, 2026 e meta">${g}</svg>`}
+function anoDados(l){const day=curDay(l),cur=day.slice(0,7),y=cur.slice(0,4),A=M.ano[l]||{},An=M.ana[l],B=M.base[l]||{},rows=[];
+  // peças e cupons de venda (Omie, sem trocas) e os de 2025: dias da base (planilha META) ou o mesmo mês de 2025 na Omie
+  const pecas=(m,fim)=>{let p=0,n=0,p25=0,n25=0;for(let d=1;d<=fim;d++){const x=m+'-'+pad(d),a=An&&An.dias[x],b=B[x];if(a){p+=+a.p||0;n+=+a.n||0}if(b&&b.n25){p25+=+b.p25||0;n25+=+b.n25||0}}
+    if(!n25&&An){const m25=(+m.slice(0,4)-1)+m.slice(4);for(let d=1;d<=fim;d++){const a=An.dias[m25+'-'+pad(d)];if(a){p25+=+a.p||0;n25+=+a.n||0}}}return{p,cup:n,p25,cup25:n25}};
+  for(let i=1;i<=12;i++){const m=`${y}-${String(i).padStart(2,'0')}`;if(m>cur)break;
+    if(m<cur){const a=A[m];if(!a)continue;const ms=metaMes(l,m);rows.push({m,v26:+a.v26||0,v25:+a.v25||0,c26:a.c26,c25:a.c25,meta:ms.meta||+a.meta||0,...pecas(m,dim(m))})}
+    else{const T=per(l,mtd(day)),ms=metaMes(l,m),sd=saude(l,day),pc=pecas(m,+day.slice(8));rows.push({m,v26:T.v,v25:T.v25,c26:T.n,c25:T.c25,meta:T.md||0,metaMes:ms.meta,parcial:true,ate:day,prev:sd.P.total,p:T.p,cup:T.cup,p25:T.cup25?T.p25:pc.p25,cup25:T.cup25||pc.cup25})}}
+  return rows}
+/* ---------- Ano: indicadores (venda, clientes, ticket, P.A., preço da peça), sempre contra 2025 ---------- */
+function anoAgg(rs){const A={v26:0,v25:0,c26:0,c25:0,vc26:0,vc25:0,p:0,cup:0,pq:0,cupq:0,p25:0,cup25:0,meta:0,mv:0,n:rs.length,parcial:rs.some(r=>r.parcial)};
+  for(const r of rs){A.v26+=r.v26;A.v25+=r.v25;if(r.c26&&r.c25){A.c26+=+r.c26;A.c25+=+r.c25;A.vc26+=r.v26;A.vc25+=r.v25}A.p+=r.p||0;A.cup+=r.cup||0;
+    if(r.cup25&&r.cup){A.pq+=r.p;A.cupq+=r.cup;A.p25+=r.p25;A.cup25+=r.cup25}if(r.meta>0){A.meta+=r.meta;A.mv+=r.v26}}return A}
+const fMi=x=>x>=1e6?(x/1e6).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mi':k(x);
+const ANOIND={
+  v:{n:'Venda',f:x=>BRL.format(x),ax:fMi,val:A=>[A.v25,A.v26],g:A=>A.v25?A.v26/A.v25-1:null},
+  c:{n:'Clientes',f:x=>NUM.format(Math.round(x)),ax:x=>NUM.format(Math.round(x)),val:A=>[A.c25||null,A.c26||null],g:A=>A.c25?A.c26/A.c25-1:null},
+  tk:{n:'Ticket médio',f:x=>BRL2.format(x),ax:x=>'R$ '+Math.round(x),val:A=>[A.c25?A.vc25/A.c25:null,A.c26?A.vc26/A.c26:null],g:A=>A.c25&&A.c26&&A.vc25?(A.vc26/A.c26)/(A.vc25/A.c25)-1:null},
+  pa:{n:'P.A.',f:x=>nf2(x),ax:x=>nf2(x),val:A=>[A.cup25?A.p25/A.cup25:null,A.cup?A.p/A.cup:null],g:A=>A.cup25&&A.cupq&&A.p25?(A.pq/A.cupq)/(A.p25/A.cup25)-1:null},
+  pm:{n:'Preço médio da peça',f:x=>BRL2.format(x),ax:x=>'R$ '+Math.round(x),val:A=>{const[t5,t6]=ANOIND.tk.val(A),[p5,p6]=ANOIND.pa.val(A);return[t5&&p5?t5/p5:null,t6&&p6?t6/p6:null]},g:A=>{const a=ANOIND.tk.g(A),b=ANOIND.pa.g(A);return a==null||b==null?null:(1+a)/(1+b)-1}}};
+const ANOP={ano:['Ano',[1,2,3,4,5,6,7,8,9,10,11,12]],s1:['1º semestre',[1,2,3,4,5,6]],s2:['2º semestre',[7,8,9,10,11,12]],t1:['1º tri',[1,2,3]],t2:['2º tri',[4,5,6]],t3:['3º tri',[7,8,9]],t4:['4º tri',[10,11,12]]};
+const anoMes=(rows,p)=>rows.filter(r=>ANOP[p][1].includes(+r.m.slice(5)));
+function hmCor(g){if(g==null||!isFinite(g))return'background:var(--surface-2);color:var(--muted)';const t=Math.min(1,Math.abs(g)/.3);return`background:color-mix(in srgb,var(--${g>=0?'green':'red'}) ${Math.round(12+t*53)}%,transparent)`}
+function hmTab(cols,linhas){return`<div class="hmw"><table class="hm" style="min-width:${150+cols.length*62}px"><thead><tr><th></th>${cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${linhas.map(L=>`<tr${L.attr||''}><td class="lb">${L.nome}</td>${L.cells.map(c=>`<td class="${c.tot?'tot':''}" style="${hmCor(c.g)}" data-tip="${esc(c.tip)}">${sg(c.g,0)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}
+const anoTip=(I,A,tit)=>{const[a,b]=I.val(A);return`${tit}${A.parcial?' (em andamento)':''}\n${I.n} 2025: ${a==null?'—':I.f(a)}\n${I.n} 2026: ${b==null?'—':I.f(b)}\nCrescimento: ${sg(I.g(A))}`};
+function graficoLinha(el,rows,kk){if(!el||!rows.length)return;const I=ANOIND[kk],W=Math.max(280,el.clientWidth),H=W<500?210:250,pl=48,pr=8,pt=14,pb=26,n=rows.length,gw=(W-pl-pr)/n;
+  const pts=rows.map(r=>{const A=anoAgg([r]),[a,b]=I.val(A);return{r,A,a,b,g:I.g(A)}}),vs=pts.flatMap(p=>[p.a,p.b]).filter(v=>v!=null&&isFinite(v));
+  if(!vs.length){el.innerHTML=`<p class="empty">Sem ${I.n.toLowerCase()} nos meses deste período.</p>`;return}
+  let mn=Math.min(...vs),mx=Math.max(...vs);const fo=(mx-mn)*.18||mx*.1||1;mn=Math.max(0,mn-fo);mx+=fo;const Y=v=>pt+(H-pt-pb)*(1-(v-mn)/(mx-mn)),X=i=>pl+gw*i+gw/2;
+  let g='';for(const f of[0,.5,1]){const v=mn+(mx-mn)*f,yv=Y(v);g+=`<line class="gl" x1="${pl}" x2="${W-pr}" y1="${yv.toFixed(1)}" y2="${yv.toFixed(1)}"/><text class="ax" x="0" y="${(yv+4).toFixed(1)}">${I.ax(v)}</text>`}
+  const path=key=>{let d='',on=false;pts.forEach((p,i)=>{const v=p[key];if(v==null||!isFinite(v)){on=false;return}d+=(on?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1);on=true});return d};
+  g+=`<path d="${path('a')}" fill="none" style="stroke:var(--c25);stroke-width:2.5;stroke-linejoin:round"/><path d="${path('b')}" fill="none" style="stroke:var(--ink);stroke-width:2.5;stroke-linejoin:round"/>`;
+  pts.forEach((p,i)=>{const x=X(i).toFixed(1);g+=`<g data-tip="${esc(anoTip(I,p.A,MESL[+p.r.m.slice(5)-1]))}">${p.a!=null?`<circle cx="${x}" cy="${Y(p.a).toFixed(1)}" r="3.5" style="fill:var(--c25)"/>`:''}${p.b!=null?`<circle cx="${x}" cy="${Y(p.b).toFixed(1)}" r="5" style="fill:var(--${p.g==null?'ink':p.g>=0?'green':'red'})"/>`:''}<rect x="${(pl+gw*i).toFixed(1)}" y="0" width="${gw.toFixed(1)}" height="${H}" fill="transparent"/></g><text class="ax" x="${x}" y="${H-8}" text-anchor="middle"${p.r.parcial?' style="font-weight:600"':''}>${MES[+p.r.m.slice(5)-1]}</text>`});
+  el.innerHTML=`<svg class="anochart" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${I.n} por mês: 2025 e 2026">${g}</svg>`}
 function vAno(){const l=curStore(),day=curDay(l);if(!temBase(l))return head('Ano',lojaNome(l),l,day)+semBase(l);
-  const rows=anoDados(l),s=somaAno(rows),y=day.slice(0,4),r25=s.v25?s.v26/s.v25-1:null,rm=s.meta?s.mv/s.meta-1:null,cur=rows.find(r=>r.parcial);
-  const mIni=rows.find(r=>r.meta>0),perMeta=mIni?`${MES[+mIni.m.slice(5)-1]} a ${cur?fD(day):MES[+rows.at(-1).m.slice(5)-1]}`:'';
-  let o=head(`Ano de ${y} · ${esc(lojaNome(l))}`,`Janeiro a ${fD(day)} · contra 2025 nos mesmos dias da semana`,l,day);
-  o+=`<div class="tiles">${tile(corAno(s.v26,0,s.v25),'Venda no ano',BRL.format(s.v26),`2025: ${BRL.format(s.v25)} · mesmo período`)}
-  ${tile(gr(r25),'<i class="lx">Ano · 2025 vs 2026</i><i class="sx">Ano vs 2025</i>',sg(r25),`${sgR(s.v26-s.v25)} sobre 2025`)}
-  ${tile(rm==null?'':rm>=0?'blue':'red','Meta',rm==null?'—':sgR(s.mv-s.meta),s.meta?`${BRL.format(s.mv)} de ${BRL.format(s.meta)} · ${perMeta}`:'nenhum mês com meta na planilha')}
-  ${tile('','Meses no ano',`${s.nAc25} de ${s.n}`,`acima de 2025${s.nMeta?` · bateram a meta: ${s.nAcMeta} de ${s.nMeta}`:''}`)}</div>`;
-  o+=`<section class="card"><div class="ch"><h3>Mês a mês</h3><span class="note">barra cinza = 2025 · colorida = 2026 (azul = meta e 2025 · verde = só 2025 · vermelho = nenhum) · traço = meta</span></div><div class="chart" id="cAno"></div>
-  ${s.nMeta<rows.length?`<p class="note">A meta aparece só nos meses em que a planilha META da loja tem a meta preenchida${mIni?` (de ${MESL[+mIni.m.slice(5)-1]} em diante)`:''}. Nos outros meses a comparação é só com 2025.</p>`:''}</section>`;
-  // tabela mês a mês com acumulado
+  const P=ANOP[S.anoP]?S.anoP:'ano',K=ANOIND[S.anoK]?S.anoK:'v',I=ANOIND[K],todos=anoDados(l),rows=anoMes(todos,P),y=day.slice(0,4),cur=rows.find(r=>r.parcial);
+  const segP=`<div class="seg" role="group" aria-label="Período do ano">${Object.entries(ANOP).map(([kk,[t]])=>`<button data-act="anop" data-id="${kk}" aria-pressed="${P===kk}">${t}</button>`).join('')}</div>`;
+  const segK=`<div class="seg sm" role="group" aria-label="Indicador">${Object.entries(ANOIND).map(([kk,x])=>`<button data-act="anok" data-id="${kk}" aria-pressed="${K===kk}">${x.n==='Preço médio da peça'?'Preço da peça':x.n}</button>`).join('')}</div>`;
+  let o=head(`Ano de ${y} · ${esc(lojaNome(l))}`,`${ANOP[P][0]==='Ano'?'Janeiro a '+fD(day):ANOP[P][0]+' de '+y} · contra 2025 nos mesmos dias da semana`,l,day);
+  o+=`<div class="ano-ctrl">${segP}</div>`;
+  if(!rows.length)return o+`<p class="empty">Ainda não há meses de ${ANOP[P][0].toLowerCase()} de ${y} com venda.</p>`;
+  const A=anoAgg(rows),s=somaAno(rows),rm=A.meta?A.mv/A.meta-1:null,mIni=rows.find(r=>r.meta>0),perMeta=mIni?`${MES[+mIni.m.slice(5)-1]} a ${cur?fD(day):MES[+rows.at(-1).m.slice(5)-1]}`:'';
+  // meses que têm o indicador nos dois anos (clientes e peças de 2025 não existem em todos os meses da planilha)
+  const cob=X=>{const ms=rows.filter(r=>X.g(anoAgg([r]))!=null);return ms.length===rows.length?'':ms.length?` · só ${MES[+ms[0].m.slice(5)-1]}${ms.length>1?' a '+MES[+ms.at(-1).m.slice(5)-1]:''}`:' · sem 2025 para comparar'};
+  const tI=kk=>{const X=ANOIND[kk],[a,b]=X.val(A),g=X.g(A);return tile(gr(g),X.n,b==null?'—':X.f(b),`<b class="${gr(g)}">${sg(g)}</b> sobre 2025 · 2025: ${a==null?'—':X.f(a)}${cob(X)}`)};
+  o+=`<div class="tiles">${tI('v')}${tI('c')}${tI('tk')}${tI('pa')}${tI('pm')}
+  ${tile(rm==null?'':rm>=0?'blue':'red','Meta',rm==null?'—':sgR(A.mv-A.meta),A.meta?`${BRL.format(A.mv)} de ${BRL.format(A.meta)} · ${perMeta}`:'nenhum mês com meta na planilha')}
+  ${tile('','Meses acima de 2025',`${s.nAc25} de ${s.n}`,s.nMeta?`bateram a meta: ${s.nAcMeta} de ${s.nMeta}`:'')}</div>`;
+  // gráfico do indicador escolhido
+  o+=`<section class="card"><div class="ch"><h3>${I.n} mês a mês</h3>${segK}</div><div class="chart" id="cAno"></div>
+  <p class="note">${K==='v'?'barra cinza = 2025 · colorida = 2026 (azul = meta e 2025 · verde = só 2025 · vermelho = nenhum) · traço = meta':'linha cinza = 2025 · linha forte = 2026 (ponto verde = acima de 2025, vermelho = abaixo)'}${cur?` · ${MESL[+cur.m.slice(5)-1]} até ${fD(day)}`:''}</p></section>`;
+  // mapa de calor: indicadores x meses (crescimento sobre 2025)
+  const cols=rows.map(r=>MES[+r.m.slice(5)-1]+(r.parcial?'*':'')).concat(ANOP[P][0]==='Ano'?'Ano':ANOP[P][0]);
+  const linI=Object.entries(ANOIND).map(([kk,X])=>({nome:X.n==='Preço médio da peça'?'Preço da peça':X.n,cells:rows.map(r=>{const Ar=anoAgg([r]);return{g:X.g(Ar),tip:anoTip(X,Ar,MESL[+r.m.slice(5)-1])}}).concat({g:X.g(A),tip:anoTip(X,A,ANOP[P][0]),tot:true})}));
+  o+=`<section class="card"><div class="ch"><h3>Mapa de calor</h3><span class="note">crescimento sobre 2025 · verde = acima, vermelho = abaixo · passe o mouse para ver os valores${cur?' · * mês em andamento':''}</span></div>${hmTab(cols,linI)}`;
+  if(l==='todas'){const ids=M.okTodas,lin=ids.map(id=>{const rr=anoMes(anoDados(id),P),Al=anoAgg(rr);return{id,Al,nome:esc(lojaNome(id)),attr:` data-act="sel" data-id="${esc(id)}" style="cursor:pointer"`,cells:rows.map(r=>{const x=rr.find(q=>q.m===r.m),Ar=x?anoAgg([x]):null;return Ar?{g:I.g(Ar),tip:anoTip(I,Ar,lojaNome(id)+' · '+MESL[+r.m.slice(5)-1])}:{g:null,tip:'sem dados'}}).concat({g:I.g(Al),tip:anoTip(I,Al,lojaNome(id)+' · '+ANOP[P][0]),tot:true})}}).sort((a,b)=>(I.g(b.Al)??-9)-(I.g(a.Al)??-9));
+    o+=`<h4 class="ese-h4">Lojas · ${I.n.toLowerCase()} (troque o indicador no gráfico acima)</h4>${hmTab(cols,lin)}`}
+  o+=`</section>`;
+  // trimestres e semestres: quanto cada um representa, crescimento, contra o anterior
+  const grupos=[['t1','1º tri'],['t2','2º tri'],['t3','3º tri'],['t4','4º tri']].map(([kk,t])=>({kk,t,rs:anoMes(todos,kk)})).filter(q=>q.rs.length).map(q=>({...q,A:anoAgg(q.rs)}));
+  const sems=[['s1','1º semestre'],['s2','2º semestre']].map(([kk,t])=>({kk,t,rs:anoMes(todos,kk)})).filter(q=>q.rs.length).map(q=>({...q,A:anoAgg(q.rs)}));
+  if(grupos.length){const T6=grupos.reduce((t,q)=>t+q.A.v26,0),T5=grupos.reduce((t,q)=>t+q.A.v25,0),best=grupos.reduce((a,q)=>(ANOIND.v.g(q.A)??-9)>(ANOIND.v.g(a.A)??-9)?q:a),mai=grupos.reduce((a,q)=>q.A.v26>a.A.v26?q:a);
+    const linQ=(q,i,arr)=>{const ant=arr[i-1],gq=ant?q.A.v26/ant.A.v26-1:null,gq5=ant&&ant.A.v25?q.A.v25/ant.A.v25-1:null,c=kk=>{const g=ANOIND[kk].g(q.A),[a,b]=ANOIND[kk].val(q.A);return`<td data-l="${ANOIND[kk].n}" class="${gr(g)}" data-tip="${esc(anoTip(ANOIND[kk],q.A,q.t))}">${b==null?'—':ANOIND[kk].f(b)} <small>${sg(g)}</small></td>`};
+      return`<tr class="${q===best&&arr===grupos?'ese-pk':''}"><td data-l="Período"><b>${q.t}</b>${q.A.parcial?' <span class="note">em andamento</span>':''}${q===best&&arr===grupos&&grupos.length>1?' <span class="note">· melhor crescimento</span>':''}</td><td data-l="Venda 2026">${BRL.format(q.A.v26)}</td><td data-l="Parte do ano">${nf1(q.A.v26/(arr===grupos?T6:T6)*100)}% <small class="note">2025: ${T5?nf1(q.A.v25/T5*100):'—'}%</small></td><td data-l="vs 2025" class="p ${gr(ANOIND.v.g(q.A))}"><b>${sg(ANOIND.v.g(q.A))}</b></td><td data-l="vs anterior" class="${gr(gq)}">${!ant?'—':q.A.parcial?'<span class="note">em andamento</span>':sg(gq)+` <small class="note">2025: ${sg(gq5)}</small>`}</td>${c('c')}${c('tk')}${c('pa')}${c('pm')}</tr>`};
+    const cor=['var(--c25)','color-mix(in srgb,var(--bar) 50%,var(--c25))','color-mix(in srgb,var(--bar) 78%,var(--c25))','var(--bar)'],bar=(key,tot)=>`<div class="qbar">${grupos.map(q=>{const pc=tot?q.A[key]/tot*100:0,i=+q.kk.slice(1)-1;return pc>0?`<span style="width:${pc}%;background:${cor[i]};color:var(--${i<2?'ink':'surface'})" data-tip="${esc(`${q.t} ${key==='v26'?'2026':'2025'}\n${BRL.format(q.A[key])} · ${nf1(pc)}% do total`)}">${pc>=9?`${q.t.replace('º tri','T').replace(/^(\d)T$/,'T$1')} ${Math.round(pc)}%`:''}</span>`:''}).join('')}</div>`;
+    o+=`<section class="card"><div class="ch"><h3>Trimestres e semestres</h3><span class="note">o ano todo, independente do filtro · melhor crescimento destacado</span></div>
+    <p class="sub">Melhor trimestre em crescimento: <b class="${gr(ANOIND.v.g(best.A))}">${best.t} (${sg(ANOIND.v.g(best.A))})</b>. Maior venda: <b>${mai.t}</b>, ${nf1(mai.A.v26/T6*100)}% do ano${mai.A.parcial?' (ainda em andamento)':''}.${cur?` O ano vai até ${fD(day)}: a parte do 4º tri ainda cresce.`:''}</p>
+    <div class="qbars"><div><span class="note">Como o ano se divide · 2025</span>${bar('v25',T5)}</div><div><span class="note">2026</span>${bar('v26',T6)}</div></div>
+    <table class="tbl tdia-t"><thead><tr><th>Período</th><th>Venda 2026</th><th>Parte do ano</th><th>vs 2025</th><th>vs anterior</th><th>Clientes</th><th>Ticket médio</th><th>P.A.</th><th>Preço da peça</th></tr></thead><tbody>${grupos.map(linQ).join('')}${sems.map((q,i,arr)=>linQ(q,i,arr)).join('').replace('<tr class="">','<tr class="sep">')}</tbody></table>
+    <ul class="tdia-m c3"><li class="cab"><span>Período</span><span>Venda 2026</span><span>vs 2025</span></li>${grupos.concat(sems).map(q=>`<li class="${q===best?'ese-pk':''}"><b class="dd">${q.t}${q.A.parcial?' *':''}</b><b>${BRL.format(q.A.v26)}</b><span class="${gr(ANOIND.v.g(q.A))}">${sg(ANOIND.v.g(q.A))}</span><small>${nf1(q.A.v26/T6*100)}% do ano · clientes ${sg(ANOIND.c.g(q.A))} · ticket ${sg(ANOIND.tk.g(q.A))} · P.A. ${sg(ANOIND.pa.g(q.A))} · preço da peça ${sg(ANOIND.pm.g(q.A))}</small></li>`).join('')}</ul></section>`}
+  // tabela mês a mês: venda, meta e indicadores
   let a26=0,a25=0;const lin=[],li=[];
-  for(const r of rows){a26+=r.v26;a25+=r.v25;const v=r.v25?r.v26/r.v25-1:null,vm=r.meta?r.v26/r.meta-1:null,ac=a25?a26/a25-1:null,c=corAno(r.v26,r.meta,r.v25),nm=MESL[+r.m.slice(5)-1]+(r.parcial?` <span class="note">até ${fD(r.ate)}</span>`:'');
-    lin.push(`<tr><td data-l="Mês">${nm}</td><td data-l="2025">${BRL.format(r.v25)}</td><td data-l="2026" class="p ${c}">${BRL.format(r.v26)}</td><td data-l="vs 2025" class="${gr(v)}">${sg(v)}</td><td data-l="Meta">${r.meta?BRL.format(r.meta):'—'}</td><td data-l="vs meta" class="${vm==null?'':vm>=0?'blue':'red'}">${vm==null?'—':sgR(r.v26-r.meta)}</td><td data-l="Acumulado 2026">${BRL.format(a26)}</td><td data-l="Acumulado vs 2025" class="${gr(ac)}">${sg(ac)}</td></tr>`);
-    li.push(`<li><b class="dd">${nm}</b><b class="${c}">${BRL.format(r.v26)}</b><span class="${gr(v)}">${sg(v,0)}</span><small>2025 ${BRL.format(r.v25)}${r.meta?` · meta ${BRL.format(r.meta)} <i class="${vm>=0?'blue':'red'}">${sgK(r.v26-r.meta)}</i>`:''} · acumulado ${BRL.format(a26)} <i class="${gr(ac)}">${sg(ac,1)}</i>${r.parcial&&r.prev?` · previsão do mês ${BRL.format(r.prev)}`:''}</small></li>`)}
-  o+=`<section class="card"><div class="ch"><h3>Tabela do ano</h3><span class="note">${cur&&cur.prev?`${MESL[+cur.m.slice(5)-1]}: previsão de ${BRL.format(cur.prev)} no fim do mês, se continuar nesse ritmo`:''}</span></div>
-  <table class="tbl tdia-t"><thead><tr><th>Mês</th><th>2025</th><th>2026</th><th>vs 2025</th><th>Meta</th><th>vs meta (R$)</th><th>Acumulado 2026</th><th>Acumulado vs 2025</th></tr></thead><tbody>${lin.join('')}
-  <tr class="tot"><td data-l="">Ano até ${fD(day)}</td><td data-l="2025">${BRL.format(s.v25)}</td><td data-l="2026" class="${gr(r25)}">${BRL.format(s.v26)}</td><td data-l="vs 2025" class="${gr(r25)}">${sg(r25)}</td><td data-l="Meta">${s.meta?BRL.format(s.meta):'—'}</td><td data-l="vs meta" class="${rm==null?'':rm>=0?'blue':'red'}">${rm==null?'—':sgR(s.mv-s.meta)}</td><td></td><td></td></tr></tbody></table>
-  <ul class="tdia-m c3"><li class="cab"><span>Mês</span><span>2026</span><span>vs 2025</span></li>${li.join('')}<li class="tot"><b class="dd">Ano até ${fD(day)}</b><b class="${gr(r25)}">${BRL.format(s.v26)}</b><span class="${gr(r25)}">${sg(r25,1)}</span><small>2025 ${BRL.format(s.v25)}${s.meta?` · meta (${perMeta}) <i class="${rm>=0?'blue':'red'}">${sgK(s.mv-s.meta)}</i>`:''}</small></li></ul></section>`;
-  // lojas no ano (visão do grupo): do pior para o melhor contra 2025
-  if(l==='todas'){const L=M.okTodas.map(id=>{const rr=anoDados(id),x=somaAno(rr);return{id,nome:lojaNome(id),...x,r:x.v25?x.v26/x.v25-1:null,rm:x.meta?x.mv/x.meta-1:null}}).sort((a,b)=>(a.r??-9)-(b.r??-9));
-    o+=`<section class="card"><div class="ch"><h3>Lojas no ano</h3><span class="note">do pior para o melhor contra 2025 · clique para abrir a loja</span></div>
-    <table class="tbl tfix"><thead><tr><th>Loja</th><th>2026</th><th>vs 2025</th><th>vs meta (R$)</th></tr></thead><tbody>${L.map((x,i)=>`<tr data-act="sel" data-id="${esc(x.id)}" style="cursor:pointer"><td>${L.length-i}º ${esc(x.nome)}</td><td class="p ${corAno(x.v26,0,x.v25)}">${BRL.format(x.v26)}</td><td class="${gr(x.r)}">${sg(x.r,1)}</td><td class="${x.rm==null?'':x.rm>=0?'blue':'red'}">${x.rm==null?'—':sgK(x.mv-x.meta)}</td></tr>`).join('')}</tbody></table>
-    <p class="note">vs meta = quanto a venda dos meses com meta na planilha (${perMeta}) ficou acima ou abaixo da soma dessas metas, em reais; no mês atual, a meta até o dia.</p></section>`}
-  setTimeout(()=>graficoAno($('#cAno'),rows));return o}
+  for(const r of rows){a26+=r.v26;a25+=r.v25;const Ar=anoAgg([r]),v=r.v25?r.v26/r.v25-1:null,vm=r.meta?r.v26/r.meta-1:null,ac=a25?a26/a25-1:null,c=corAno(r.v26,r.meta,r.v25),nm=MESL[+r.m.slice(5)-1]+(r.parcial?` <span class="note">até ${fD(r.ate)}</span>`:''),ci=kk=>{const X=ANOIND[kk],g=X.g(Ar),b=X.val(Ar)[1];return`<td data-l="${X.n}" class="${gr(g)}">${b==null?'—':X.f(b)} <small>${sg(g,0)}</small></td>`};
+    lin.push(`<tr><td data-l="Mês">${nm}</td><td data-l="2025">${BRL.format(r.v25)}</td><td data-l="2026" class="p ${c}">${BRL.format(r.v26)}</td><td data-l="vs 2025" class="${gr(v)}">${sg(v)}</td><td data-l="vs meta" class="${vm==null?'':vm>=0?'blue':'red'}">${vm==null?'—':sgR(r.v26-r.meta)}</td><td data-l="Acumulado vs 2025" class="${gr(ac)}">${sg(ac)}</td>${ci('c')}${ci('tk')}${ci('pa')}${ci('pm')}</tr>`);
+    li.push(`<li><b class="dd">${nm}</b><b class="${c}">${BRL.format(r.v26)}</b><span class="${gr(v)}">${sg(v,0)}</span><small>2025 ${BRL.format(r.v25)}${r.meta?` · meta <i class="${vm>=0?'blue':'red'}">${sgK(r.v26-r.meta)}</i>`:''} · clientes ${sg(ANOIND.c.g(Ar),0)} · ticket ${sg(ANOIND.tk.g(Ar),0)} · P.A. ${sg(ANOIND.pa.g(Ar),0)} · preço da peça ${sg(ANOIND.pm.g(Ar),0)} · acumulado <i class="${gr(ac)}">${sg(ac,1)}</i>${r.parcial&&r.prev?` · previsão do mês ${BRL.format(r.prev)}`:''}</small></li>`)}
+  const r25=ANOIND.v.g(A),tc=kk=>{const X=ANOIND[kk],g=X.g(A),b=X.val(A)[1];return`<td data-l="${X.n}" class="${gr(g)}">${b==null?'—':X.f(b)} <small>${sg(g,0)}</small></td>`};
+  o+=`<section class="card"><div class="ch"><h3>Tabela de ${ANOP[P][0]==='Ano'?'ano':ANOP[P][0]}</h3><span class="note">${cur&&cur.prev?`${MESL[+cur.m.slice(5)-1]}: previsão de ${BRL.format(cur.prev)} no fim do mês, se continuar nesse ritmo`:''}</span></div>
+  <table class="tbl tdia-t"><thead><tr><th>Mês</th><th>2025</th><th>2026</th><th>vs 2025</th><th>vs meta (R$)</th><th>Acumulado vs 2025</th><th>Clientes</th><th>Ticket médio</th><th>P.A.</th><th>Preço da peça</th></tr></thead><tbody>${lin.join('')}
+  <tr class="tot"><td data-l="">${ANOP[P][0]==='Ano'?'Ano até '+fD(day):ANOP[P][0]}</td><td data-l="2025">${BRL.format(A.v25)}</td><td data-l="2026" class="${gr(r25)}">${BRL.format(A.v26)}</td><td data-l="vs 2025" class="${gr(r25)}">${sg(r25)}</td><td data-l="vs meta" class="${rm==null?'':rm>=0?'blue':'red'}">${rm==null?'—':sgR(A.mv-A.meta)}</td><td></td>${tc('c')}${tc('tk')}${tc('pa')}${tc('pm')}</tr></tbody></table>
+  <ul class="tdia-m c3"><li class="cab"><span>Mês</span><span>2026</span><span>vs 2025</span></li>${li.join('')}<li class="tot"><b class="dd">${ANOP[P][0]==='Ano'?'Ano até '+fD(day):ANOP[P][0]}</b><b class="${gr(r25)}">${BRL.format(A.v26)}</b><span class="${gr(r25)}">${sg(r25,1)}</span><small>2025 ${BRL.format(A.v25)} · clientes ${sg(ANOIND.c.g(A))} · ticket ${sg(ANOIND.tk.g(A))} · P.A. ${sg(ANOIND.pa.g(A))} · preço da peça ${sg(ANOIND.pm.g(A))}</small></li></ul>
+  <p class="note">P.A. = peças por cupom de venda (sem trocas, da Omie); preço da peça = ticket ÷ P.A. Traço (—) = mês sem o dado de 2025 para comparar: os clientes vêm da planilha META (em várias lojas, só de agosto em diante) e as peças de 2025 só existem nos meses mais recentes.</p></section>`;
+  setTimeout(()=>K==='v'?graficoAno($('#cAno'),rows):graficoLinha($('#cAno'),rows,K));return o}
 
 /* ---------- Metas ---------- */
 function vMetas(){const l=curStore(),ref=refOf(l),m=S.metaMes||ref.slice(0,7),day=m===ref.slice(0,7)?curDay(l):(m<ref.slice(0,7)?m+'-'+pad(dim(m)):m+'-01'),ms=metaMes(l,m),v25=v25mes(l,m)||(M.ano[l]?.[m]?.v25||0);
@@ -2328,7 +2383,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]
   else if(a==='dfam'){S.fp={t:'fam',id};S.fpChN=10;S.fpPN=15;location.hash='produto'}else if(a==='dlimpa'){S.df={};S.nProd=12;render()}
   else if(a==='dmat'){const F={};id.split('|').forEach(p=>{const[k,v]=p.split(':');F[k]=v});S.df=F;S.dem='refs';S.nProd=12;render();window.scrollTo({top:0,behavior:'smooth'})}
   else if(a==='vendgo'){S.sel='todas';S.vendG=id;if(S.view!=='equipe')location.hash='equipe';else render();setTimeout(()=>$('#ficha')?.scrollIntoView({behavior:'smooth',block:'start'}),120)}
-  else if(a==='rk'){S.rk=id;render()}else if(a==='esezero'){S.ese={};render()}
+  else if(a==='rk'){S.rk=id;render()}else if(a==='anop'){S.anoP=id;render()}else if(a==='anok'){S.anoK=id;render()}else if(a==='esezero'){S.ese={};render()}
   else if(a==='fam'){S.fam=id||null;S.nProd=12;render()}else if(a==='mais'){S.nProd+=12;render()}
   else if(a==='sel'){S.sel=id;ls.set('loja-sel',id);S.dia=null;location.hash='visao'}
   else if(a==='pct'){const l=curStore(),m=S.metaMes||refOf(l).slice(0,7),v=v25mes(l,m)||(M.ano[l]?.[m]?.v25||0),p=pnum($('#mt-pct').value)/100;if(v&&p){$('#mt-meta').value=fMilhar(v*(1+p));$('#mt-bonus').value=fMilhar(v*(1+p+.04));$('#mt-super').value=fMilhar(v*(1+p+.08))}}
