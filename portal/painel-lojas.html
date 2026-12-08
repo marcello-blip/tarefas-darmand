@@ -116,7 +116,7 @@ main{container-type:inline-size;container-name:main}
 .anochart{display:block;width:100%;height:auto}
 .vlojas td.hc{border-radius:6px;color:var(--ink)}.vlojas td small{font-size:11.5px}.vlojas td.expl{min-width:170px;font-size:12.5px;line-height:1.35}.vlojas{border-collapse:separate;border-spacing:0 3px}
 .ano-ctrl{margin:-4px 0 14px}.ano-ctrl .seg,.card .ch .seg.sm{max-width:100%}
-.hmw{overflow-x:auto;margin:0 -4px}.hm{width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed}.hm th{font-size:11.5px;color:var(--muted);font-weight:500;padding:2px}.hm td{border-radius:6px;text-align:center;font-size:12.5px;padding:9px 2px;font-variant-numeric:tabular-nums;color:var(--ink);cursor:default}.hm td.lb{text-align:left;background:none;font-weight:600;padding-left:4px;width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hm td.tot{font-weight:700;box-shadow:inset 0 0 0 1.5px var(--ink)}
+.hmw{overflow-x:auto;margin:0 -4px}.hmq td{line-height:1.25}.hmq td small{display:block;font-size:10.5px;opacity:.85}.hm tr.sep td{border-top:2px solid var(--line)}.hm{width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed}.hm th{font-size:11.5px;color:var(--muted);font-weight:500;padding:2px}.hm td{border-radius:6px;text-align:center;font-size:12.5px;padding:9px 2px;font-variant-numeric:tabular-nums;color:var(--ink);cursor:default}.hm td.lb{text-align:left;background:none;font-weight:600;padding-left:4px;width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hm td.tot{font-weight:700;box-shadow:inset 0 0 0 1.5px var(--ink)}
 .qbars{display:grid;gap:8px;margin:6px 0 14px}.qbar{display:flex;height:28px;border-radius:8px;overflow:hidden;margin-top:3px}.qbar span{display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden}
 tr.sep td{border-top:2px solid var(--line)}.anochart g[data-tip]{cursor:default}
 /* busca da ficha do produto: caixa larga e lista de sugestões própria */
@@ -1405,15 +1405,15 @@ function graficoAno(el,rows){if(!el||!rows.length)return;const W=Math.max(280,el
   el.innerHTML=`<svg class="anochart" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Venda por mês: 2025, 2026 e meta">${g}</svg>`}
 function anoDados(l){const day=curDay(l),cur=day.slice(0,7),y=cur.slice(0,4),A=M.ano[l]||{},An=M.ana[l],B=M.base[l]||{},rows=[];
   // peças e cupons de venda (Omie, sem trocas) e os de 2025: dias da base (planilha META) ou o mesmo mês de 2025 na Omie
-  const pecas=(m,fim)=>{let p=0,n=0,p25=0,n25=0;for(let d=1;d<=fim;d++){const x=m+'-'+pad(d),a=An&&An.dias[x],b=B[x];if(a){p+=+a.p||0;n+=+a.n||0}if(b&&b.n25){p25+=+b.p25||0;n25+=+b.n25||0}}
-    if(!n25&&An){const m25=(+m.slice(0,4)-1)+m.slice(4);for(let d=1;d<=fim;d++){const a=An.dias[m25+'-'+pad(d)];if(a){p25+=+a.p||0;n25+=+a.n||0}}}return{p,cup:n,p25,cup25:n25}};
+  const pecas=(m,fim)=>{let p=0,n=0,p25=0,n25=0,pm=0;for(let d=1;d<=fim;d++){const x=m+'-'+pad(d),a=An&&An.dias[x],b=B[x];if(a){p+=+a.p||0;n+=+a.n||0}if(b&&b.n25){p25+=+b.p25||0;n25+=+b.n25||0;if(a)pm+=+a.p||0}}
+    if(!n25&&An){const m25=(+m.slice(0,4)-1)+m.slice(4);for(let d=1;d<=fim;d++){const a=An.dias[m25+'-'+pad(d)];if(a&&+a.p){p25+=+a.p||0;n25+=+a.n||0;const a6=An.dias[m+'-'+pad(d)];if(a6)pm+=+a6.p||0}}}return{p,cup:n,p25,cup25:n25,pm,pv25:p25}};
   for(let i=1;i<=12;i++){const m=`${y}-${String(i).padStart(2,'0')}`;if(m>cur)break;
     if(m<cur){const a=A[m];if(!a)continue;const ms=metaMes(l,m);rows.push({m,v26:+a.v26||0,v25:+a.v25||0,c26:a.c26,c25:a.c25,meta:ms.meta||+a.meta||0,...pecas(m,dim(m))})}
-    else{const T=per(l,mtd(day)),ms=metaMes(l,m),sd=saude(l,day),pc=pecas(m,+day.slice(8));rows.push({m,v26:T.v,v25:T.v25,c26:T.n,c25:T.c25,meta:T.md||0,metaMes:ms.meta,parcial:true,ate:day,prev:sd.P.total,p:T.p,cup:T.cup,p25:T.cup25?T.p25:pc.p25,cup25:T.cup25||pc.cup25})}}
+    else{const T=per(l,mtd(day)),ms=metaMes(l,m),sd=saude(l,day),pc=pecas(m,+day.slice(8));rows.push({m,v26:T.v,v25:T.v25,c26:T.n,c25:T.c25,meta:T.md||0,metaMes:ms.meta,parcial:true,ate:day,prev:sd.P.total,p:T.p,cup:T.cup,p25:T.cup25?T.p25:pc.p25,cup25:T.cup25||pc.cup25,pm:pc.pm,pv25:pc.pv25})}}
   return rows}
 /* ---------- Ano: indicadores (venda, clientes, ticket, P.A., preço da peça), sempre contra 2025 ---------- */
-function anoAgg(rs){const A={v26:0,v25:0,c26:0,c25:0,vc26:0,vc25:0,p:0,cup:0,pq:0,cupq:0,p25:0,cup25:0,meta:0,mv:0,n:rs.length,parcial:rs.some(r=>r.parcial)};
-  for(const r of rs){A.v26+=r.v26;A.v25+=r.v25;if(r.c26&&r.c25){A.c26+=+r.c26;A.c25+=+r.c25;A.vc26+=r.v26;A.vc25+=r.v25}A.p+=r.p||0;A.cup+=r.cup||0;
+function anoAgg(rs){const A={v26:0,v25:0,c26:0,c25:0,vc26:0,vc25:0,cAll:0,p:0,cup:0,pq:0,cupq:0,p25:0,cup25:0,pm:0,pv25:0,meta:0,mv:0,n:rs.length,parcial:rs.some(r=>r.parcial)};
+  for(const r of rs){A.v26+=r.v26;A.v25+=r.v25;A.cAll+=+r.c26||0;if(r.pm&&r.pv25&&r.pm>=.5*(r.p||0)){A.pm+=r.pm;A.pv25+=r.pv25}if(r.c26&&r.c25){A.c26+=+r.c26;A.c25+=+r.c25;A.vc26+=r.v26;A.vc25+=r.v25}A.p+=r.p||0;A.cup+=r.cup||0;
     if(r.cup25&&r.cup){A.pq+=r.p;A.cupq+=r.cup;A.p25+=r.p25;A.cup25+=r.cup25}if(r.meta>0){A.meta+=r.meta;A.mv+=r.v26}}return A}
 const fMi=x=>x>=1e6?(x/1e6).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mi':k(x);
 const ANOIND={
@@ -1421,6 +1421,7 @@ const ANOIND={
   c:{n:'Clientes',f:x=>NUM.format(Math.round(x)),ax:x=>NUM.format(Math.round(x)),val:A=>[A.c25||null,A.c26||null],g:A=>A.c25?A.c26/A.c25-1:null},
   tk:{n:'Ticket médio',f:x=>BRL2.format(x),ax:x=>'R$ '+Math.round(x),val:A=>[A.c25?A.vc25/A.c25:null,A.c26?A.vc26/A.c26:null],g:A=>A.c25&&A.c26&&A.vc25?(A.vc26/A.c26)/(A.vc25/A.c25)-1:null},
   pa:{n:'P.A.',f:x=>nf2(x),ax:x=>nf2(x),val:A=>[A.cup25?A.p25/A.cup25:null,A.cup?A.p/A.cup:null],g:A=>A.cup25&&A.cupq&&A.p25?(A.pq/A.cupq)/(A.p25/A.cup25)-1:null},
+  pc:{n:'Peças',f:x=>NUM.format(Math.round(x)),ax:x=>NUM.format(Math.round(x)),val:A=>[A.pv25||null,A.pm||null],g:A=>A.pv25&&A.pm?A.pm/A.pv25-1:null},
   pm:{n:'Preço médio da peça',f:x=>BRL2.format(x),ax:x=>'R$ '+Math.round(x),val:A=>{const[t5,t6]=ANOIND.tk.val(A),[p5,p6]=ANOIND.pa.val(A);return[t5&&p5?t5/p5:null,t6&&p6?t6/p6:null]},g:A=>{const a=ANOIND.tk.g(A),b=ANOIND.pa.g(A);return a==null||b==null?null:(1+a)/(1+b)-1}}};
 const ANOP={ano:['Ano',[1,2,3,4,5,6,7,8,9,10,11,12]],s1:['1º semestre',[1,2,3,4,5,6]],s2:['2º semestre',[7,8,9,10,11,12]],t1:['1º tri',[1,2,3]],t2:['2º tri',[4,5,6]],t3:['3º tri',[7,8,9]],t4:['4º tri',[10,11,12]]};
 const anoMes=(rows,p)=>rows.filter(r=>ANOP[p][1].includes(+r.m.slice(5)));
@@ -1436,6 +1437,24 @@ function graficoLinha(el,rows,kk){if(!el||!rows.length)return;const I=ANOIND[kk]
   g+=`<path d="${path('a')}" fill="none" style="stroke:var(--c25);stroke-width:2.5;stroke-linejoin:round"/><path d="${path('b')}" fill="none" style="stroke:var(--ink);stroke-width:2.5;stroke-linejoin:round"/>`;
   pts.forEach((p,i)=>{const x=X(i).toFixed(1);g+=`<g data-tip="${esc(anoTip(I,p.A,MESL[+p.r.m.slice(5)-1]))}">${p.a!=null?`<circle cx="${x}" cy="${Y(p.a).toFixed(1)}" r="3.5" style="fill:var(--c25)"/>`:''}${p.b!=null?`<circle cx="${x}" cy="${Y(p.b).toFixed(1)}" r="5" style="fill:var(--${p.g==null?'ink':p.g>=0?'green':'red'})"/>`:''}<rect x="${(pl+gw*i).toFixed(1)}" y="0" width="${gw.toFixed(1)}" height="${H}" fill="transparent"/></g><text class="ax" x="${x}" y="${H-8}" text-anchor="middle"${p.r.parcial?' style="font-weight:600"':''}>${MES[+p.r.m.slice(5)-1]}</text>`});
   el.innerHTML=`<svg class="anochart" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${I.n} por mês: 2025 e 2026">${g}</svg>`}
+const sInt=x=>(x>=0?'+':'−')+NUM.format(Math.abs(Math.round(x)));
+const QIND={v:{n:'Venda',show:A=>A.v26||null,f:x=>fMi(x),d:x=>sgK(x)},c:{n:'Clientes',show:A=>A.cAll||null,f:x=>NUM.format(Math.round(x)),d:sInt},
+  tk:{n:'Ticket médio',show:A=>A.cAll?A.v26/A.cAll:null,f:x=>'R$ '+Math.round(x),d:x=>(x>=0?'+':'−')+'R$ '+Math.abs(Math.round(x))},pc:{n:'Peças',show:A=>A.p||null,f:x=>NUM.format(Math.round(x)),d:sInt}};
+// quadro lojas x meses (grupo): valor de 2026 e aumento sobre 2025 do indicador escolhido
+function quadroLojas(rows,P){const K=QIND[S.anoQ]?S.anoQ:'v',Q=QIND[K],I=ANOIND[K],md=['val','g','d'].includes(S.anoQm)?S.anoQm:'val',per=ANOP[P][0];
+  const cel=(A,tit,tot)=>{if(!A)return{h:'—',g:null,tip:tit+'\nsem dados',tot};const g=I.g(A),[a,b]=I.val(A),v=Q.show(A),dif=a!=null&&b!=null?b-a:null;
+    const h=md==='g'?sg(g,0):md==='d'?(dif==null?'—':Q.d(dif)):`${v==null?'—':Q.f(v)}${g!=null?`<small>${sg(g,0)}</small>`:''}`;
+    return{h,g,tot,tip:`${tit}${A.parcial?' (em andamento)':''}\n${Q.n} 2026: ${v==null?'—':(K==='v'?BRL.format(v):K==='tk'?BRL2.format(v):NUM.format(Math.round(v)))}${a!=null&&b!=null?`\nComparação ${K==='pc'?'nos dias com peças de 2025':'com 2025'}: ${I.f(a)} → ${I.f(b)}`:'\nsem 2025 para comparar'}\nAumento: ${sg(g)}${dif!=null?' ('+Q.d(dif)+')':''}`}};
+  const lin=M.okTodas.map(id=>{const rr=anoMes(anoDados(id),P),Al=anoAgg(rr);return{id,Al,nome:esc(lojaNome(id)),cells:rows.map(r=>{const x=rr.find(q=>q.m===r.m);return cel(x?anoAgg([x]):null,lojaNome(id)+' · '+MESL[+r.m.slice(5)-1])}).concat(cel(rr.length?Al:null,lojaNome(id)+' · '+per,true))}}).sort((a,b)=>(I.g(b.Al)??-9)-(I.g(a.Al)??-9));
+  const G=anoAgg(rows),gl={nome:'<b>Grupo</b>',cells:rows.map(r=>cel(anoAgg([r]),'Grupo · '+MESL[+r.m.slice(5)-1])).concat(cel(G,'Grupo · '+per,true))};
+  const cg=lin.filter(x=>I.g(x.Al)!=null),top=cg[0],fim=cg.at(-1),ac=cg.filter(x=>I.g(x.Al)>=0).length;
+  const cols=rows.map(r=>MES[+r.m.slice(5)-1]+(r.parcial?'*':'')).concat(per==='Ano'?'Ano':per);
+  const seg=(act,cur,opts)=>`<div class="seg sm" role="group">${opts.map(([kk,t])=>`<button data-act="${act}" data-id="${kk}" aria-pressed="${cur===kk}">${t}</button>`).join('')}</div>`;
+  return`<section class="card"><div class="ch"><h3>Lojas mês a mês · ${Q.n.toLowerCase()}</h3>${seg('anoq',K,Object.entries(QIND).map(([kk,x])=>[kk,x.n]))}</div>
+  <div class="ano-ctrl">${seg('anoqm',md,[['val','Valor e aumento'],['g','Aumento %'],['d','Aumento em '+(K==='v'||K==='tk'?'R$':'número')]])}</div>
+  <p class="sub">${top?`Maior aumento ${per==='Ano'?'no ano':'no '+per.toLowerCase()}: <b class="${gr(I.g(top.Al))}">${top.nome} (${sg(I.g(top.Al))})</b>.`:'Sem 2025 para comparar neste período.'}${fim&&fim!==top?` Menor: <b class="${gr(I.g(fim.Al))}">${fim.nome} (${sg(I.g(fim.Al))})</b>.`:''}${cg.length?` ${ac} de ${cg.length} lojas acima de 2025 · grupo ${sg(I.g(G))}.`:''}</p>
+  <div class="hmw"><table class="hm hmq" style="min-width:${150+cols.length*74}px"><thead><tr><th></th>${cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${lin.concat(gl).map(L=>`<tr${L.id?` data-act="sel" data-id="${esc(L.id)}" style="cursor:pointer"`:' class="sep"'}><td class="lb">${L.nome}</td>${L.cells.map(c=>`<td class="${c.tot?'tot':''}" style="${hmCor(c.g)}" data-tip="${esc(c.tip)}">${c.h}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+  <p class="note">Cor = aumento sobre 2025 nos mesmos dias da semana (verde acima, vermelho abaixo; cinza = sem 2025) · do maior para o menor aumento ${per==='Ano'?'no ano':'no período'} · clique numa loja para abri-la${rows.some(r=>r.parcial)?' · * mês em andamento':''}. ${K==='c'||K==='tk'?'Clientes vêm da planilha META: em várias lojas só de agosto em diante.':K==='pc'?'Peças da Omie, sem trocas; o aumento compara só os dias que têm as peças de 2025 (existem nos meses mais recentes); o mês só entra se esses dias forem pelo menos metade das peças de 2026.':''}</p></section>`}
 function vAno(){const l=curStore(),day=curDay(l);if(!temBase(l))return head('Ano',lojaNome(l),l,day)+semBase(l);
   const P=ANOP[S.anoP]?S.anoP:'ano',K=ANOIND[S.anoK]?S.anoK:'v',I=ANOIND[K],todos=anoDados(l),rows=anoMes(todos,P),y=day.slice(0,4),cur=rows.find(r=>r.parcial);
   const segP=`<div class="seg" role="group" aria-label="Período do ano">${Object.entries(ANOP).map(([kk,[t]])=>`<button data-act="anop" data-id="${kk}" aria-pressed="${P===kk}">${t}</button>`).join('')}</div>`;
@@ -1457,9 +1476,8 @@ function vAno(){const l=curStore(),day=curDay(l);if(!temBase(l))return head('Ano
   const cols=rows.map(r=>MES[+r.m.slice(5)-1]+(r.parcial?'*':'')).concat(ANOP[P][0]==='Ano'?'Ano':ANOP[P][0]);
   const linI=Object.entries(ANOIND).map(([kk,X])=>({nome:X.n==='Preço médio da peça'?'Preço da peça':X.n,cells:rows.map(r=>{const Ar=anoAgg([r]);return{g:X.g(Ar),tip:anoTip(X,Ar,MESL[+r.m.slice(5)-1])}}).concat({g:X.g(A),tip:anoTip(X,A,ANOP[P][0]),tot:true})}));
   o+=`<section class="card"><div class="ch"><h3>Mapa de calor</h3><span class="note">crescimento sobre 2025 · verde = acima, vermelho = abaixo · passe o mouse para ver os valores${cur?' · * mês em andamento':''}</span></div>${hmTab(cols,linI)}`;
-  if(l==='todas'){const ids=M.okTodas,lin=ids.map(id=>{const rr=anoMes(anoDados(id),P),Al=anoAgg(rr);return{id,Al,nome:esc(lojaNome(id)),attr:` data-act="sel" data-id="${esc(id)}" style="cursor:pointer"`,cells:rows.map(r=>{const x=rr.find(q=>q.m===r.m),Ar=x?anoAgg([x]):null;return Ar?{g:I.g(Ar),tip:anoTip(I,Ar,lojaNome(id)+' · '+MESL[+r.m.slice(5)-1])}:{g:null,tip:'sem dados'}}).concat({g:I.g(Al),tip:anoTip(I,Al,lojaNome(id)+' · '+ANOP[P][0]),tot:true})}}).sort((a,b)=>(I.g(b.Al)??-9)-(I.g(a.Al)??-9));
-    o+=`<h4 class="ese-h4">Lojas · ${I.n.toLowerCase()} (troque o indicador no gráfico acima)</h4>${hmTab(cols,lin)}`}
   o+=`</section>`;
+  if(l==='todas')o+=quadroLojas(rows,P);
   // trimestres e semestres: quanto cada um representa, crescimento, contra o anterior
   const grupos=[['t1','1º tri'],['t2','2º tri'],['t3','3º tri'],['t4','4º tri']].map(([kk,t])=>({kk,t,rs:anoMes(todos,kk)})).filter(q=>q.rs.length).map(q=>({...q,A:anoAgg(q.rs)}));
   const sems=[['s1','1º semestre'],['s2','2º semestre']].map(([kk,t])=>({kk,t,rs:anoMes(todos,kk)})).filter(q=>q.rs.length).map(q=>({...q,A:anoAgg(q.rs)}));
@@ -2408,7 +2426,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]
   else if(a==='dfam'){S.fp={t:'fam',id};S.fpChN=10;S.fpPN=15;location.hash='produto'}else if(a==='dlimpa'){S.df={};S.nProd=12;render()}
   else if(a==='dmat'){const F={};id.split('|').forEach(p=>{const[k,v]=p.split(':');F[k]=v});S.df=F;S.dem='refs';S.nProd=12;render();window.scrollTo({top:0,behavior:'smooth'})}
   else if(a==='vendgo'){S.sel='todas';S.vendG=id;if(S.view!=='equipe')location.hash='equipe';else render();setTimeout(()=>$('#ficha')?.scrollIntoView({behavior:'smooth',block:'start'}),120)}
-  else if(a==='rk'){S.rk=id;render()}else if(a==='anop'){S.anoP=id;render()}else if(a==='anok'){S.anoK=id;render()}else if(a==='esezero'){S.ese={};render()}
+  else if(a==='rk'){S.rk=id;render()}else if(a==='anop'){S.anoP=id;render()}else if(a==='anok'){S.anoK=id;render()}else if(a==='anoq'){S.anoQ=id;render()}else if(a==='anoqm'){S.anoQm=id;render()}else if(a==='esezero'){S.ese={};render()}
   else if(a==='fam'){S.fam=id||null;S.nProd=12;render()}else if(a==='mais'){S.nProd+=12;render()}
   else if(a==='sel'){S.sel=id;ls.set('loja-sel',id);S.dia=null;location.hash='visao'}
   else if(a==='pct'){const l=curStore(),m=S.metaMes||refOf(l).slice(0,7),v=v25mes(l,m)||(M.ano[l]?.[m]?.v25||0),p=pnum($('#mt-pct').value)/100;if(v&&p){$('#mt-meta').value=fMilhar(v*(1+p));$('#mt-bonus').value=fMilhar(v*(1+p+.04));$('#mt-super').value=fMilhar(v*(1+p+.08))}}
