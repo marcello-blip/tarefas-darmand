@@ -8,7 +8,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
-const COLS = new Set(['lojas', 'vendas', 'analise', 'base', 'ano', 'metas', 'ecommerce', 'fabrica', 'estoque', 'mov', 'gerentes', 'recados', 'leituras', 'perfis', 'equipe']);
+const COLS = new Set(['lojas', 'vendas', 'analise', 'base', 'ano', 'metas', 'ecommerce', 'fabrica', 'nuvem', 'estoque', 'mov', 'gerentes', 'recados', 'leituras', 'perfis', 'equipe']);
 const UPSERT = `INSERT INTO docs(col,id,data) VALUES($1,$2,$3) ON CONFLICT (col,id) DO UPDATE SET data=EXCLUDED.data, version=docs.version+1, updated_at=now()`;
 
 module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin, dominio, iguais, agenda, hojeSP, avisos }) {
@@ -87,7 +87,7 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
   // gerente: uma ou mais lojas (vínculo em docs/gerentes: loja = a principal, lojas = todas as dele; papel "gerente"); compara com as outras, sem o detalhe delas.
   // equipe: só tarefas. Se o administrador marcar módulos, a pessoa só consulta: uma ou mais lojas (papel "leitor") ou todas.
   const NIVEIS = ['admin', 'diretoria', 'gerente', 'equipe'], MODULOS = ['vendas', 'produto', 'pessoas'];
-  const VISTAS = { vendas: ['visao', 'vendas', 'metas', 'ano', 'ese', 'campanhas', 'rede'], produto: ['demanda', 'produto', 'estoque'], pessoas: ['comunicados', 'equipe', 'perfil'] };
+  const VISTAS = { vendas: ['visao', 'vendas', 'metas', 'ano', 'ese', 'campanhas', 'rede', 'ecom'], produto: ['demanda', 'produto', 'estoque'], pessoas: ['comunicados', 'equipe', 'perfil'] };
   // lojas de um vínculo: a lista (quando tem mais de uma) ou a loja principal
   const lojasDoVinc = v => !v ? [] : Array.isArray(v.lojas) && v.lojas.length ? v.lojas.map(String) : v.loja ? [String(v.loja)] : [];
   const daLoja = (req, l) => req.lojas === 'todas' || (Array.isArray(req.lojas) && req.lojas.includes(String(l)));

@@ -649,7 +649,9 @@ a.btn{display:inline-block;text-decoration:none;color:var(--ink);white-space:now
 .hit{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--surface);cursor:pointer;text-align:left}
 .hit img{width:22px;height:22px;border-radius:50%}
 .foot{font-size:12px;color:var(--muted);text-align:center}
-.atu{font-size:12px;color:var(--muted);text-align:right;margin:0 0 8px}.atu b{color:var(--ink,inherit);font-weight:600}
+.atu{font-size:12px;color:var(--muted);text-align:right;margin:0 0 8px}
+.ebar{display:block;height:5px;border-radius:99px;background:var(--surface-2);overflow:hidden;margin-top:4px;min-width:60px}.ebar i{display:block;height:100%;border-radius:99px;background:var(--brand)}
+.tbl td.num b.green,.tiles b.green{color:var(--green)} .tbl td.num b.red,.tiles b.red{color:var(--red)}.atu b{color:var(--ink,inherit);font-weight:600}
 /* previsão (linha acumulada) */
 .chart .ln{fill:none;stroke-linecap:round;stroke-linejoin:round}
 .chart .l25{stroke:var(--c25);stroke-width:2.5}
@@ -866,8 +868,8 @@ function setMini(on){$('#app').classList.toggle('mini',on);const b=$('#recolher'
 setMini(!!ls.get('menu-mini',false));
 
 /* ---------- estado ---------- */
-const S={db:null,user:null,me:null,admin:false,lojas:{},vendas:{},analise:{},base:{},ano:{},metas:{},ecommerce:{},fabrica:{},estoque:{},mov:{},recados:[],leituras:[],perfis:{},equipeCtx:{},gerentes:{},
-  loaded:{lojas:0,vendas:0,analise:0,base:0,ano:0,metas:0,ecommerce:0,fabrica:0,estoque:0,recados:0,gerentes:0},slow:false,fatal:null,
+const S={db:null,user:null,me:null,admin:false,lojas:{},vendas:{},analise:{},base:{},ano:{},metas:{},ecommerce:{},fabrica:{},nuvem:{},estoque:{},mov:{},recados:[],leituras:[],perfis:{},equipeCtx:{},gerentes:{},
+  loaded:{lojas:0,vendas:0,analise:0,base:0,ano:0,metas:0,ecommerce:0,fabrica:0,nuvem:0,estoque:0,recados:0,gerentes:0},slow:false,fatal:null,
   sel:ls.get('loja-sel',null),view:'visao',dia:null,per:'mes',vendSel:null,fam:null,nProd:12,metaMes:null,ese:{},eseL:null,rk:'tk',flash:{},profiles:{},lidos:new Set(ls.get('lidos',[]))};
 
 /* ---------- modelo ---------- */
@@ -1308,14 +1310,77 @@ function vRede(){const l=curStore(),pend=M.stores.filter(s=>!temBase(s.id)),best
   o+=ecomCard(H,G.v);
   return o+rankGrupo(l)}
 /* ---------- E-commerce: fora das lojas (NF-e do site no app de Belém); sem meta e sem 2025 confiável ---------- */
-function ecomSoma(m,ate){const d=S.ecommerce[m]?.dias||{};let v=0,n=0;for(const[k,x]of Object.entries(d))if(+k<=ate){v+=x.v||0;n+=x.n||0}return{v,n}}
+function ecomSoma(m,ate){const d=(S.nuvem[m]||S.ecommerce[m])?.dias||{};let v=0,n=0;for(const[k,x]of Object.entries(d))if(+k<=ate){v+=x.v||0;n+=x.n||0}return{v,n}}
 function ecomCard(H,gv){const ref=H.map(h=>h.T&&refOf(h.s.id)).filter(Boolean).sort().pop();if(!ref)return'';
-  const m=ref.slice(0,7),dd=+ref.slice(8);if(!S.ecommerce[m])return'';
+  const m=ref.slice(0,7),dd=+ref.slice(8);if(!S.ecommerce[m]&&!S.nuvem[m])return'';
   const pm=addMes(m,-1),A=ecomSoma(m,dd),B=ecomSoma(pm,Math.min(dd,dim(pm))),r=B.v?A.v/B.v-1:null,pj=A.v/dd*dim(m);
-  const hist=Object.keys(S.ecommerce).filter(x=>x<m).sort().slice(-3).map(x=>`${mL(x)} ${BRL.format(ecomSoma(x,31).v)}`).join(' · ');
-  return`<section class="card"><div class="ch"><h3>E-commerce</h3><span class="note">fora das lojas · NF-e do site emitidas pelo app de Belém · sem meta e sem 2025 nas planilhas</span></div>
+  const hist=[...new Set([...Object.keys(S.ecommerce),...Object.keys(S.nuvem)])].filter(x=>x<m&&ecomSoma(x,31).v>0).sort().slice(-3).map(x=>`${mL(x)} ${BRL.format(ecomSoma(x,31).v)}`).join(' · ');
+  return`<section class="card"><div class="ch"><h3>E-commerce</h3><span class="note">fora das lojas · ${S.nuvem[m]?'vendas pagas na Nuvemshop':'NF-e do site emitidas pelo app de Belém'} · <a href="#ecom">abrir a aba E-commerce</a></span></div>
   <div class="tiles">${tile('','Vendido no mês',BRL.format(A.v),`1 a ${ref.slice(8)}/${ref.slice(5,7)} · ${NUM.format(A.n)} pedidos`)}${tile(gr(r),`vs ${MESL[+pm.slice(5)-1]} no mesmo período`,sg(r),`${BRL.format(B.v)} de 1 a ${pad(Math.min(dd,dim(pm)))}/${pm.slice(5)} · ${NUM.format(B.n)} pedidos`)}${tile('','Ticket médio',A.n?BRL2.format(A.v/A.n):'—',B.n?`${MESL[+pm.slice(5)-1]}: ${BRL2.format(B.v/B.n)}`:'')}${tile('','Previsão nesse ritmo',BRL.format(pj),`${BRL.format(A.v/dd)} por dia corrido`)}</div>
   <p class="note">Grupo com e-commerce no mês: <b>${BRL.format(gv+A.v)}</b> (e-commerce ${(gv+A.v)?((A.v/(gv+A.v))*100).toLocaleString('pt-BR',{maximumFractionDigits:1}):0}% do total)${hist?` · meses anteriores: ${hist}`:''}</p></section>`}
+
+/* ---------- E-commerce: a loja virtual (Nuvemshop), vendas pagas pela data da compra ---------- */
+// Comparativo com o ano anterior pelos mesmos dias da semana (364 dias antes) quando houver base. A loja virtual começou a vender
+// em fev/2026: até lá não há ano anterior, e o comparativo fica com o período anterior. As quebras (estado, pagamento...) são do mês.
+const nsDia=x=>{const m=S.nuvem[x.slice(0,7)];return m&&m.dias?m.dias[x.slice(8)]||null:null};
+function nsSoma(keys){const o={v:0,n:0,vis:0,car:0,chk:0,d:0};for(const x of keys){const q=nsDia(x);if(!q)continue;o.d++;o.v+=+q.v||0;o.n+=+q.n||0;o.vis+=+q.vis||0;o.car+=+q.car||0;o.chk+=+q.chk||0}o.tk=o.n?o.v/o.n:0;o.cv=o.vis?o.n/o.vis:0;return o}
+const nsRef=()=>{const m=Object.keys(S.nuvem||{}).sort().pop();return m?(S.nuvem[m].ate||m+'-'+pad(dim(m))):null};
+const nsIni=()=>Object.keys(S.nuvem||{}).sort().find(m=>Object.values(S.nuvem[m].dias||{}).some(q=>+q.n>0))||null;
+function nsAnt(keys,p){if(p==='mes'){const d=keys[keys.length-1],pm=addMes(d.slice(0,7),-1),o=[];for(let i=1;i<=Math.min(+d.slice(8),dim(pm));i++)o.push(pm+'-'+pad(i));return o}const sh=p==='dia'?7:keys.length;return keys.map(x=>add(x,-sh))}
+const NSROT={phone:'Celular',computer:'Computador',tablet:'Tablet','nao informado':'Não informado',direct:'Acesso direto (digitou o endereço ou link salvo)',meta:'Meta (Facebook e Instagram)','(sem referer)':'Não identificada',google:'Google',instagram:'Instagram',facebook:'Facebook','chatgpt.com':'ChatGPT',bing:'Bing'};
+const NSANT={dia:'mesmo dia da semana passada','7d':'7 dias anteriores',mes:'mês anterior até o mesmo dia','30d':'30 dias anteriores'};
+const pc1=x=>nf1(x*100)+'%',pc2=x=>nf2(x*100)+'%',ppd=(a,b)=>((a-b)>=0?'+':'−')+nf2(Math.abs(a-b)*100)+' p.p.';
+// tabela de uma quebra do mês: tipo 'v' (faturamento e pedidos), 'vis' (visitas) ou 'prod' (peças, faturamento e pedidos)
+function nsTab(tit,sub,arr,kLab,tipo,base){if(!arr||!arr.length)return'';const tot=base||arr.reduce((a,r)=>a+(+(tipo==='vis'?r.s:r.v)||0),0),top=arr.slice(0,tipo==='prod'?15:10);
+  const pc=x=>tot?nf1(x/tot*100)+'%':'—',bar=x=>'<span class="ebar"><i style="width:'+(tot?Math.min(100,Math.max(2,x/tot*100)):0)+'%"></i></span>';
+  const H=tipo==='vis'?['Visitas','Participação']:tipo==='prod'?['Peças','Faturamento','Participação']:['Faturamento','Participação','Pedidos','Ticket'];
+  const C=r=>tipo==='vis'?[NUM.format(r.s||0),pc(r.s||0)+bar(r.s||0)]:tipo==='prod'?[NUM.format(r.q||0),BRL.format(r.v||0),pc(r.v||0)+bar(r.v||0)]:[BRL.format(r.v||0),pc(r.v||0)+bar(r.v||0),r.n!=null?NUM.format(r.n):'—',r.n?BRL2.format(r.v/r.n):'—'];
+  return'<section class="card"><div class="ch"><h3>'+tit+'</h3><span class="note">'+sub+'</span></div><table class="tbl"><thead><tr><th>'+kLab+'</th>'+H.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+top.map(r=>'<tr><td data-l="'+kLab+'">'+esc(NSROT[String(r.k)]||String(r.k))+'</td>'+C(r).map((c,i)=>'<td data-l="'+H[i]+'" class="num">'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table></section>'}
+function vEcom(){const ref=nsRef(),ini=nsIni();
+  if(!ref||!ini)return'<div class="head"><div><h1>E-commerce</h1><p>Loja virtual DARMAND (Nuvemshop)</p></div></div><section class="card"><p class="note">As vendas da Nuvemshop ainda não chegaram ao painel.</p></section>';
+  const p=['dia','7d','mes','30d'].includes(S.per)?S.per:'mes';let day=curDay('todas');if(!day||day>ref)day=ref;if(day<ini+'-01')day=ini+'-01';
+  const keys=keysOf(day,p),A=nsSoma(keys),P=nsSoma(nsAnt(keys,p)),Y=nsSoma(keys.map(x=>add(x,-364))),temY=Y.n>0,rr=(a,b)=>b?a/b-1:null;
+  const LJ=temBase('todas')?per('todas',keys).v:0,m=day.slice(0,7),dd=+day.slice(8),D=S.nuvem[m]||{},T=D.tot||{};
+  const cmp=(a,b,y,f)=>{const r1=rr(a,b),r2=temY?rr(a,y):null;return NSANT[p]+': '+f(b)+' <b class="'+gr(r1)+'">'+sg(r1)+'</b><br>'+(temY?'ano anterior: '+f(y)+' <b class="'+gr(r2)+'">'+sg(r2)+'</b>':'ano anterior: sem venda on-line')};
+  const cl=(a,b,y)=>gr(temY?rr(a,y):rr(a,b));
+  let o=head('E-commerce','Loja virtual DARMAND (Nuvemshop) · vendas pagas pela data da compra · vendendo desde '+MESL[+ini.slice(5)-1]+' de '+ini.slice(0,4)+(temY?'':' · sem ano anterior para comparar: o comparativo é com o período anterior'),'todas',day,segPer([['dia','Dia'],['7d','7 dias'],['mes','Mês'],['30d','30 dias']]));
+  o+='<div class="tiles">'+tile(cl(A.v,P.v,Y.v),'Faturamento '+PERT[p],BRL.format(A.v),cmp(A.v,P.v,Y.v,x=>BRL.format(x)))
+    +tile(cl(A.n,P.n,Y.n),'Pedidos pagos',NUM.format(A.n),cmp(A.n,P.n,Y.n,x=>NUM.format(x)))
+    +tile(cl(A.tk,P.tk,Y.tk),'Ticket médio',A.n?BRL2.format(A.tk):'—',cmp(A.tk,P.tk,Y.tk,x=>x?BRL2.format(x):'—'))
+    +tile(cl(A.vis,P.vis,Y.vis),'Visitas',NUM.format(A.vis),cmp(A.vis,P.vis,Y.vis,x=>NUM.format(x)))
+    +tile(gr(A.cv-(temY?Y.cv:P.cv)),'Conversão','<span title="pedidos pagos ÷ visitas">'+pc2(A.cv)+'</span>',NSANT[p]+': '+pc2(P.cv)+' <b class="'+gr(A.cv-P.cv)+'">'+ppd(A.cv,P.cv)+'</b><br>'+(temY?'ano anterior: '+pc2(Y.cv)+' <b class="'+gr(A.cv-Y.cv)+'">'+ppd(A.cv,Y.cv)+'</b>':'pedidos pagos ÷ visitas'))
+    +(LJ?tile('','Participação no grupo',pc1(A.v/(LJ+A.v)),'lojas '+BRL.format(LJ)+' + e-commerce '+BRL.format(A.v)):'')
+    +(p==='mes'?tile('','Previsão do mês nesse ritmo',BRL.format(A.v/dd*dim(m)),BRL.format(A.v/dd)+' por dia corrido'):'')+'</div>';
+  // funil
+  const et=[['Visitas',A.vis,P.vis],['Criaram carrinho',A.car,P.car],['Iniciaram a compra',A.chk,P.chk],['Pedidos pagos',A.n,P.n]];
+  o+='<section class="sec"><h2>Funil da loja virtual <small>'+PERT[p]+' · cada etapa sobre a anterior</small></h2><div class="falta">'+et.map(([n,a,b],i)=>{const t=i?(et[i-1][1]?a/et[i-1][1]:0):1,tb=i?(et[i-1][2]?b/et[i-1][2]:0):1;
+    return'<div class="fx"><span class="lb">'+n+'</span><span class="v">'+NUM.format(a)+'</span><span class="s">'+(i?pc1(t)+' da etapa anterior · '+NSANT[p]+' '+pc1(tb):NSANT[p]+': '+NUM.format(b))+'</span><div class="bar"><i style="width:'+(A.vis?Math.max(1,a/A.vis*100):0)+'%"></i></div></div>'}).join('')+'</div></section>';
+  // mês a mês
+  const ms=[];for(let x=ini;x<=m;x=addMes(x,1))ms.push(x);
+  const soma=(x,ate)=>nsSoma(Array.from({length:Math.min(ate,dim(x))},(_,i)=>x+'-'+pad(i+1)));
+  const R=ms.map(x=>{const ate=x===m?dd:dim(x),a=soma(x,ate),b=soma(addMes(x,-1),ate),y=soma(addMes(x,-12),ate);return{x,ate,a,b,y}}),mx=Math.max(1,...R.map(r=>r.a.v));
+  o+='<div class="two"><section class="card"><div class="ch"><h3>Mês a mês</h3><span class="note">o mês atual vai até '+pad(dd)+'/'+m.slice(5)+' e se compara com os mesmos dias do mês anterior</span></div><table class="tbl"><thead><tr><th>Mês</th><th>Faturamento</th><th>Pedidos</th><th>Ticket</th><th>Visitas</th><th>Conversão</th><th>vs mês anterior</th><th>vs ano anterior</th></tr></thead><tbody>'
+    +R.slice().reverse().map(r=>{const r1=rr(r.a.v,r.b.v),r2=r.y.n?rr(r.a.v,r.y.v):null;return'<tr><td data-l="Mês">'+mL(r.x)+(r.x===m&&r.ate<dim(r.x)?' <span class="note">até '+pad(r.ate)+'</span>':'')+'</td><td data-l="Faturamento" class="num">'+BRL.format(r.a.v)+'<span class="ebar"><i style="width:'+Math.max(1,r.a.v/mx*100)+'%"></i></span></td><td data-l="Pedidos" class="num">'+NUM.format(r.a.n)+'</td><td data-l="Ticket" class="num">'+(r.a.n?BRL2.format(r.a.tk):'—')+'</td><td data-l="Visitas" class="num">'+NUM.format(r.a.vis)+'</td><td data-l="Conversão" class="num">'+(r.a.vis?pc2(r.a.cv):'—')+'</td><td data-l="vs mês anterior" class="num"><b class="'+gr(r1)+'">'+sg(r1)+'</b></td><td data-l="vs ano anterior" class="num">'+(r2==null?'<span class="note">sem base</span>':'<b class="'+gr(r2)+'">'+sg(r2)+'</b>')+'</td></tr>'}).join('')+'</tbody></table></section>';
+  // dias da semana nas últimas 13 semanas
+  const W=Array.from({length:7},()=>({v:0,n:0}));for(let i=0;i<91;i++){const x=add(day,-i),q=nsDia(x);if(q){const w=W[dow(x)];w.v+=+q.v||0;w.n+=+q.n||0}}
+  const tw=W.reduce((a,w)=>a+w.v,0),best=W.reduce((b,w,i)=>w.v>W[b].v?i:b,0);
+  o+='<section class="card"><div class="ch"><h3>Dias da semana</h3><span class="note">últimas 13 semanas até '+fDs(day)+'</span></div><table class="tbl"><thead><tr><th>Dia</th><th>Faturamento</th><th>Pedidos</th><th>Ticket</th></tr></thead><tbody>'
+    +[1,2,3,4,5,6,0].map(i=>'<tr'+(i===best&&tw?' class="me"':'')+'><td data-l="Dia">'+DOWL[i]+'</td><td data-l="Faturamento" class="num">'+BRL.format(W[i].v)+' <span class="note">'+(tw?nf1(W[i].v/tw*100)+'%':'')+'</span><span class="ebar"><i style="width:'+(tw?Math.max(1,W[i].v/Math.max(...W.map(w=>w.v))*100):0)+'%"></i></span></td><td data-l="Pedidos" class="num">'+NUM.format(W[i].n)+'</td><td data-l="Ticket" class="num">'+(W[i].n?BRL2.format(W[i].v/W[i].n):'—')+'</td></tr>').join('')+'</tbody></table>'
+    +(tw?'<p class="note">'+DOWL[best]+' é o dia que mais vende on-line nesse período.</p>':'')+'</section></div>';
+  // o mês em detalhe
+  const ate=D.ate?D.ate.slice(8)+'/'+D.ate.slice(5,7):'',sub=MESL[+m.slice(5)-1]+(ate?' até '+ate:'');
+  if(T.v){o+='<section class="sec"><h2>'+MESL[+m.slice(5)-1].replace(/^./,c=>c.toUpperCase())+' em detalhe <small>'+(ate?'até '+ate+' · ':'')+'vendas pagas</small></h2><div class="tiles">'
+    +(T.cli!=null?tile('','Clientes',NUM.format(T.cli),D.cliTipo?NUM.format(D.cliTipo.novos||0)+' novos · '+NUM.format(D.cliTipo.recorrentes||0)+' voltaram a comprar':'compradores diferentes no mês'):'')
+    +(T.frete!=null?tile('','Frete cobrado',BRL.format(T.frete),T.v?pc1(T.frete/T.v)+' do faturamento':''):'')
+    +(T.gratis!=null&&T.n?tile('','Frete grátis',pc1(T.gratis/T.n),NUM.format(T.gratis)+' de '+NUM.format(T.n)+' pedidos'):'')
+    +(T.desc!=null?tile('','Descontos',BRL.format(T.desc),T.cupom!=null&&T.n?NUM.format(T.cupom)+' pedidos com cupom ('+pc1(T.cupom/T.n)+')':''):'')+'</div></section>';
+    o+='<div class="two">'+nsTab('Produtos mais vendidos',sub+' · por faturamento',D.prod,'Produto','prod',T.v)+nsTab('Estados',sub+' · destino da entrega',D.uf,'Estado','v')+'</div>';
+    o+='<div class="two">'+nsTab('Forma de pagamento',sub,D.pag,'Pagamento','v')+nsTab('Entrega',sub,D.ent,'Entrega','v')+'</div>';
+    o+='<div class="two">'+nsTab('Origem das visitas',sub,D.origem,'Origem','vis')+nsTab('Dispositivo',sub,D.disp,'Dispositivo','v')+'</div>';
+    o+=nsTab('Cupons',sub+' · participação sobre o faturamento do mês',D.cupom,'Cupom','v',T.v)}
+  const nf=S.ecommerce[m]?Object.entries(S.ecommerce[m].dias||{}).filter(([k])=>+k<=dd).reduce((a,[,q])=>a+(+q.v||0),0):null;
+  o+='<p class="note">Fonte: Nuvemshop, vendas pagas (sem as canceladas), pela data da compra, com frete e já sem descontos e estornos. As visitas e o funil também vêm da Nuvemshop.'+(nf!=null?' Notas fiscais do site emitidas na Omie em '+MESL[+m.slice(5)-1]+' até o dia '+pad(dd)+': '+BRL.format(nf)+' (a nota sai quando o pedido é faturado, então pode cair em outro dia).':'')+'</p>';
+  return o}
 
 /* ---------- Pódio, troféus e conquistas (destaques; as listas completas seguem do pior para o melhor) ---------- */
 const MED=[['#E2B33C','#F7D774'],['#9EA7B1','#D9DEE3'],['#B8743F','#E0A673']];
@@ -1354,7 +1419,7 @@ function confete(){if(matchMedia('(prefers-reduced-motion: reduce)').matches)ret
 /* ---------- Vendas ---------- */
 // faturamento por canal no período: lojas (cupons + NF das lojas), e-commerce (NF do site) e receita da fábrica (NF-e PJ da D LIMA NEIVA para fora do grupo).
 // A fábrica é outro tipo de venda: só a diretoria recebe os dados (o servidor nem manda para gerente) e não tem comparativo.
-function canalSoma(c,keys){let v=0,n=0;const cli={};for(const x of keys){const d=S[c]&&S[c][x.slice(0,7)]&&S[c][x.slice(0,7)].dias&&S[c][x.slice(0,7)].dias[x.slice(8)];if(!d)continue;v+=+d.v||0;n+=+d.n||0;for(const[k,q]of Object.entries(d.cli||{}))cli[k]=(cli[k]||0)+(+q||0)}return{v,n,cli}}
+function canalSoma(c,keys){let v=0,n=0;const cli={};for(const x of keys){const C=c==='ecommerce'&&S.nuvem&&S.nuvem[x.slice(0,7)]?S.nuvem:S[c],d=C&&C[x.slice(0,7)]&&C[x.slice(0,7)].dias&&C[x.slice(0,7)].dias[x.slice(8)];if(!d)continue;v+=+d.v||0;n+=+d.n||0;for(const[k,q]of Object.entries(d.cli||{}))cli[k]=(cli[k]||0)+(+q||0)}return{v,n,cli}}
 function canaisCard(keys,lojasV){const E=canalSoma('ecommerce',keys),F=S.admin&&Object.keys(S.fabrica||{}).length?canalSoma('fabrica',keys):null;if(!Object.keys(S.ecommerce||{}).length&&!F)return'';
   const tot=lojasV+E.v+(F?F.v:0),pc=x=>tot?nf1(x/tot*100)+'% do total':'—',cl=F?Object.entries(F.cli).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([k,v])=>`${esc(k)} ${BRL.format(v)}`).join(' · '):'';
   return`<section class="card"><div class="ch"><h3>Faturamento por canal ${PERT[S.per]}</h3><span class="note">lojas + e-commerce${F?' + fábrica':''} · ${keys.length>1?`${fDs(keys[0])} a ${fDs(keys[keys.length-1])}`:fD(keys[0])}</span></div>
@@ -2348,8 +2413,8 @@ function vComunicados(){const fl=k=>S.flash[k]?`<span class="status ${S.flash[k]
   <section class="coml">${lista||'<p class="empty">Nenhum comunicado enviado.</p>'}</section>`}
 
 /* ---------- navegação e render ---------- */
-const ICON={time:'<circle cx="9" cy="8" r="3.2"/><circle cx="17" cy="9.5" r="2.5"/><path d="M3.5 19c.8-3.4 3-5 5.5-5s4.7 1.6 5.5 5M14.5 14.6c.8-.4 1.6-.6 2.5-.6 2 0 3.6 1.2 4.2 4"/>',perfil:'<circle cx="12" cy="9" r="4"/><path d="M4.5 20c1.2-3.8 4.2-5.5 7.5-5.5s6.3 1.7 7.5 5.5"/><path d="M15.5 4.5l1.2-2 1.1 2"/>',comunicados:'<path d="M4 10v4h3l6 4V6L7 10H4z"/><path d="M16.5 8.5a4.5 4.5 0 0 1 0 7M19 6a8 8 0 0 1 0 12"/>',ano:'<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M7.5 14h3M13.5 14h3M7.5 17h3"/>',produto:'<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5M8 10.5h5M10.5 8v5"/>',ese:'<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',visao:'<path d="M3 11l9-7 9 7M5 9.5V20h14V9.5"/>',vendas:'<path d="M4 19V10M10 19V5M16 19v-6M22 19H2"/>',metas:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/>',demanda:'<path d="M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7"/>',equipe:'<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5M16 11a3 3 0 100-6M21 20c0-2-1.5-4-4-4.6"/>',campanhas:'<path d="M20 12l-8 8-9-9V3h8z"/><circle cx="7.5" cy="7.5" r="1.5"/>',rede:'<path d="M4 20V10M10 20V4M16 20v-6M22 20V8"/>',estoque:'<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M12 13v8M3 8l9 5 9-5"/>',admin:'<circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 00-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 00-2-1.2L14 3h-4l-.5 2.6a7 7 0 00-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 000 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 002 1.2L10 21h4l.5-2.6a7 7 0 002-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/>'};
-function nav(){const it=[['visao','Visão geral'],['comunicados','Comunicados'],['g','Análises'],['vendas','Vendas'],['metas','Metas'],['ano','Ano'],['ese','E se?'],['demanda','Demanda e produtos'],['produto','Ficha do produto'],['equipe','Equipe'],['campanhas','Campanhas'],['rede','Grupo'],['estoque','Estoque']];if(S.admin)it.push(['g','Matriz'],['admin','Administração'],['perfil','Personagens'],['time','Contexto das equipes']);else it.splice(2,0,['perfil','Meu personagem'],['time','Minha equipe']);
+const ICON={time:'<circle cx="9" cy="8" r="3.2"/><circle cx="17" cy="9.5" r="2.5"/><path d="M3.5 19c.8-3.4 3-5 5.5-5s4.7 1.6 5.5 5M14.5 14.6c.8-.4 1.6-.6 2.5-.6 2 0 3.6 1.2 4.2 4"/>',perfil:'<circle cx="12" cy="9" r="4"/><path d="M4.5 20c1.2-3.8 4.2-5.5 7.5-5.5s6.3 1.7 7.5 5.5"/><path d="M15.5 4.5l1.2-2 1.1 2"/>',comunicados:'<path d="M4 10v4h3l6 4V6L7 10H4z"/><path d="M16.5 8.5a4.5 4.5 0 0 1 0 7M19 6a8 8 0 0 1 0 12"/>',ano:'<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M7.5 14h3M13.5 14h3M7.5 17h3"/>',produto:'<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5M8 10.5h5M10.5 8v5"/>',ese:'<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',visao:'<path d="M3 11l9-7 9 7M5 9.5V20h14V9.5"/>',vendas:'<path d="M4 19V10M10 19V5M16 19v-6M22 19H2"/>',metas:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/>',demanda:'<path d="M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7"/>',equipe:'<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5M16 11a3 3 0 100-6M21 20c0-2-1.5-4-4-4.6"/>',campanhas:'<path d="M20 12l-8 8-9-9V3h8z"/><circle cx="7.5" cy="7.5" r="1.5"/>',rede:'<path d="M4 20V10M10 20V4M16 20v-6M22 20V8"/>',ecom:'<path d="M3 4h2.5l2.2 10.5h10.6L20.5 7H6.4"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>',estoque:'<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M12 13v8M3 8l9 5 9-5"/>',admin:'<circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 00-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 00-2-1.2L14 3h-4l-.5 2.6a7 7 0 00-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 000 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 002 1.2L10 21h4l.5-2.6a7 7 0 002-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/>'};
+function nav(){const it=[['visao','Visão geral'],['comunicados','Comunicados'],['g','Análises'],['vendas','Vendas'],['metas','Metas'],['ano','Ano'],['ese','E se?'],['demanda','Demanda e produtos'],['produto','Ficha do produto'],['equipe','Equipe'],['campanhas','Campanhas'],['rede','Grupo'],['ecom','E-commerce'],['estoque','Estoque']];if(S.admin)it.push(['g','Matriz'],['admin','Administração'],['perfil','Personagens'],['time','Contexto das equipes']);else it.splice(2,0,['perfil','Meu personagem'],['time','Minha equipe']);
   return it.map(([k,t,x])=>k==='g'?`<span class="grp">${t}</span>`:x?`<a href="#${k}" data-soon="1" title="${t} (em breve)"><svg viewBox="0 0 24 24">${ICON[k]}</svg><span class="t">${t}</span><span class="soon">em breve</span></a>`:`<a href="#${k}" title="${t}" ${S.view===k?'aria-current="page"':''}><svg viewBox="0 0 24 24">${ICON[k]}</svg><span class="t">${t}</span>${k==='comunicados'&&recNaoLidos().length?`<span class="bdg" aria-label="${recNaoLidos().length} sem ciente">${recNaoLidos().length}</span>`:''}${k==='time'&&!S.admin?(()=>{const l=vinc()?.loja,E=l&&equipe(l,dias2m(l)),n=E?E.rows.filter(r=>!S.equipeCtx[l+'|'+r.id]).length:0;return n?`<span class="bdg" aria-label="${n} sem contexto">${n}</span>`:''})():''}</a>`).join('')}
 let raf=0;function render(){cancelAnimationFrame(raf);raf=requestAnimationFrame(draw)}
 function draw(){const main=$('#main');const keep={};main.querySelectorAll('input[id]:not([type=file]),textarea[id],select[id]').forEach(e=>keep[e.id]=e.value);
@@ -2362,7 +2427,7 @@ function draw(){const main=$('#main');const keep={};main.querySelectorAll('input
   $('#mtit').textContent=l?lojaNome(l):'Portal do Gerente';
   const sl=$('#sel-loja');if(sl)sl.onchange=()=>{S.sel=sl.value;ls.set('loja-sel',S.sel);S.dia=null;S.vendSel=null;S.fam=null;S.metaMes=null;render()};
   if(!l){main.innerHTML=`<div class="center"><h2>Você ainda não está vinculado a uma loja</h2><p>Peça para a matriz vincular seu nome a uma loja.</p></div>`;return}
-  const V={visao:vVisao,comunicados:vComunicados,perfil:vPerfil,time:vTime,vendas:vVendas,metas:vMetas,ano:vAno,ese:vEse,demanda:vDemanda,produto:vProduto,equipe:vEquipe,campanhas:vCampanhas,rede:vRede,estoque:vEstoque,admin:vAdmin};
+  const V={visao:vVisao,comunicados:vComunicados,perfil:vPerfil,time:vTime,vendas:vVendas,metas:vMetas,ano:vAno,ese:vEse,demanda:vDemanda,produto:vProduto,equipe:vEquipe,campanhas:vCampanhas,rede:vRede,ecom:vEcom,estoque:vEstoque,admin:vAdmin};
   if(!V[S.view]||(S.view==='admin'&&!S.admin))S.view='visao';
   if(S.vistasOk&&S.vistasOk.length&&!S.vistasOk.includes(S.view)&&S.view!=='admin')S.view=S.vistasOk[0];
   if(S.view==='demanda'&&S.per==='dia')S.per='mes';
@@ -2453,7 +2518,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]
   else if(a==='unlink'){if(t.dataset.c!=='1'){t.dataset.c='1';t.textContent='remover?';return}try{await S.db.doc('gerentes/'+id).delete()}catch(err){}}});
 document.addEventListener('click',e=>{const a=e.target.closest('.nav a');if(!a)return;if(a.dataset.soon){e.preventDefault();return}$('#app').classList.remove('open')});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'){const t=e.target.closest&&e.target.closest('[role=button][data-act],tr[data-act]');if(t)t.click()}});
-function route(){const h=location.hash.slice(1);S.view=['visao','comunicados','perfil','time','vendas','metas','ano','ese','demanda','produto','equipe','campanhas','rede','estoque','admin'].includes(h)?h:'visao';render()}
+function route(){const h=location.hash.slice(1);S.view=['visao','comunicados','perfil','time','vendas','metas','ano','ese','demanda','produto','equipe','campanhas','rede','ecom','estoque','admin'].includes(h)?h:'visao';render()}
 addEventListener('hashchange',()=>{route();scrollTo({top:0})});
 let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(render,150)});
 const tip=$('#tip');document.addEventListener('pointermove',e=>{const t=e.target.closest&&e.target.closest('[data-tip]');if(!t){tip.hidden=true;return}const L=t.dataset.tip.split('\n');tip.textContent='';const b=document.createElement('b');b.textContent=L[0];tip.append(b);L.slice(1).forEach(x=>{const d=document.createElement('div');d.textContent=x;tip.append(d)});tip.hidden=false;let X=e.clientX+14,Y=e.clientY-tip.offsetHeight-10;if(X+tip.offsetWidth>innerWidth-8)X=e.clientX-tip.offsetWidth-14;if(Y<8)Y=e.clientY+16;tip.style.left=X+'px';tip.style.top=Y+'px'});
@@ -2469,7 +2534,7 @@ async function start(){route();
   const ok=k=>s=>{if(!s.metadata.fromCache||s.size)S.loaded[k]=1;if(Object.values(S.loaded).every(Boolean))clearTimeout(tm)};
   const fail=k=>err=>{S.loaded[k]=1;if(err.code==='revoked')S.fatal={t:'Acesso encerrado',d:'Seu acesso mudou. Recarregue a página.'};render()};
   const map=o=>s=>{for(const x of Object.keys(o))delete o[x];s.docs.forEach(d=>o[d.id]=d.data())};
-  for(const c of['lojas','vendas','analise','base','ano','metas','ecommerce','fabrica','estoque','gerentes'])db.collection(c).onSnapshot(s=>{map(S[c])(s);ok(c)(s);render()},fail(c));
+  for(const c of['lojas','vendas','analise','base','ano','metas','ecommerce','fabrica','nuvem','estoque','gerentes'])db.collection(c).onSnapshot(s=>{map(S[c])(s);ok(c)(s);render()},fail(c));
   db.collection('recados').orderBy('criadoEm','desc').limit(100).onSnapshot(s=>{S.recados=s.docs.map(d=>({id:d.id,...d.data()}));ok('recados')(s);render()},fail('recados'));
   db.collection('leituras').onSnapshot(s=>{S.leituras=s.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});
   db.collection('perfis').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());S.perfis=o;render()},()=>{});
