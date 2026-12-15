@@ -8,7 +8,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
-const COLS = new Set(['lojas', 'vendas', 'analise', 'base', 'ano', 'metas', 'ecommerce', 'estoque', 'mov', 'gerentes', 'recados', 'leituras', 'perfis', 'equipe']);
+const COLS = new Set(['lojas', 'vendas', 'analise', 'base', 'ano', 'metas', 'ecommerce', 'fabrica', 'estoque', 'mov', 'gerentes', 'recados', 'leituras', 'perfis', 'equipe']);
 const UPSERT = `INSERT INTO docs(col,id,data) VALUES($1,$2,$3) ON CONFLICT (col,id) DO UPDATE SET data=EXCLUDED.data, version=docs.version+1, updated_at=now()`;
 
 module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin, dominio, iguais, agenda, hojeSP, avisos }) {
@@ -174,6 +174,8 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
   app.get('/papi/col/:col', pauth, async (req, res) => {
     const col = req.params.col; if (!COLS.has(col)) return res.status(404).json({ erro: 'coleção' });
     if (!req.admin && !req.vinc && col !== 'gerentes') return res.json({ docs: [], versao: 0 });
+    // receita da fábrica (venda PJ, fora das lojas): só diretoria e administrador; gerente nem recebe
+    if (col === 'fabrica' && !req.admin) return res.json({ docs: [], versao: 0 });
     const restrito = !req.admin && req.lojas !== 'todas', minha = id => req.lojas !== 'todas' && req.lojas.includes(String(id).split('_')[0]);
     let docs;
     // estoque e movimentação: só da própria loja (nem chegam a ser lidos os das outras)

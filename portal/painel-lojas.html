@@ -649,6 +649,7 @@ a.btn{display:inline-block;text-decoration:none;color:var(--ink);white-space:now
 .hit{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--surface);cursor:pointer;text-align:left}
 .hit img{width:22px;height:22px;border-radius:50%}
 .foot{font-size:12px;color:var(--muted);text-align:center}
+.atu{font-size:12px;color:var(--muted);text-align:right;margin:0 0 8px}.atu b{color:var(--ink,inherit);font-weight:600}
 /* previsão (linha acumulada) */
 .chart .ln{fill:none;stroke-linecap:round;stroke-linejoin:round}
 .chart .l25{stroke:var(--c25);stroke-width:2.5}
@@ -865,8 +866,8 @@ function setMini(on){$('#app').classList.toggle('mini',on);const b=$('#recolher'
 setMini(!!ls.get('menu-mini',false));
 
 /* ---------- estado ---------- */
-const S={db:null,user:null,me:null,admin:false,lojas:{},vendas:{},analise:{},base:{},ano:{},metas:{},ecommerce:{},estoque:{},mov:{},recados:[],leituras:[],perfis:{},equipeCtx:{},gerentes:{},
-  loaded:{lojas:0,vendas:0,analise:0,base:0,ano:0,metas:0,ecommerce:0,estoque:0,recados:0,gerentes:0},slow:false,fatal:null,
+const S={db:null,user:null,me:null,admin:false,lojas:{},vendas:{},analise:{},base:{},ano:{},metas:{},ecommerce:{},fabrica:{},estoque:{},mov:{},recados:[],leituras:[],perfis:{},equipeCtx:{},gerentes:{},
+  loaded:{lojas:0,vendas:0,analise:0,base:0,ano:0,metas:0,ecommerce:0,fabrica:0,estoque:0,recados:0,gerentes:0},slow:false,fatal:null,
   sel:ls.get('loja-sel',null),view:'visao',dia:null,per:'mes',vendSel:null,fam:null,nProd:12,metaMes:null,ese:{},eseL:null,rk:'tk',flash:{},profiles:{},lidos:new Set(ls.get('lidos',[]))};
 
 /* ---------- modelo ---------- */
@@ -1017,6 +1018,9 @@ function rankGrupo(l){const G=redeVend();if(!G.n)return'';const k=S.rk,[nm,f,fmt
 const tile=(cls,lb,v,s)=>`<div class="tile ${cls}"><span class="lb">${lb}</span><span class="v num">${v}</span><span class="s">${s}</span></div>`;
 function dayNav(l,day){const p=add(day,-1),n=add(day,1);return`<div class="daynav"><button data-act="dia" data-id="${p}" ${p<firstOf(l)?'disabled':''} aria-label="Dia anterior">‹</button><b>${fD(day)}</b><button data-act="dia" data-id="${n}" ${n>refOf(l)?'disabled':''} aria-label="Próximo dia">›</button></div>`}
 function segPer(opts){return`<div class="seg" role="group" aria-label="Período">${opts.map(([k,t])=>`<button data-act="per" data-id="${k}" aria-pressed="${S.per===k}">${t}</button>`).join('')}</div>`}
+// última atualização das vendas (o momento em que a rodada montou os dados), para todo mundo, no topo de cada tela
+function atuTxt(){const t=Math.max(0,...Object.values(S.vendas||{}).map(d=>+(d&&d.atualizadoEm)||0));if(!t)return'';const d=new Date(t),f=o=>new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',...o}).format(d);
+  return`<p class="atu">Dados atualizados em <b>${f({weekday:'short'}).replace('.','')}, ${f({day:'2-digit',month:'2-digit'})} às ${f({hour:'2-digit',minute:'2-digit'})}</b></p>`}
 function head(tit,sub,l,day,extra=''){return`<div class="head"><div><h1>${tit}</h1><p>${sub}</p></div><div class="ctrl">${extra}${dayNav(l,day)}</div></div>`}
 function campChips(day){return`<div class="chips">${CAMPANHAS.map(c=>{const st=day<c.de?'Próxima':day>c.ate?'Encerrada':'Em andamento';return`<span class="chip${st==='Em andamento'?' on':st==='Encerrada'?' fim':''}">${st} · ${esc(c.nome)} · ${c.de.slice(8)} a ${c.ate.slice(8)}/${c.ate.slice(5,7)}</span>`}).join('')}</div>`}
 function hbar(rows,max,lin=0){return`<div class="hb${lin?' cols':''}"${lin?` style="--lin:${lin}"`:''}>${rows.map(r=>`<div class="hr${r.on?' on':''}"${r.act?` data-act="${r.act}" data-id="${esc(r.id)}" role="button" tabindex="0"`:''}${r.tip?` data-tip="${esc(r.tip)}"`:''}><span class="hn">${esc(r.label)}</span><span class="ht"><i style="width:${max?Math.max(1,r.v/max*100).toFixed(1):0}%"></i></span><span class="hv num">${r.fmt}</span></div>`).join('')}</div>`}
@@ -1348,6 +1352,14 @@ function confete(){if(matchMedia('(prefers-reduced-motion: reduce)').matches)ret
   document.body.appendChild(c);setTimeout(()=>c.remove(),4500)}
 
 /* ---------- Vendas ---------- */
+// faturamento por canal no período: lojas (cupons + NF das lojas), e-commerce (NF do site) e receita da fábrica (NF-e PJ da D LIMA NEIVA para fora do grupo).
+// A fábrica é outro tipo de venda: só a diretoria recebe os dados (o servidor nem manda para gerente) e não tem comparativo.
+function canalSoma(c,keys){let v=0,n=0;const cli={};for(const x of keys){const d=S[c]&&S[c][x.slice(0,7)]&&S[c][x.slice(0,7)].dias&&S[c][x.slice(0,7)].dias[x.slice(8)];if(!d)continue;v+=+d.v||0;n+=+d.n||0;for(const[k,q]of Object.entries(d.cli||{}))cli[k]=(cli[k]||0)+(+q||0)}return{v,n,cli}}
+function canaisCard(keys,lojasV){const E=canalSoma('ecommerce',keys),F=S.admin&&Object.keys(S.fabrica||{}).length?canalSoma('fabrica',keys):null;if(!Object.keys(S.ecommerce||{}).length&&!F)return'';
+  const tot=lojasV+E.v+(F?F.v:0),pc=x=>tot?nf1(x/tot*100)+'% do total':'—',cl=F?Object.entries(F.cli).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([k,v])=>`${esc(k)} ${BRL.format(v)}`).join(' · '):'';
+  return`<section class="card"><div class="ch"><h3>Faturamento por canal ${PERT[S.per]}</h3><span class="note">lojas + e-commerce${F?' + fábrica':''} · ${keys.length>1?`${fDs(keys[0])} a ${fDs(keys[keys.length-1])}`:fD(keys[0])}</span></div>
+  <div class="tiles">${tile('','Lojas',BRL.format(lojasV),pc(lojasV))}${tile('','E-commerce',BRL.format(E.v),`${NUM.format(E.n)} pedidos · ${pc(E.v)}`)}${F?tile('','Receita fábrica',BRL.format(F.v),`${NUM.format(F.n)} ${F.n===1?'nota':'notas'} PJ · ${pc(F.v)}`):''}${tile('',F?'Faturamento real do grupo':'Total',BRL.format(tot),F?'lojas + e-commerce + fábrica':'lojas + e-commerce')}</div>
+  ${F?`<p class="note">Receita fábrica: NF-e de venda da fábrica (D LIMA NEIVA) para clientes de fora do grupo, como a Sococo; a venda interna para as lojas e para as empresas da família fica de fora. É outro tipo de venda: sem comparativo, e só a diretoria vê.${cl?` <br>Clientes no período: ${cl}.`:''}</p>`:''}</section>`}
 function vVendas(){const l=curStore(),day=curDay(l);if(!temBase(l))return head('Vendas',lojaNome(l),l,day)+semBase(l);
   const keys=keysOf(day,S.per),T=per(l,keys);
   let o=head(`Vendas · ${esc(lojaNome(l))}`,`Comparação com o mesmo período de 2025 (mesmos dias da semana)`,l,day,segPer([['dia','Dia'],['7d','7 dias'],['mes','Mês'],['30d','30 dias']]));
@@ -1355,7 +1367,7 @@ function vVendas(){const l=curStore(),day=curDay(l);if(!temBase(l))return head('
   const lin=(lb,sub,a,b,fmt,dfmt)=>{const r=b?a/b-1:null;return`<li><b class="dd">${lb}</b><b class="${gr(r)}">${fmt(a)}</b><span class="${gr(r)}">${sg(r)}</span><small>2025 ${b?fmt(b):'—'} · diferença <i class="${gr(r)}">${b?dfmt(a-b):'—'}</i>${sub?` · ${sub}`:''}</small></li>`};
   const cmp=[['Faturamento','',T.v,T.v25,v=>BRL.format(v),sgR],['Clientes','cupons + 1 por nota',T.n,T.c25,v=>NUM.format(v),d=>(d>=0?'+':'−')+NUM.format(Math.abs(d))],['Ticket médio','venda ÷ clientes',T.tk,T.tk25,v=>BRL2.format(v),d=>(d>=0?'+':'−')+BRL2.format(Math.abs(d))],['P.A.','peças por cupom',T.pa,T.pa25,v=>nf2(v),d=>(d>=0?'+':'−')+nf2(Math.abs(d))]];
   o+=`<div class="tiles">${tile(sit(T.v,T.md,T.v25),'Faturamento '+PERT[S.per],BRL.format(T.v),`2025 ${BRL.format(T.v25)} · ${sg(T.v25?T.v/T.v25-1:null)} · meta ${T.md?sgR(T.v-T.md):'—'}`)}${tile(gr(T.c25?T.n/T.c25-1:null),'Clientes',NUM.format(T.n),`2025 ${NUM.format(T.c25)} · ${sg(T.c25?T.n/T.c25-1:null)}`)}${tile(gr(T.tk25?T.tk/T.tk25-1:null),'Ticket médio',BRL2.format(T.tk),`2025 ${BRL2.format(T.tk25)} · ${sgR(T.tk-T.tk25)}${(mt=>mt&&S.per==='mes'?` · meta ${BRL.format(mt)}`:'')(metaTk(l,day.slice(0,7)))}`)}${tile(gr(T.pa25?T.pa/T.pa25-1:null),'P.A. · peças por cupom',nf2(T.pa),`2025 ${T.pa25?nf2(T.pa25):'—'} · preço médio ${BRL.format(T.pm)}`)}</div>`;
-  if(l==='todas')o+=vendasLojas(day,keys);
+  if(l==='todas')o+=canaisCard(keys,T.v)+vendasLojas(day,keys);
   o+=`<div class="two"><section class="card"><div class="ch"><h3>2025 x 2026 ${PERT[S.per]}</h3><span class="note">${keys.length>1?`${fDs(keys[0])} a ${fDs(keys[keys.length-1])}`:fD(keys[0])}</span></div><table class="tbl tdia-t"><thead><tr><th>Indicador</th><th>2025</th><th>2026</th><th>Var. %</th><th>Var.</th></tr></thead><tbody>
     ${cmp.map(x=>row(...x)).join('')}</tbody></table>
     <ul class="tdia-m c3"><li class="cab"><span>Indicador</span><span>2026</span><span>vs 2025</span></li>${cmp.map(x=>lin(...x)).join('')}</ul>
@@ -2357,7 +2369,7 @@ function draw(){const main=$('#main');const keep={};main.querySelectorAll('input
   if(S.per==='int'&&S.view!=='equipe')S.per='mes';
   const aviso=l==='todas'&&S.view!=='rede'&&S.view!=='admin'?`<div class="chips aviso"><span class="chip on">Visão do grupo</span><span class="chip lg">soma das lojas conferidas no centavo: ${M.okTodas.map(x=>esc(lojaNome(x))).join(', ')}</span>${M.stores.length>M.okTodas.length?`<span class="chip">${M.stores.length-M.okTodas.length} lojas em conferência ficam de fora</span>`:''}</div>`:'';
   const akey=S.view+'|'+l+'|'+S.per,anim=!(S.animados||(S.animados=new Set())).has(akey);S.animados.add(akey);main.classList.toggle('anim',anim);if(anim)setTimeout(()=>contar(main),60);
-  main.innerHTML=faixaRecados()+aviso+V[S.view]()+`<p class="foot">Fonte: Omie (cupons NFC-e, NF-e de venda e pedidos sem NF) e planilha META 2026 da loja · mesmas regras do Jornal de Vendas</p>`;
+  main.innerHTML=atuTxt()+faixaRecados()+aviso+V[S.view]()+`<p class="foot">Fonte: Omie (cupons NFC-e, NF-e de venda e pedidos sem NF) e planilha META 2026 da loja · mesmas regras do Jornal de Vendas</p>`;
   for(const[id,v]of Object.entries(keep)){const e=document.getElementById(id);if(e&&!/^(mt-|dp-|dx-q|fp-|eq-)/.test(id))e.value=v}
   main.querySelectorAll('table.tbl:not(.dref):not(.mg)').forEach(t=>{if(t.querySelectorAll('thead th').length>8)t.classList.add('larga')});
   // listas longas: no celular mostram os 3 primeiros e um botão "Ver mais"
@@ -2457,7 +2469,7 @@ async function start(){route();
   const ok=k=>s=>{if(!s.metadata.fromCache||s.size)S.loaded[k]=1;if(Object.values(S.loaded).every(Boolean))clearTimeout(tm)};
   const fail=k=>err=>{S.loaded[k]=1;if(err.code==='revoked')S.fatal={t:'Acesso encerrado',d:'Seu acesso mudou. Recarregue a página.'};render()};
   const map=o=>s=>{for(const x of Object.keys(o))delete o[x];s.docs.forEach(d=>o[d.id]=d.data())};
-  for(const c of['lojas','vendas','analise','base','ano','metas','ecommerce','estoque','gerentes'])db.collection(c).onSnapshot(s=>{map(S[c])(s);ok(c)(s);render()},fail(c));
+  for(const c of['lojas','vendas','analise','base','ano','metas','ecommerce','fabrica','estoque','gerentes'])db.collection(c).onSnapshot(s=>{map(S[c])(s);ok(c)(s);render()},fail(c));
   db.collection('recados').orderBy('criadoEm','desc').limit(100).onSnapshot(s=>{S.recados=s.docs.map(d=>({id:d.id,...d.data()}));ok('recados')(s);render()},fail('recados'));
   db.collection('leituras').onSnapshot(s=>{S.leituras=s.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});
   db.collection('perfis').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());S.perfis=o;render()},()=>{});
