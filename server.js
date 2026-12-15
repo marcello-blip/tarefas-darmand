@@ -400,18 +400,25 @@ app.post('/api/agenda/reunioes', auth, express.json({ limit: '20kb' }), async (r
     res.json({ ok: true, ...r, convidados: convidados.length });
   } catch (e) { res.status(e.status || 500).json({ erro: e.message }); }
 });
-// compromissos do Google Agenda de hoje até os próximos dias (para o Início). Guardados por 2 minutos para não pesar.
+// compromissos do Google Agenda: ?dias=7 (de hoje em diante) ou ?de=AAAA-MM-DD&ate=AAAA-MM-DD (o mês que está no calendário do Início, até 45 dias).
+// Guardados por 2 minutos para não pesar: e-mail → faixa de datas → eventos.
 const cacheEventos = new Map();
 app.get('/api/agenda/eventos', auth, async (req, res) => {
   const st = await agenda.status(req.email);
   if (!st.conectado) return res.json({ conectado: false, disponivel: st.disponivel, eventos: [] });
-  const dias = Math.min(Math.max(parseInt(req.query.dias, 10) || 7, 1), 14), de = hojeSP(), ate = somaDias(de, dias);
-  const c = cacheEventos.get(req.email), chave = de + '|' + dias;
-  if (c && c.chave === chave && Date.now() - c.t < 120e3 && req.query.atualizar !== '1') return res.json({ conectado: true, eventos: c.eventos });
+  let de = hojeSP(), ate = somaDias(de, Math.min(Math.max(parseInt(req.query.dias, 10) || 7, 1), 14));
+  if (req.query.de || req.query.ate) {
+    de = dataOk(req.query.de); ate = dataOk(req.query.ate);
+    if (!de || !ate || ate < de || ate > somaDias(de, 45)) return res.status(400).json({ erro: 'Período inválido.' });
+  }
+  if (req.query.atualizar === '1') cacheEventos.delete(req.email);
+  let meus = cacheEventos.get(req.email); if (!meus || meus.size > 12) cacheEventos.set(req.email, meus = new Map());
+  const chave = de + '|' + ate, c = meus.get(chave);
+  if (c && Date.now() - c.t < 120e3) return res.json({ conectado: true, eventos: c.eventos });
   try {
     const eventos = await agenda.eventos(req.email, de, ate);
     if (eventos === null) return res.json({ conectado: true, erro: 'Não foi possível ler sua agenda agora.', eventos: c ? c.eventos : [] });
-    cacheEventos.set(req.email, { t: Date.now(), chave, eventos });
+    meus.set(chave, { t: Date.now(), eventos });
     res.json({ conectado: true, eventos });
   } catch (e) { console.error('agenda: falha ao ler eventos', req.email, e.message); res.json({ conectado: true, erro: 'Não foi possível ler sua agenda agora.', eventos: c ? c.eventos : [] }); }
 });

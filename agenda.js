@@ -167,7 +167,7 @@ module.exports = function criaAgenda({ pool, clientId, clientSecret, segredo, do
   // compromissos da agenda principal (reuniões etc.) entre duas datas, para o Início.
   // Ficam de fora os eventos que o próprio sistema criou (as tarefas já aparecem como tarefas) e os recusados pela pessoa.
   async function eventos(email, de, ate) {
-    const q = new URLSearchParams({ timeMin: `${de}T00:00:00-03:00`, timeMax: `${ate}T23:59:59-03:00`, singleEvents: 'true', orderBy: 'startTime', maxResults: '100', timeZone: 'America/Sao_Paulo' });
+    const q = new URLSearchParams({ timeMin: `${de}T00:00:00-03:00`, timeMax: `${ate}T23:59:59-03:00`, singleEvents: 'true', orderBy: 'startTime', maxResults: '250', timeZone: 'America/Sao_Paulo' });
     const r = await cal(email, 'GET', `/calendars/primary/events?${q}`);
     if (r.semConta || r.erro || r.status !== 200 || !r.json) return null;
     return (r.json.items || []).filter(e => e.status !== 'cancelled'

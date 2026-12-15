@@ -273,6 +273,65 @@ button.kpi:hover{border-color:var(--muted)}
 .bloco-cab h3{font-size:15.5px}
 @media (max-width:1100px){.captura-linha{flex-wrap:wrap}.captura-linha>input#qTxt{flex:1 1 100%}.captura-linha .captura-bt{margin-left:auto}}
 @media (max-width:640px){.captura-linha>input[type=date],.captura-linha>select{flex:1 1 40%;width:auto}.captura-linha .captura-bt{flex:1 1 100%}.captura-linha .captura-bt .btn{flex:1;padding:9px 6px}}
+/* calendário do Início: mês ou 7 dias, com o dia escolhido ao lado */
+:root{--roxo:#6d4bd1;--roxo-soft:rgba(109,75,209,.12)}
+:root[data-tema="escuro"]{--roxo:#b09bf5;--roxo-soft:rgba(150,120,245,.2)}
+.dia-col{display:flex;flex-direction:column;gap:16px;min-width:0}
+.dia-col .recolhidos{margin-top:0}
+.cx-topo{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.cx-topo h3{margin:0 auto 0 4px;font-size:17px;min-width:0}
+.cx-topo .alterna{margin:0}.cx-topo .alterna button{padding:6px 12px;font-size:13px}
+.cx-seta{width:32px;height:32px;padding:0;display:grid;place-items:center;font-size:17px;line-height:1}
+.cx{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.cx-sem{font-size:11.5px;font-weight:600;color:var(--muted);text-align:center;padding:2px 0 4px;text-transform:uppercase;letter-spacing:.04em}
+.cx-dia{position:relative;min-height:98px;padding:6px;border-radius:12px;background:var(--surface2);border:1px solid var(--line);cursor:pointer;min-width:0;display:flex;flex-direction:column;gap:3px;transition:background .12s,border-color .12s}
+.cx.sete .cx-dia{min-height:320px}
+.cx-dia:hover{border-color:var(--muted);background:var(--gray-soft)}
+.cx-dia:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
+.cx-dia.fds{background:rgba(120,120,150,.07)}
+.cx-dia.fora{opacity:.45}
+.cx-dia.sel{border-color:var(--brand);box-shadow:inset 0 0 0 1px var(--brand)}
+.cx-dia.alvo{border:1px dashed var(--brand);background:var(--brand-soft)}
+.cx-n{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;height:24px;flex:none}
+.cx-n i{font-style:normal;min-width:24px;height:24px;display:grid;place-items:center;border-radius:50%}
+.cx-n small{font-weight:500;font-size:11.5px;color:var(--muted)}
+.cx-dia.passado .cx-n i{color:var(--muted)}
+.cx-dia.hoje .cx-n i{background:var(--brand);color:#fff}
+.cx-mais{position:absolute;top:6px;right:6px;width:24px;height:24px;border:0;border-radius:50%;background:var(--brand-soft);color:var(--brand);font-size:16px;line-height:1;padding:0;opacity:0}
+.cx-dia:hover .cx-mais,.cx-mais:focus-visible{opacity:1}
+.cc{display:block;font-size:11.5px;line-height:1.35;padding:2px 6px;border-radius:6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:none;background:var(--roxo-soft);color:var(--roxo);font-weight:500}
+.cc b{font-weight:700;font-variant-numeric:tabular-nums}
+.cx.sete .cc{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;padding:0 7px;border:solid transparent;border-width:4px 0;font-size:12px}
+.cc.k-ev{background:var(--blue-soft);color:var(--blue)}
+.cc.k-lem{background:var(--amber-soft);color:var(--amber)}
+.cc.atrasada{background:var(--red-soft);color:var(--red)}
+.cc.feita{background:var(--green-soft);color:var(--green);text-decoration:line-through;opacity:.8}
+.cc.com{background:none;box-shadow:inset 0 0 0 1px var(--roxo-soft)}
+.cc[draggable=true]{cursor:grab}.cc[data-id]:hover{filter:brightness(1.12)}
+.cc.arrastando{opacity:.35}
+.cx-resto{font-size:11px;color:var(--muted);padding-left:6px}
+.cx-pe{display:flex;gap:6px 14px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--muted);margin-top:12px}
+.cx-pe i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px;background:var(--roxo)}
+.cx-pe i.k-ev{background:var(--blue)}.cx-pe i.k-lem{background:var(--amber)}.cx-pe i.atrasada{background:var(--red)}.cx-pe i.feita{background:var(--green)}
+.cx-pe button{border:0;background:none;padding:0;color:var(--muted);text-decoration:underline;margin-left:auto}
+.dp-cab{display:flex;align-items:flex-start;gap:10px;margin-bottom:10px}
+.dp-num{flex:none;width:48px;height:48px;border-radius:14px;display:grid;place-items:center;font-size:21px;font-weight:700;background:var(--gray-soft)}
+.dp-num.hoje{background:var(--brand);color:#fff}
+.dp-cab h3{margin:2px 0 0;font-size:16px;line-height:1.25}
+.dp-cab small{color:var(--muted);font-size:12.5px}
+.dp-bt{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.dp-prox{display:block;width:100%;text-align:left;border:1px dashed var(--line);background:none;border-radius:12px;padding:10px 12px;font-size:13px;margin-top:6px}
+.dp-prox small{display:block;color:var(--muted);margin-bottom:2px}.dp-prox:hover{border-color:var(--brand)}
+@media (max-width:1000px){.dia-grid{display:flex!important;flex-direction:column;align-items:stretch!important;gap:14px!important}.dia-col{display:contents}#calBloco{order:1}#diaBloco{order:2}.dia-col>.card{order:3}.dia-col>.recolhidos{order:4}#calBloco,#diaBloco{flex:none}}
+@media (max-width:640px){
+  .cx-topo h3{font-size:16px;flex:1 1 100%;order:-1;margin:0}.cx-topo .alterna{margin-left:auto}
+  .cx{gap:3px}.cx-sem{font-size:10.5px}
+  .cx-dia,.cx.sete .cx-dia{min-height:54px;padding:3px 2px;align-items:center;flex-direction:row;flex-wrap:wrap;justify-content:center;align-content:flex-start;gap:3px}
+  .cx-n{flex:1 1 100%;justify-content:center}.cx-n small,.cx-mais,.cx-resto{display:none}
+  .cc,.cx.sete .cc{display:block;width:7px;height:7px;padding:0;border:0;border-radius:50%;font-size:0;background:var(--roxo);pointer-events:none;opacity:1}
+  .cc.k-ev{background:var(--blue)!important}.cc.k-lem{background:var(--amber)!important}.cc.atrasada{background:var(--red)!important}.cc.feita{background:var(--green)!important}.cc.com{background:none!important;box-shadow:inset 0 0 0 1.5px var(--roxo)}
+  .cx-arraste{display:none}
+}
 /* (versão anterior) */
 .dia-topo{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px;align-items:start;margin-bottom:16px}
 .proximo{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--blue-soft);font-size:14px}
@@ -1111,7 +1170,10 @@ function desenha() {
   if (modAtual().portal) { mostraPortal(); return; }
   $('#portalBox').classList.add('oculto'); $('#main').classList.remove('oculto'); $('#casca').classList.remove('no-portal');
   const g = $('.gantt'); if (g && S.gScroll != null) S.gScroll = g.scrollLeft; // guarda a rolagem entre redesenhos; quem zerou S.gScroll quer voltar ao começo
+  // o que estava sendo escrito na caixa do Início não se perde quando a tela se atualiza
+  const cx = $('#qTxt'), rasc = cx && cx.value ? [cx.value, $('#qData').value, $('#qRec').value] : null;
   $('#main').innerHTML = { inicio: vInicio, tarefas: vTarefas, cronograma: vCronograma, prazos: vPrazos, projetos: () => S.projetoSel ? vProjeto() : vProjetos(), equipe: vEquipe, acessos: vAcessos }[S.vista]();
+  if (S.vista === 'inicio') { if (rasc) { $('#qTxt').value = rasc[0]; $('#qData').value = rasc[1]; $('#qRec').value = rasc[2]; } calBusca(); }
   const g2 = $('.gantt');
   if (g2) { if (S.gScroll == null) rolaHoje(); else g2.scrollLeft = S.gScroll; }
 }
@@ -1387,6 +1449,8 @@ async function capturaRapida(tipo) {
   try {
     if (tipo === 'lembrete') { const l = await api('POST', '/api/lembretes', { texto: t.value, data, recorrencia }); S.lembretes.push(l); toast('📌 Lembrete no seu mural.'); }
     else { await api('POST', '/api/tarefas', { titulo: t.value, responsavel: S.me.email, prazo: data, recorrencia }); toast('Tarefa criada para você. ✅'); await carrega(); }
+    t.value = '';
+    if (data) { cal.sel = data === hoje() ? null : data; cal.ref = cal.sel; if (cal.modo === 'sete' && difDias(hoje(), data) >= 0 && difDias(hoje(), data) < 7) cal.ref = null; }
     desenha(); const n = $('#qTxt'); n && n.focus();
   } catch (e) { toast(e.message, true); }
 }
@@ -1427,7 +1491,7 @@ function janelaReuniao(pre = {}) {
     try {
       const r = await api('POST', '/api/agenda/reunioes', dados);
       fechaJanela(); toast(`Reunião criada${r.convidados ? ` e ${r.convidados === 1 ? 'convite enviado' : r.convidados + ' convites enviados'}` : ''}. 📅`);
-      S.agendaEv = await api('GET', '/api/agenda/eventos?dias=7&atualizar=1').catch(() => S.agendaEv); desenha();
+      await atualizaAgenda().catch(() => {}); if ($('#qTxt')) $('#qTxt').value = ''; desenha();
     } catch (e) { toast(e.message, true); b.disabled = false; b.textContent = 'Criar e enviar convites'; }
   };
 }
@@ -1464,6 +1528,126 @@ function itemLembrete(l) {
   </div>`;
 }
 
+// ---------------- Início: calendário (mês ou 7 dias) e o dia escolhido ----------------
+// cal.sel = dia aberto ao lado (null = hoje); cal.ref = uma data do período que está na tela (null = hoje); cal.ev = compromissos do Google por período
+const cal = { modo: localGet('calModo') || (matchMedia('(max-width:640px)').matches ? 'sete' : 'mes'), ref: null, sel: null, ev: {}, buscando: {} };
+let calArr = null; // o que está sendo arrastado no calendário
+const calSel = () => cal.sel || hoje();
+const maiusc = s => s.charAt(0).toUpperCase() + s.slice(1);
+function calFaixa() {
+  const ref = cal.ref || hoje();
+  if (cal.modo === 'sete') return { ini: ref, fim: somaDias(ref, 6), n: 7 };
+  const [a, m] = ref.split('-').map(Number), p = new Date(a, m - 1, 1), ult = new Date(a, m, 0).getDate(), n = Math.ceil((p.getDay() + ult) / 7) * 7, ini = ymd(new Date(a, m - 1, 1 - p.getDay()));
+  return { ini, fim: somaDias(ini, n - 1), n, mes: ref.slice(0, 7) };
+}
+function calEventos() {
+  const vistos = new Map(), f = calFaixa(), c = cal.ev[f.ini + '|' + f.fim];
+  for (const e of [...(c ? c.eventos : []), ...((S.agendaEv || {}).eventos || [])]) vistos.set(e.id, e);
+  return [...vistos.values()].sort((a, b) => (b.diaInteiro - a.diaInteiro) || String(a.inicio).localeCompare(String(b.inicio)));
+}
+// traz do Google os compromissos do período na tela (e guarda por 2 minutos)
+async function calBusca() {
+  if (!(S.agendaEv || {}).conectado) return;
+  const f = calFaixa(), k = f.ini + '|' + f.fim, c = cal.ev[k];
+  if (cal.buscando[k] || (c && Date.now() - c.t < 120e3)) return;
+  cal.buscando[k] = true;
+  try { const r = await api('GET', `/api/agenda/eventos?de=${f.ini}&ate=${f.fim}`); cal.ev[k] = { t: Date.now(), eventos: r.eventos || [] }; }
+  catch { cal.ev[k] = { t: Date.now(), eventos: c ? c.eventos : [] }; }
+  delete cal.buscando[k]; calAtualiza();
+}
+async function atualizaAgenda() { const a = await api('GET', '/api/agenda/eventos?dias=7&atualizar=1'); S.agendaEv = a; cal.ev = {}; }
+// tudo o que é meu num dia: compromissos, tarefas que vencem, tarefas que começam, lembretes e o que já foi feito
+function calDia(d, evs) {
+  const meu = S.tarefas.filter(souParte), ab = meu.filter(t => t.status !== 'concluida');
+  return {
+    ev: evs.filter(e => e.diaInteiro ? d >= e.inicio && (d < e.fim || d === e.inicio) : diaDoEvento(e) === d),
+    tar: ab.filter(t => t.prazo === d).sort((a, b) => b.prioridade - a.prioridade || a.id - b.id),
+    com: ab.filter(t => t.inicio === d && t.prazo !== d).sort((a, b) => b.prioridade - a.prioridade),
+    lem: S.lembretes.filter(l => !l.feito && l.data && (l.data === d || (d === hoje() && l.data < d))).sort((a, b) => a.data.localeCompare(b.data)),
+    feitas: meu.filter(t => t.status === 'concluida' && t.prazo === d),
+  };
+}
+const calQtd = x => x.ev.length + x.tar.length + x.com.length + x.lem.length;
+const diaExtenso = (d, op) => maiusc(new Date(d + 'T12:00').toLocaleDateString('pt-BR', op));
+function calHtml() {
+  const h = hoje(), f = calFaixa(), evs = calEventos(), sete = cal.modo === 'sete', max = sete ? 8 : 3, sel = calSel();
+  const curto = d => new Date(d + 'T12:00').toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '');
+  let cel = ''; for (let i = 0; i < 7; i++) cel += `<div class="cx-sem">${curto(somaDias(f.ini, i))}</div>`;
+  for (let i = 0; i < f.n; i++) {
+    const d = somaDias(f.ini, i), x = calDia(d, evs), sem = new Date(d + 'T12:00').getDay();
+    const its = [
+      ...x.ev.map(e => `<span class="cc k-ev" title="${esc(e.titulo)}">${e.diaInteiro ? '' : `<b>${hhmm(e.inicio)}</b> `}${esc(e.titulo)}</span>`),
+      ...x.tar.map(t => `<span class="cc ${situacao(t) === 'atrasada' ? 'atrasada' : ''}" data-id="${t.id}" ${podeTudo(t) ? `draggable="true" data-cal-tar="${t.id}"` : ''} title="${esc(t.titulo)}">${esc(t.titulo)}</span>`),
+      ...x.com.map(t => `<span class="cc com" data-id="${t.id}" title="Começa: ${esc(t.titulo)}">▸ ${esc(t.titulo)}</span>`),
+      ...x.lem.map(l => `<span class="cc k-lem" draggable="true" data-cal-lem="${l.id}" title="Lembrete: ${esc(l.texto)}">${esc(l.texto)}</span>`),
+      ...x.feitas.map(t => `<span class="cc feita" data-id="${t.id}" title="Concluída: ${esc(t.titulo)}">${esc(t.titulo)}</span>`),
+    ], n = calQtd(x), corta = its.length === max + 1 ? max + 1 : max; // um a mais cabe no lugar do "+1"
+    cel += `<div class="cx-dia ${d === h ? 'hoje' : d < h ? 'passado' : ''} ${d === sel ? 'sel' : ''} ${f.mes && d.slice(0, 7) !== f.mes ? 'fora' : ''} ${sem === 0 || sem === 6 ? 'fds' : ''}" data-cal-dia="${d}" role="button" tabindex="0" aria-pressed="${d === sel}" aria-label="${esc(diaExtenso(d, { weekday: 'long', day: 'numeric', month: 'long' }))}: ${n ? n + (n === 1 ? ' item' : ' itens') : 'livre'}">
+      <span class="cx-n"><i>${+d.slice(8)}</i>${d === h ? '<small>hoje</small>' : (sete && d === somaDias(h, 1)) ? '<small>amanhã</small>' : d.slice(8) === '01' ? `<small>${MESES[+d.slice(5, 7) - 1]}</small>` : ''}</span><button class="cx-mais" data-cal-novo="${d}" tabindex="-1" title="Nova tarefa para ${brData(d).slice(0, 5)}">+</button>
+      ${its.slice(0, corta).join('')}${its.length > corta ? `<span class="cx-resto">+${its.length - corta} ${its.length - corta === 1 ? 'item' : 'itens'}</span>` : ''}</div>`;
+  }
+  const mesDe = d => new Date(d + 'T12:00').toLocaleDateString('pt-BR', { month: 'long' });
+  const tit = !sete ? maiusc(mesDe(f.mes + '-01')) + ' de ' + f.mes.slice(0, 4) : f.ini.slice(0, 7) === f.fim.slice(0, 7) ? `${+f.ini.slice(8)} a ${+f.fim.slice(8)} de ${mesDe(f.ini)}` : `${+f.ini.slice(8)} de ${mesDe(f.ini)} a ${+f.fim.slice(8)} de ${mesDe(f.fim)}`;
+  return `<section class="card bloco" id="calBloco">
+    <div class="cx-topo"><button class="btn cx-seta" data-cal-anda="-1" aria-label="${sete ? '7 dias antes' : 'Mês anterior'}">‹</button><button class="btn cx-seta" data-cal-anda="1" aria-label="${sete ? '7 dias depois' : 'Próximo mês'}">›</button><h3>${tit}</h3>
+      <button class="btn peq" data-cal-anda="0">Hoje</button><div class="alterna"><button data-cal-modo="mes" class="${sete ? '' : 'ativo'}">Mês</button><button data-cal-modo="sete" class="${sete ? 'ativo' : ''}">7 dias</button></div></div>
+    <div class="cx ${sete ? 'sete' : ''}">${cel}</div>
+    <div class="cx-pe"><span><i class="k-ev"></i>Compromisso</span><span><i></i>Tarefa</span><span><i class="atrasada"></i>Atrasada</span><span><i class="k-lem"></i>Lembrete</span><span><i class="feita"></i>Concluída</span><span class="cx-arraste">· arraste para mudar o dia</span><button data-ir-cronograma>ver cronograma</button></div>
+  </section>`;
+}
+function diaHtml() {
+  const h = hoje(), d = calSel(), ehHoje = d === h, ag = S.agendaEv || { conectado: false, eventos: [] }, ga = S.me.agenda || {}, evs = calEventos(), x = calDia(d, evs), dif = difDias(h, d);
+  const prox = ehHoje ? x.ev.find(e => !e.diaInteiro && new Date(e.fim).getTime() > Date.now()) : null;
+  const quandoE = dif === 0 ? 'Hoje' : dif === 1 ? 'Amanhã' : dif === -1 ? 'Ontem' : dif > 0 ? `daqui a ${dif} dias` : `há ${-dif} dias`;
+  const fazer = [...x.tar.map(itemTarefa), ...x.com.map(itemTarefa), ...x.lem.map(itemLembrete)];
+  // dia livre: mostra o que vem depois, para a pessoa pular direto para lá
+  let depois = '';
+  if (!calQtd(x)) for (let i = 1; i <= 45; i++) { const k = somaDias(d, i), y = calDia(k, evs); if (calQtd(y)) { const o = y.ev[0] ? y.ev[0].titulo : y.tar[0] ? y.tar[0].titulo : y.com[0] ? y.com[0].titulo : y.lem[0].texto, r = calQtd(y) - 1; depois = `<button class="dp-prox" data-cal-dia="${k}"><small>A seguir · ${rotuloDia(k)}</small>${esc(o)}${r ? ` e mais ${r}` : ''} →</button>`; break; } }
+  return `<section class="card bloco" id="diaBloco">
+    <div class="dp-cab"><span class="dp-num ${ehHoje ? 'hoje' : ''}">${+d.slice(8)}</span><div><h3>${diaExtenso(d, { weekday: 'long' })}</h3><small>${maiusc(quandoE)} · ${new Date(d + 'T12:00').toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })}</small></div></div>
+    <div class="dp-bt"><button class="btn peq" data-cal-novo="${d}">+ Tarefa</button>${ag.conectado ? `<button class="btn peq" data-reuniao="${d}">+ Reunião</button>` : ''}${ehHoje ? '' : '<button class="btn peq" data-cal-anda="0">Voltar para hoje</button>'}${ag.conectado && ehHoje ? '<button class="btn peq" data-atualiza-agenda title="Buscar de novo no Google Agenda" aria-label="Atualizar agenda">↻</button>' : ''}</div>
+    ${ag.erro ? `<div class="aviso">${esc(ag.erro)}</div>` : ''}
+    ${x.ev.length ? `<div class="ag-sec"><div class="ag-st">Compromissos</div>${x.ev.map(e => itemEvento(e, prox && e.id === prox.id && new Date(e.inicio).getTime() > Date.now())).join('')}</div>` : ''}
+    ${fazer.length ? `<div class="ag-sec"><div class="ag-st">Para fazer</div>${fazer.join('')}</div>` : ''}
+    ${x.feitas.length ? `<div class="ag-sec"><div class="ag-st">Concluídas</div>${x.feitas.map(t => `<div class="ag-item tarefa passou" data-id="${t.id}"><span class="chk on">${CHECK}</span><span class="ag-tit"><b>${esc(t.titulo)}</b></span></div>`).join('')}</div>` : ''}
+    ${calQtd(x) ? '' : `<div class="vazio-p">${ehHoje ? 'Nada para hoje.' : dif > 0 ? 'Dia livre.' : 'Nada em aberto neste dia.'}</div>${depois}`}
+    ${ga.disponivel && !ag.conectado ? `<div class="ag-conectar">📅 <span>Conecte seu Google Agenda para ver suas reuniões aqui, junto com as tarefas.</span><a class="btn peq prim" href="/api/google/conectar">Conectar</a></div>` : ''}
+  </section>`;
+}
+// troca só o calendário e o dia (o que a pessoa está digitando na caixa do topo fica como está)
+function calAtualiza(foco) {
+  const c = $('#calBloco'), p = $('#diaBloco'); if (!c || !p || calArr) return;
+  c.outerHTML = calHtml(); p.outerHTML = diaHtml();
+  const q = $('#qData'); if (q && foco) q.value = calSel() === hoje() ? '' : calSel();
+  if (foco) { const a = document.querySelector(`#calBloco [data-cal-dia="${foco}"]`); if (a) a.focus({ preventScroll: true }); }
+}
+function calEscolhe(d) {
+  cal.sel = d === hoje() ? null : d;
+  const f = calFaixa(); if (d < f.ini || d > f.fim || (f.mes && d.slice(0, 7) !== f.mes)) cal.ref = d;
+  calAtualiza(d); calBusca();
+}
+function calAnda(n) {
+  const h = hoje(), f = calFaixa();
+  if (!n) { cal.ref = null; cal.sel = null; }
+  else if (cal.modo === 'sete') { const r = somaDias(f.ini, 7 * n); cal.ref = r === h ? null : r; cal.sel = h >= r && h <= somaDias(r, 6) ? null : r; }
+  else { const [a, m] = f.mes.split('-').map(Number), r = ymd(new Date(a, m - 1 + n, 1)), atual = r.slice(0, 7) === h.slice(0, 7); cal.ref = atual ? null : r; cal.sel = atual ? null : r; }
+  calAtualiza(calSel()); calBusca();
+}
+// soltou num outro dia: a tarefa muda o prazo (e o início anda junto); o lembrete muda a data
+function calSolta(d) {
+  const a = calArr; calArr = null; if (!a) return;
+  if (a.tar) {
+    const t = S.tarefas.find(x => x.id === a.tar); if (!t || t.prazo === d) { calAtualiza(); return; }
+    const ant = [t.inicio, t.prazo]; if (t.inicio) t.inicio = somaDias(t.inicio, difDias(t.prazo, d)); t.prazo = d; desenha();
+    api('PUT', '/api/tarefas/' + t.id, { inicio: t.inicio, prazo: d }).then(() => { toast(`${t.titulo}: agora é para ${rotuloDia(d).toLowerCase()}.`); recarregaSilencioso(); })
+      .catch(e => { [t.inicio, t.prazo] = ant; desenha(); toast(e.message, true); });
+  } else {
+    const l = S.lembretes.find(x => x.id === a.lem); if (!l || l.data === d) { calAtualiza(); return; }
+    const ant = l.data; l.data = d; desenha();
+    api('PUT', '/api/lembretes/' + l.id, { data: d }).then(n => { Object.assign(l, n); toast(`Lembrete passado para ${rotuloDia(d).toLowerCase()}.`); desenha(); }).catch(e => { l.data = ant; desenha(); toast(e.message, true); });
+  }
+}
+
 function vInicio() {
   const h = hoje(), eu = S.me.email, ag = S.agendaEv || { conectado: false, eventos: [] };
   const minhas = S.tarefas.filter(t => souParte(t) && t.status !== 'concluida');
@@ -1483,35 +1667,7 @@ function vInicio() {
   if (tarefasHoje.length) partes.push(plural(tarefasHoje.length, 'tarefa', 'tarefas'));
   if (lemHoje.length) partes.push(plural(lemHoje.length, 'lembrete', 'lembretes'));
   const lista = partes.length > 1 ? partes.slice(0, -1).join(', ') + ' e ' + partes.slice(-1) : partes[0];
-  const prox = reunioes.find(e => new Date(e.fim).getTime() > Date.now());
-  let proxTxt = '';
-  if (prox) {
-    const min = Math.round((new Date(prox.inicio).getTime() - Date.now()) / 60000);
-    proxTxt = `<div class="proximo">${min <= 0 ? '● Agora' : '⏰ Próximo'}: <b>${hhmm(prox.inicio)} · ${esc(prox.titulo)}</b>${min > 0 ? ` <span class="st">(${min < 60 ? `em ${min} min` : `em ${Math.floor(min / 60)}h${min % 60 ? pad(min % 60) : ''}`})</span>` : ''}
-      ${prox.meet ? `<a class="btn peq prim" href="${esc(prox.meet)}" target="_blank" rel="noopener">Entrar na reunião</a>` : ''}</div>`;
-  }
   const resumo = partes.length ? `Hoje você tem ${lista}.` : 'Nada marcado para hoje.';
-  // aviso do Google Agenda (conectar) só quando faz sentido
-  const ga = S.me.agenda || {};
-  const conectarAgenda = ga.disponivel && !ag.conectado
-    ? `<div class="ag-conectar">📅 <span>Conecte seu Google Agenda para ver suas reuniões aqui, junto com as tarefas.</span><a class="btn peq prim" href="/api/google/conectar">Conectar</a></div>` : '';
-  // hoje
-  const blocoHoje = `
-    ${evHoje.length ? `<div class="ag-sec"><div class="ag-st">Compromissos</div>${evHoje.map(e => itemEvento(e, prox && e.id === prox.id && new Date(e.inicio).getTime() > Date.now())).join('')}</div>` : ''}
-    ${tarefasHoje.length || lemHoje.length ? `<div class="ag-sec"><div class="ag-st">Para fazer hoje</div>${tarefasHoje.map(itemTarefa).join('')}${lemHoje.sort((a, b) => a.data.localeCompare(b.data)).map(itemLembrete).join('')}</div>` : ''}
-    ${!evHoje.length && !tarefasHoje.length && !lemHoje.length ? `<div class="vazio-p" style="padding:14px 4px">Nada para hoje. ${minhas.length ? 'Veja o que vem pela frente ao lado.' : 'Anote algo na caixa acima ou use o 🎙.'}</div>` : ''}
-    ${conectarAgenda}`;
-  // próximos dias (amanhã + 5)
-  const dias = [];
-  for (let i = 1; i <= 6; i++) {
-    const d = somaDias(h, i);
-    const its = [
-      ...evs.filter(e => diaDoEvento(e) === d).map(e => ({ o: e.diaInteiro ? '00' : hhmm(e.inicio), html: `<span class="pd-h">${e.diaInteiro ? 'dia todo' : hhmm(e.inicio)}</span>${esc(e.titulo)}` })),
-      ...minhas.filter(t => t.prazo === d).map(t => ({ o: '99', id: t.id, html: `<span class="pd-h">tarefa</span>${esc(t.titulo)}` })),
-      ...lemAb.filter(l => l.data === d).map(l => ({ o: '98', html: `<span class="pd-h">📌</span>${esc(l.texto)}` })),
-    ].sort((a, b) => a.o.localeCompare(b.o));
-    if (its.length) dias.push(`<div class="pd-dia"><div class="pd-rot">${rotuloDia(d)}</div>${its.slice(0, 4).map(x => `<div class="pd-it" ${x.id ? `data-id="${x.id}"` : ''}>${x.html}</div>`).join('')}${its.length > 4 ? `<div class="pd-mais">+${its.length - 4}</div>` : ''}</div>`);
-  }
   // minha loja no mês (gerente) ou a rede (diretoria), e os comunicados sem "ciente"
   const R$ = v => 'R$ ' + Math.round(v || 0).toLocaleString('pt-BR'), rs = S.resumo && S.resumo.acesso ? S.resumo : null;
   let cartaoLoja = '', cartaoRitmo = '', cartaoCom = '';
@@ -1541,7 +1697,7 @@ function vInicio() {
     </div>
     <div class="captura-linha card">
       <input id="qTxt" maxlength="300" placeholder="O que você precisa fazer? Escreva e aperte Enter…" autocomplete="off">
-      <input type="date" id="qData" title="Data (opcional)">
+      <input type="date" id="qData" title="Data (opcional)" value="${cal.sel || ''}">
       <select id="qRec" title="Repetir">${RECORR.map(([k, n]) => `<option value="${k}">${k ? '🔁 ' + n : 'Não repete'}</option>`).join('')}</select>
       <span class="captura-bt">
         <button class="btn ${tipo === 'tarefa' ? 'prim' : ''}" data-captura="tarefa" title="Cria uma tarefa para você">+ Tarefa</button>
@@ -1552,25 +1708,21 @@ function vInicio() {
     </div>
     ${atrasadas.length ? `<details class="alerta-atraso" data-recolhe="atrasadas" ${localGet('abre.atrasadas') === '1' ? 'open' : ''}><summary>⚠️ Você tem <b>${plural(atrasadas.length, 'tarefa atrasada', 'tarefas atrasadas')}</b> <span class="st">ver</span></summary><div class="card lista">${atrasadas.map(linha).join('')}</div></details>` : ''}
     <div class="dia-grid">
-      <section class="card bloco bloco-hoje">
-        <div class="bloco-cab"><h3>📅 Hoje</h3><span style="display:flex;gap:6px">${ag.conectado ? `<button class="btn peq" data-reuniao>+ Reunião</button><button class="btn peq" data-atualiza-agenda title="Buscar de novo no Google Agenda">↻</button>` : ''}</span></div>
-        ${ag.erro ? `<div class="aviso">${esc(ag.erro)}</div>` : ''}
-        ${blocoHoje}
-      </section>
-      <aside class="dia-lado">
-        ${cartaoLoja}${cartaoCom}
-        ${aprovar.length ? `<div class="card bloco" id="b-aprovar"><div class="bloco-cab"><h3>⏳ Para aprovar <span class="n">${aprovar.length}</span></h3></div>${aprovar.map(t => `
-          <div class="aprov-item" data-id="${t.id}"><div class="tit"><span>${esc(t.titulo)}</span><small>${avatar(t.responsavel, 'p')} ${esc(primeiroNome(t.responsavel))} terminou</small></div>
-          <div class="aprov-bt"><button class="btn peq prim" data-aprova="${t.id}">✅ Aprovar</button><button class="btn peq" data-devolve="${t.id}">↩ Devolver</button></div></div>`).join('')}</div>` : ''}
-        <div class="card bloco"><div class="bloco-cab"><h3>🗓 Próximos dias</h3><button class="btn peq" data-ir-cronograma title="Ver tudo no cronograma">ver tudo</button></div>
-          ${dias.length ? dias.join('') : '<div class="vazio-p">Nada marcado para os próximos dias.</div>'}</div>
-        ${cartaoRitmo}
-      </aside>
-    </div>
-    <div class="recolhidos">
+      <div class="dia-col">
+        ${calHtml()}
+        <div class="recolhidos">
       ${recolhe('lembretes', '📌 Lembretes sem data', lemSemData.length, `<div class="card bloco">${lemSemData.map(itemLembrete).join('')}</div>`)}
       ${recolhe('todas', '🗂 Todas as minhas tarefas', minhas.length, listaHtml(minhas.slice().sort(ordem), ''))}
       ${recolhe('passei', '👥 Que eu passei para outras pessoas', criei.length, listaHtml(criei, ''))}
+        </div>
+      </div>
+      <aside class="dia-col">
+        ${diaHtml()}
+        ${aprovar.length ? `<div class="card bloco" id="b-aprovar"><div class="bloco-cab"><h3>⏳ Para aprovar <span class="n">${aprovar.length}</span></h3></div>${aprovar.map(t => `
+          <div class="aprov-item" data-id="${t.id}"><div class="tit"><span>${esc(t.titulo)}</span><small>${avatar(t.responsavel, 'p')} ${esc(primeiroNome(t.responsavel))} terminou</small></div>
+          <div class="aprov-bt"><button class="btn peq prim" data-aprova="${t.id}">✅ Aprovar</button><button class="btn peq" data-devolve="${t.id}">↩ Devolver</button></div></div>`).join('')}</div>` : ''}
+        ${cartaoCom}${cartaoLoja}${cartaoRitmo}
+      </aside>
     </div>`;
 }
 
@@ -2213,7 +2365,7 @@ function janelaTarefa(t, padrao) {
     });
   }
 }
-async function recarregaSilencioso() { try { await carrega(); if (!$('#janela') && !arr && !(document.activeElement && document.activeElement.matches('select,input'))) desenha(); } catch {} }
+async function recarregaSilencioso() { try { await carrega(); if (!$('#janela') && !arr && !calArr && !(document.activeElement && document.activeElement.matches('select,input'))) desenha(); } catch {} }
 
 function janelaPessoa(p) {
   const nova = !p; p = p || { email: '', nome: '', cargo: '', area: '', papel: 'membro', ativo: true };
@@ -2485,7 +2637,8 @@ function revisaNarracao(p, textoOriginal) {
       try { await api('POST', '/api/agenda/reunioes', { titulo: v('titulo'), data: v('data'), inicio: ini, fim, convidados: r.convidados, local: r.local, descricao: r.descricao, meet: r.meet }); okR++; }
       catch (e) { falhas.push(`Reunião "${v('titulo')}": ${e.message}`); }
     }
-    if (okR) S.agendaEv = await api('GET', '/api/agenda/eventos?dias=7&atualizar=1').catch(() => S.agendaEv);
+    if (okR) await atualizaAgenda().catch(() => {});
+    if ($('#qTxt')) $('#qTxt').value = '';
     fechaJanela();
     const feito = rotulo(ok, okL, okR) || 'Nada';
     if (falhas.length) toast(`${feito} ${ok + okL + okR === 1 ? 'criado' : 'criados'}; ${falhas.length} com erro. ${falhas[0]}`, true); else toast(`${feito} ${ok + okL + okR === 1 ? 'criado' : 'criados'}. ✅`);
@@ -2593,10 +2746,15 @@ main.addEventListener('click', e => {
     const cr = l.v25 ? l.vendido / l.v25 - 1 : null;
     janelaTarefa(null, { titulo: `Plano de ação · ${l.nome}${cr != null ? `: ${(cr >= 0 ? '+' : '−') + Math.abs(cr * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% sobre 2025` : ''}`, descricao: `A loja vendeu R$ ${Math.round(l.vendido).toLocaleString('pt-BR')} no mês${l.v25 ? ` (2025 nos mesmos dias: R$ ${Math.round(l.v25).toLocaleString('pt-BR')})` : ''}; a meta pedia R$ ${Math.round(l.esperado).toLocaleString('pt-BR')} até aqui (meta do mês: R$ ${Math.round(l.meta).toLocaleString('pt-BR')}).\n\nO que vamos fazer para recuperar:\n1. \n2. \n3. `, responsavel: g || S.me.email, prioridade: 3, prazo: somaDias(hoje(), 3) });
     if (!g) toast('Esta loja ainda não tem gerente vinculado. Escolha o responsável.', true); return; }
+  // calendário do Início
+  const cn = e.target.closest('[data-cal-novo]'); if (cn) { janelaTarefa(null, { responsavel: S.me.email, prazo: cn.dataset.calNovo }); return; }
+  const ca = e.target.closest('[data-cal-anda]'); if (ca) { calAnda(+ca.dataset.calAnda); return; }
+  const cm = e.target.closest('[data-cal-modo]'); if (cm) { cal.modo = cm.dataset.calModo; localSet('calModo', cal.modo); cal.ref = cal.sel && !(cal.modo === 'sete' && difDias(hoje(), cal.sel) >= 0 && difDias(hoje(), cal.sel) < 7) ? cal.sel : null; calAtualiza(); calBusca(); return; }
+  const cd = e.target.closest('[data-cal-dia]'); if (cd && !e.target.closest('.cc[data-id]')) { calEscolhe(cd.dataset.calDia); return; }
   const cap = e.target.closest('[data-captura]'); if (cap) { capturaRapida(cap.dataset.captura); return; }
-  if (e.target.closest('[data-reuniao]')) { const q = $('#qTxt'); janelaReuniao({ titulo: q ? q.value : '', data: ($('#qData') || {}).value || undefined }); return; }
+  const rn = e.target.closest('[data-reuniao]'); if (rn) { const q = $('#qTxt'); janelaReuniao({ titulo: q ? q.value : '', data: rn.dataset.reuniao || ($('#qData') || {}).value || undefined }); return; }
   if (e.target.closest('[data-ir-cronograma]')) { S.vista = 'cronograma'; S.gScroll = null; desenha(); window.scrollTo(0, 0); return; }
-  if (e.target.closest('[data-atualiza-agenda]')) { api('GET', '/api/agenda/eventos?dias=7&atualizar=1').then(a => { S.agendaEv = a; desenha(); toast('Agenda atualizada.'); }).catch(er => toast(er.message, true)); return; }
+  if (e.target.closest('[data-atualiza-agenda]')) { atualizaAgenda().then(() => { desenha(); toast('Agenda atualizada.'); }).catch(er => toast(er.message, true)); return; }
   if (e.target.closest('.ag-item a, .ag-abre')) return; // links da agenda abrem normalmente
   if (e.target.closest('[data-narrar]')) { const q = $('#qTxt'); janelaNarrar(q ? q.value : ''); return; }
   const rola = e.target.closest('[data-rola]');
@@ -2706,6 +2864,13 @@ main.addEventListener('dragstart', e => { const c = e.target.closest('.cartao');
 main.addEventListener('dragend', e => { const c = e.target.closest('.cartao'); if (c) c.classList.remove('arrastando'); document.querySelectorAll('.coluna.alvo').forEach(x => x.classList.remove('alvo')); });
 main.addEventListener('dragover', e => { const col = e.target.closest('.coluna'); if (!col || arrastado == null) return; e.preventDefault(); document.querySelectorAll('.coluna.alvo').forEach(x => x !== col && x.classList.remove('alvo')); col.classList.add('alvo'); });
 main.addEventListener('drop', e => { const col = e.target.closest('.coluna'); if (!col || arrastado == null) return; e.preventDefault(); const id = arrastado; arrastado = null; mudaStatus(id, col.dataset.col); });
+
+// arrastar no calendário do Início
+main.addEventListener('dragstart', e => { const c = e.target.closest && e.target.closest('[data-cal-tar],[data-cal-lem]'); if (!c) return; calArr = { tar: +c.dataset.calTar || 0, lem: +c.dataset.calLem || 0 }; c.classList.add('arrastando'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', c.textContent); });
+main.addEventListener('dragover', e => { if (!calArr) return; const d = e.target.closest('#calBloco [data-cal-dia]'); document.querySelectorAll('.cx-dia.alvo').forEach(x => x !== d && x.classList.remove('alvo')); if (d) { e.preventDefault(); d.classList.add('alvo'); } });
+main.addEventListener('drop', e => { if (!calArr) return; const d = e.target.closest('#calBloco [data-cal-dia]'); if (d) { e.preventDefault(); calSolta(d.dataset.calDia); } });
+main.addEventListener('dragend', () => { if (calArr) { calArr = null; calAtualiza(); } });
+main.addEventListener('keydown', e => { const d = e.target.matches && e.target.matches('.cx-dia') && e.target; if (d && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); calEscolhe(d.dataset.calDia); } });
 
 // atualiza sozinho a cada minuto e ao voltar para a aba
 main.addEventListener('keydown', e => { if (e.target.id === 'qTxt' && e.key === 'Enter') { e.preventDefault(); capturaRapida(localGet('qTipo') === 'lembrete' ? 'lembrete' : 'tarefa'); } });
