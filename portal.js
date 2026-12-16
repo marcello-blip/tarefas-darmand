@@ -368,7 +368,7 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
   // ---------- resumo para o Início (minha loja no mês, lojas abaixo do ritmo, comunicados sem ciente) ----------
   // vendas do mês mais recente, loja a loja (Início e aviso de vendas atualizadas). pode(id) diz quais lojas entram.
   async function vendasDoMes(pode) {
-    const [lojas, vendas, metas, ger, bases] = await Promise.all(['lojas', 'vendas', 'metas', 'gerentes', 'base'].map(leCol));
+    const [lojas, vendas, metas, ger, bases] = await Promise.all(['lojas', 'vendas', 'metas', 'gerentes', 'base'].map(c => leCol(c)));
     const meses = vendas.map(v => v.data && v.data.mes).filter(Boolean).sort(), mes = meses[meses.length - 1] || null;
     const soma = o => Object.values(o || {}).reduce((s, x) => s + (typeof x === 'number' ? x : (x && x.v) || 0), 0);
     const gerDe = id => ger.filter(g => g.data && g.data.loja === id && (g.data.papel || 'gerente') === 'gerente').map(g => g.id);
