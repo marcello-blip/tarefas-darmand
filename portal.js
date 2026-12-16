@@ -30,6 +30,7 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
     try { await pool.query('ALTER TABLE tarefas ADD COLUMN IF NOT EXISTS origem text'); } catch (e) { if (process.env.DATABASE_URL !== 'memoria') throw e; }
     // níveis de acesso: nível, módulos marcados (vazio = padrão do nível) e "todas as lojas" para quem só consulta
     for (const c of ['nivel', 'acesso_modulos', 'acesso_lojas']) { try { await pool.query(`ALTER TABLE pessoas ADD COLUMN IF NOT EXISTS ${c} text`); } catch (e) { if (process.env.DATABASE_URL !== 'memoria') throw e; } }
+    await sync.init(); sync.agenda(); // vendas direto da Omie (só roda com as chaves cadastradas e a agenda ligada)
   }
 
   // ---------- mudança do portal antigo: copia tudo, uma vez, para o banco próprio ----------
@@ -433,17 +434,33 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
     return `Grupo R$ ${Math.round(v).toLocaleString('pt-BR')} no mês${v25 ? ` · ${pc(v / v25 - 1)} sobre 2025` : ''}${ult ? ` · vendas até ${ult.slice(8)}/${ult.slice(5, 7)}` : ''}.`
       + (cr.length > 1 ? ` Melhor: ${cr[0].nome} ${pc(cr[0].g)}. Pior: ${cr[cr.length - 1].nome} ${pc(cr[cr.length - 1].g)}.` : '');
   }
-  app.post('/api/ingest/aviso', exigeToken, express.json({ limit: '10kb' }), async (req, res) => {
-    const b = req.body || {}, hora = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', hour12: false }).format(new Date());
+  async function avisaVendas(b = {}) {
+    const hora = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', hour12: false }).format(new Date());
     const titulo = String(b.titulo || `Vendas atualizadas · ${+hora}h`).trim().slice(0, 80);
     const nota = String(b.nota || '').trim().slice(0, 200), corpo = (String(b.corpo || '').trim() || await textoVendas()) + (nota ? ' ' + nota : '');
-    if (!avisos) return res.status(503).json({ erro: 'avisos' });
-    if (b.previa) return res.json({ titulo, corpo });
+    if (!avisos) return { erro: 'avisos' };
+    if (b.previa) return { titulo, corpo };
     const ps = (await pool.query('SELECT email, nivel FROM pessoas WHERE ativo = true')).rows.filter(p => isAdmin(p.email) || p.nivel === 'admin');
     const r = { pessoas: ps.length, aparelhos: 0, enviados: 0 };
     for (const p of ps) { const x = await avisos.avisa(p.email, 'vendas', { titulo, corpo, url: '/', tag: 'vendas-' + new Date().toISOString().slice(0, 13) }); r.aparelhos += x.aparelhos; r.enviados += x.ok; }
-    res.json(r);
+    return r;
+  }
+  app.post('/api/ingest/aviso', exigeToken, express.json({ limit: '10kb' }), async (req, res) => { const r = await avisaVendas(req.body || {}); res.status(r.erro ? 503 : 200).json(r); });
+
+  // ---------- atualização das vendas pelo próprio servidor (omie-sync.js): situação, rodada na hora, agenda e nomes conferidos ----------
+  const sync = require('./omie-sync')({ pool: dpool, grava, le, hojeSP, avisa: avisaVendas });
+  app.get('/api/sync/omie', exigeToken, async (req, res) => res.json(await sync.situacao()));
+  //   {agenda:true|'conferir'|false} rodadas das 8h, 14h, 20h e 23h: grava, só compara, ou desligada · {rodar:false} só muda a agenda
+  //   {simula:true} monta e compara com o painel sem gravar · {ate:'AAAA-MM-DD'} · {lojas:[...]} · {aviso:false} · {espera:true} responde só no fim
+  app.post('/api/sync/omie', exigeToken, express.json({ limit: '100kb' }), async (req, res) => {
+    const b = req.body || {};
+    if ('agenda' in b) await sync.defineAgenda(b.agenda);
+    if (b.rodar === false) return res.json(await sync.situacao());
+    const p = sync.roda({ ate: b.ate, simula: !!b.simula, aviso: b.aviso, lojas: Array.isArray(b.lojas) ? b.lojas.map(String) : null });
+    if (b.espera) return res.json(await p);
+    p.catch(e => console.error('omie-sync:', e.message)); res.json({ iniciada: true });
   });
+  app.post('/api/sync/config', exigeToken, express.json({ limit: '8mb' }), async (req, res) => res.json({ ok: true, guardado: await sync.defineConfig(req.body || {}) }));
 
   // ---------- carga para teste no computador: lê pastas <pasta>/<coleção>/<id>.json (a exportação da tarefa diária) ----------
   async function semeia(pastas) {
