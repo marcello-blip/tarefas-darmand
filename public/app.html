@@ -754,11 +754,34 @@ button.g-dt:hover{border-color:var(--line);background:var(--campo)}
   .g-rot{grid-template-columns:minmax(0,1fr) 46px;padding-left:6px}
   .g-grupo .g-nm{flex-wrap:wrap;row-gap:2px}
   .g-grupo .g-nm .nm{flex:1 1 90px}
-  .g-mais{font-size:0;width:28px;height:28px;padding:0!important;display:grid;place-items:center}
+  .btn.g-mais.peq{font-size:0;width:28px;height:28px;padding:0!important;display:grid;place-items:center}
   .g-mais::before{content:'+';font-size:17px;line-height:1}
   .g-rot .g-resp,.g-rot .g-ini,.g-puxa,.g-grupo .g-conta{display:none}
   .g-grupo .g-rot{grid-template-columns:minmax(0,1fr) auto}
   .g-n1 .g-nm{padding-left:12px}.g-n2 .g-nm{padding-left:24px}
+}
+/* cronograma dentro do projeto: ocupa a largura toda e mais altura, com as letras do mesmo tamanho */
+main.larga-p{max-width:none;padding-left:24px;padding-right:24px}
+.s-crono .gantt.grande{max-height:calc(100vh - 190px);min-height:220px}
+.grande .g-meses span{overflow:clip}
+.grande .g-meses b{position:sticky;left:calc(var(--gw) + 5px);display:inline-block}
+/* tela cheia do cronograma do projeto */
+body.g-cheia{display:block}
+body.g-cheia .rail,body.g-cheia .mods-baixo,body.g-cheia header,body.g-cheia #main>*:not(.s-crono){display:none!important}
+body.g-cheia main{padding:12px 16px}
+body.g-cheia .s-crono{margin:0;display:flex;flex-direction:column;height:calc(100vh - 24px);height:calc(100dvh - 24px)}
+body.g-cheia .s-crono .gantt.grande{flex:0 1 auto;min-height:0;max-height:none}
+body.g-cheia .s-crono .legenda{flex:none}
+body.g-cheia .s-crono .legenda .g-como{display:none}
+@media (max-width:760px){
+  main.larga-p{padding-left:12px;padding-right:12px}
+  .s-crono .gantt.grande{--gw:158px!important;max-height:none}
+  .grande .g-rot{grid-template-columns:minmax(0,1fr);padding-left:8px;padding-right:6px}
+  .grande .g-grupo .g-rot{grid-template-columns:minmax(0,1fr) auto}
+  .grande .g-linha:not(.g-grupo) .g-rot .g-c{display:none}
+  body.g-cheia .s-crono [data-g-todos]{display:none}
+  .grande .g-cab .g-nm{padding-left:4px}
+  .grande .g-n1 .g-nm{padding-left:4px}
 }
 /* avisos e aplicativo */
 .av-est{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:var(--campo)}
@@ -1167,15 +1190,18 @@ document.addEventListener('click', e => {
 
 function desenha() {
   desenhaCasca();
+  // o cronograma do projeto usa a largura toda e pode ocupar a tela inteira
+  const noProj = !modAtual().portal && S.vista === 'projetos' && !!projeto(S.projetoSel); if (!noProj) S.gCheia = false;
+  $('#main').classList.toggle('larga-p', noProj); document.body.classList.toggle('g-cheia', !!S.gCheia);
   if (modAtual().portal) { mostraPortal(); return; }
   $('#portalBox').classList.add('oculto'); $('#main').classList.remove('oculto'); $('#casca').classList.remove('no-portal');
-  const g = $('.gantt'); if (g && S.gScroll != null) S.gScroll = g.scrollLeft; // guarda a rolagem entre redesenhos; quem zerou S.gScroll quer voltar ao começo
+  const g = $('.gantt'), gTopo = g && S.gScroll != null ? g.scrollTop : 0; if (g && S.gScroll != null) S.gScroll = g.scrollLeft; // guarda a rolagem entre redesenhos; quem zerou S.gScroll quer voltar ao começo
   // o que estava sendo escrito na caixa do Início não se perde quando a tela se atualiza
   const cx = $('#qTxt'), rasc = cx && cx.value ? [cx.value, $('#qData').value, $('#qRec').value] : null;
   $('#main').innerHTML = { inicio: vInicio, tarefas: vTarefas, cronograma: vCronograma, prazos: vPrazos, projetos: () => S.projetoSel ? vProjeto() : vProjetos(), equipe: vEquipe, acessos: vAcessos }[S.vista]();
   if (S.vista === 'inicio') { if (rasc) { $('#qTxt').value = rasc[0]; $('#qData').value = rasc[1]; $('#qRec').value = rasc[2]; } calBusca(); }
   const g2 = $('.gantt');
-  if (g2) { if (S.gScroll == null) rolaHoje(); else g2.scrollLeft = S.gScroll; }
+  if (g2) { if (S.gScroll == null) rolaHoje(); else g2.scrollLeft = S.gScroll; g2.scrollTop = gTopo; }
 }
 // ao abrir, o cronograma mostra o começo (ponto zero); só rola sozinho até hoje se hoje estiver fora da primeira tela. O botão Hoje sempre rola.
 function rolaHoje(forca) {
@@ -1197,7 +1223,7 @@ const gTodosBtns = () => `<button class="btn peq" data-g-todos="fechar" title="F
 // monta o Gantt de uma lista de tarefas, em grupos que abrem e fecham: projeto (com as etapas dentro), etapa ou pessoa
 function gantt(ts, agrupar, opts = {}) {
   if (!PXDIA[S.g.escala]) S.g.escala = 'semanas';
-  const px = PXDIA[S.g.escala], h = hoje();
+  const grande = !!opts.grande, gw = gLargura(), h = hoje(); let px = PXDIA[S.g.escala];
   const projsVis = agrupar === 'projeto' ? S.projetos.filter(p => ts.some(t => t.projetoId === p.id) || opts.projetos?.includes(p.id)) : [];
   const etsVis = agrupar === 'etapa' ? etapasDe(opts.projetoId) : projsVis.flatMap(p => p.etapas || []);
   const projs = agrupar === 'etapa' ? [projeto(opts.projetoId)].filter(Boolean) : projsVis;
@@ -1213,13 +1239,17 @@ function gantt(ts, agrupar, opts = {}) {
   if (h > fim && h <= somaDias(fim, 45)) fim = h;               // hoje aparece quando o trabalho passou há pouco
   ini = somaDias(ini, -1); fim = somaDias(fim, 7);              // um dia de respiro antes, uma semana depois
   // largura mínima, para a linha do tempo não ficar um toco quando há poucas datas
-  const minDias = { semanas: 42, sem: 98, meses: 240 }[S.g.escala]; if (difDias(ini, fim) + 1 < minDias) fim = somaDias(ini, minDias - 1);
+  const minDias = (grande ? { semanas: 21, sem: 49, meses: 98 } : { semanas: 42, sem: 98, meses: 240 })[S.g.escala]; if (difDias(ini, fim) + 1 < minDias) fim = somaDias(ini, minDias - 1);
+  if (grande) { // projeto curto estica para encher a tela (dias com largura inteira, para o arrastar continuar exato)
+    const m = $('#main'), cs = getComputedStyle(m), livre = m.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 18 - (innerWidth <= 760 ? 158 : gw), n = difDias(ini, fim) + 1;
+    px = Math.max(px, Math.floor(livre / n)); const cabem = Math.floor(livre / px); if (cabem > n) fim = somaDias(ini, cabem - 1);
+  }
   const nd = difDias(ini, fim) + 1, W = nd * px, x = s => difDias(ini, s) * px;
   // cabeçalho (meses e dias) e fundo de cada linha (fins de semana, viradas de mês, hoje)
   let meses = '', dias = '', fundo = '';
   for (let i = 0; i < nd; i++) {
     const s = somaDias(ini, i), dt = new Date(s + 'T12:00'), dd = dt.getDate(), ds = dt.getDay();
-    if (dd === 1 || i === 0) { const resto = Math.min(nd - i, new Date(dt.getFullYear(), dt.getMonth() + 1, 0).getDate() - dd + 1); meses += `<span style="left:${i * px}px;width:${resto * px}px">${resto * px > 70 ? MESES[dt.getMonth()] + ' ' + dt.getFullYear() : resto * px > 26 ? MESES[dt.getMonth()] : ''}</span>`; if (i) fundo += `<div class="g-mes-l" style="left:${i * px}px"></div>`; }
+    if (dd === 1 || i === 0) { const resto = Math.min(nd - i, new Date(dt.getFullYear(), dt.getMonth() + 1, 0).getDate() - dd + 1); meses += `<span style="left:${i * px}px;width:${resto * px}px"><b>${resto * px > 70 ? MESES[dt.getMonth()] + ' ' + dt.getFullYear() : resto * px > 26 ? MESES[dt.getMonth()] : ''}</b></span>`; if (i) fundo += `<div class="g-mes-l" style="left:${i * px}px"></div>`; }
     if (px >= 24) dias += `<span class="${s === h ? 'hj' : ''} ${ds === 0 || ds === 6 ? 'fs' : ''}" style="left:${i * px}px;width:${px}px;text-align:center;padding:0" title="${brData(s)}">${dd}</span>`;
     else if (ds === 1) dias += `<span style="left:${i * px}px;width:${7 * px}px" title="Semana de ${brData(s)}">${dd}</span>`;
     if (ds === 0 || ds === 6) fundo += `<div class="g-fds" style="left:${i * px}px;width:${px}px"></div>`;
@@ -1274,12 +1304,12 @@ function gantt(ts, agrupar, opts = {}) {
     corpo = gruposEtapa(opts.projetoId, ts, (projeto(opts.projetoId) || {}).cor || 'var(--brand)').map(g => grupo(g, 0)).join('');
   } else corpo = ts.slice().sort(ordemG).map(t => linhaT(t, 0)).join('');
   gChaves = chaves;
-  return `<div class="card gantt ${agrupar === 'nada' ? 'plano' : ''}" style="--gw:${gLargura()}px">
+  return `<div class="card gantt ${agrupar === 'nada' ? 'plano' : ''} ${grande ? 'grande' : ''}" style="--gw:${gw}px">
     <div class="g-linha g-cab"><div class="g-rot"><span class="g-nm">Tarefa</span><span class="g-c g-resp">Quem</span><span class="g-c g-ini">Início</span><span class="g-c">Prazo</span><span class="g-puxa" data-g-puxa title="Arraste para alargar ou estreitar esta coluna"></span></div><div class="g-pista" style="width:${W}px"><div class="g-meses">${meses}</div><div class="g-dias">${dias}</div></div></div>
     ${corpo || `<div class="vazio">Nenhuma tarefa para mostrar.</div>`}
   </div>
   <div class="legenda"><span><i style="background:var(--brand)"></i>A fazer</span><span><i style="background:var(--blue)"></i>Em andamento</span><span><i style="background:var(--amber)"></i>Aguardando</span><span><i style="background:var(--red)"></i>Atrasada</span><span><i style="background:var(--green)"></i>Concluída</span>
-  <span><b>Para mexer:</b> arraste a barra para mudar as datas ou puxe as pontas · clique na data ou em “Quem” para trocar · clique no nome para abrir a tarefa · a seta abre e fecha o grupo.</span></div>`;
+  <span class="g-como"><b>Para mexer:</b> arraste a barra para mudar as datas ou puxe as pontas · clique na data ou em “Quem” para trocar · clique no nome para abrir a tarefa · a seta abre e fecha o grupo.</span></div>`;
 }
 // data clicada na tabela do cronograma: abre o calendário do navegador ali mesmo
 function gEscolheData(bt) {
@@ -1410,12 +1440,12 @@ function vProjeto() {
         <div><small>Membros</small><b style="display:flex;gap:2px">${(p.membros || []).map(m => avatar(m.email, 'p')).join('') || '—'}</b></div>
       </div>
     </div>
-    ${membrosHtml(p)}
-    <div class="secao"><h3>Cronograma do projeto <span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;align-items:center"><button class="btn peq" data-g-hoje title="Rolar até hoje">Hoje</button>${gTodosBtns()}${escalaBtns()}</span></h3>
-      ${ets.length ? gantt(r.ts, 'etapa', { projetoId: p.id }) : gantt(r.ts, 'pessoa')}</div>
+    <div class="secao s-crono"><h3>${S.gCheia ? esc(p.nome) : 'Cronograma do projeto'} <span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;align-items:center"><button class="btn peq" data-g-hoje title="Rolar até hoje">Hoje</button>${gTodosBtns()}${escalaBtns()}<button class="btn peq ${S.gCheia ? 'prim' : ''}" data-g-cheia title="${S.gCheia ? 'Voltar para a página do projeto (Esc)' : 'Abrir o cronograma na tela inteira'}">${S.gCheia ? '✕ Sair da tela cheia' : '⛶ Tela cheia'}</button></span></h3>
+      ${ets.length ? gantt(r.ts, 'etapa', { projetoId: p.id, grande: true }) : gantt(r.ts, 'pessoa', { grande: true })}</div>
     ${etapasHtml}
     ${ets.length ? '' : `<div class="secao"><h3>Tarefas abertas <span class="n">${ab.length}</span></h3>${listaHtml(ab, 'Nenhuma tarefa aberta neste projeto.')}</div>
-    ${feitas.length ? `<div class="secao"><h3>Concluídas <span class="n">${feitas.length}</span></h3>${listaHtml(feitas, '')}</div>` : ''}`}`;
+    ${feitas.length ? `<div class="secao"><h3>Concluídas <span class="n">${feitas.length}</span></h3>${listaHtml(feitas, '')}</div>` : ''}`}
+    <div class="secao">${membrosHtml(p)}</div>`;
   return html;
 }
 
@@ -2660,10 +2690,10 @@ function salvaDatas(t, inicio, prazo, ant) {
 let gPuxa = null;
 document.addEventListener('pointerdown', e => {
   const p = e.target.closest('[data-g-puxa]'); if (!p || e.button !== 0) return;
-  const g = p.closest('.gantt'); gPuxa = { g, x0: e.clientX, w0: gLargura(), p }; p.classList.add('on'); try { p.setPointerCapture(e.pointerId); } catch {} e.preventDefault();
+  const g = p.closest('.gantt'); gPuxa = { g, x0: e.clientX, w0: parseFloat(g.style.getPropertyValue('--gw')) || gLargura(), p }; p.classList.add('on'); try { p.setPointerCapture(e.pointerId); } catch {} e.preventDefault();
 });
 document.addEventListener('pointermove', e => { if (!gPuxa) return; gPuxa.w = Math.min(720, Math.max(240, gPuxa.w0 + e.clientX - gPuxa.x0)); document.querySelectorAll('.gantt').forEach(g => g.style.setProperty('--gw', gPuxa.w + 'px')); });
-document.addEventListener('pointerup', () => { if (!gPuxa) return; if (gPuxa.w) localSet('gLarg', String(Math.round(gPuxa.w))); gPuxa.p.classList.remove('on'); gPuxa = null; });
+document.addEventListener('pointerup', () => { if (!gPuxa) return; if (gPuxa.w) localSet('gLarg', String(Math.round(gPuxa.w))); gPuxa.p.classList.remove('on'); const refaz = gPuxa.w && gPuxa.g.classList.contains('grande'); gPuxa = null; if (refaz) desenha(); });
 const gDica = (txt, x, y) => { let d = document.getElementById('gDica'); if (!txt) { if (d) d.remove(); return; } if (!d) { d = document.createElement('div'); d.id = 'gDica'; document.body.appendChild(d); } d.textContent = txt; d.style.left = x + 'px'; d.style.top = y + 'px'; };
 document.addEventListener('pointerdown', e => {
   const b = e.target.closest('[data-barra]'); if (!b || e.button !== 0) return;
@@ -2733,7 +2763,12 @@ $('#btnEu').onclick = e => { e.stopPropagation(); const p = $('#popEu'), ag = S.
     if (!confirm('Desconectar o Google Agenda? Os eventos que o sistema criou na sua agenda serão removidos.')) return;
     try { await api('POST', '/api/google/desconectar'); toast('Google Agenda desconectado.'); await recarrega(); } catch (er) { toast(er.message, true); } p.classList.add('oculto'); }; };
 document.addEventListener('click', e => { if (!e.target.closest('.menu-eu')) $('#popEu').classList.add('oculto'); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') fechaJanela(); });
+document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (S.gCheia && !$('#janela')) { gTelaCheia(false); return; } fechaJanela(); });
+// tela cheia do cronograma do projeto (na própria página, para as janelas de tarefa continuarem abrindo por cima)
+function gTelaCheia(v) { S.gCheia = v; S.gScroll = null; desenha(); if (v) window.scrollTo(0, 0); else { const c = $('.s-crono'); if (c) window.scrollTo(0, c.getBoundingClientRect().top + scrollY - (($('header') || {}).offsetHeight || 0) - 14); } }
+// a janela mudou de largura: refaz o cronograma grande para encher a tela de novo
+let gLargAnt = innerWidth, gTempo = null;
+addEventListener('resize', () => { clearTimeout(gTempo); gTempo = setTimeout(() => { if (Math.abs(innerWidth - gLargAnt) < 8) return; gLargAnt = innerWidth; if ($('.gantt.grande') && !$('#janela') && !arr && !gPuxa) desenha(); }, 200); });
 
 const main = $('#main');
 main.addEventListener('click', e => {
@@ -2818,6 +2853,7 @@ main.addEventListener('click', e => {
   const ap = e.target.closest('[data-abre-proj]'); if (ap) { S.vista = 'projetos'; S.projetoSel = +ap.dataset.abreProj; S.gScroll = null; desenha(); window.scrollTo(0, 0); return; }
   if (e.target.closest('[data-voltar-proj]')) { S.projetoSel = null; desenha(); return; }
   const esc_ = e.target.closest('[data-escala]'); if (esc_) { S.g.escala = esc_.dataset.escala; localSet('escala', S.g.escala); S.gScroll = null; desenha(); return; }
+  if (e.target.closest('[data-g-cheia]')) { gTelaCheia(!S.gCheia); return; }
   if (e.target.closest('[data-g-hoje]')) { const g = $('.gantt'); if (g && !g.querySelector('.g-hoje')) toast('Hoje está fora do período deste cronograma.'); rolaHoje(true); return; }
   const sd = e.target.closest('[data-sem-data]');
   if (sd) {

@@ -171,6 +171,7 @@ O cronograma (Tarefas → Cronograma, e dentro de cada projeto) é uma tabela à
 - **Nomes inteiros:** o nome da tarefa quebra em mais linhas em vez de ser cortado, e a coluna pode ser alargada arrastando a divisória do cabeçalho.
 - **Editar ali mesmo** (quem criou a tarefa, o dono do projeto ou um gestor): arrastar a barra muda as datas, puxar as pontas muda início ou prazo (as datas novas aparecem ao lado do cursor), clicar na data abre o calendário, e "Quem" troca o responsável.
 - **Escalas:** Dias, Semanas e Meses.
+- **Dentro do projeto** o cronograma é maior: fica logo abaixo do resumo (os membros vão para o fim da página), usa a largura toda e mais altura da tela (as letras são as mesmas da aba Cronograma), e um projeto curto estica para encher a tela. **⛶ Tela cheia** mostra só o cronograma (Esc ou o botão para sair).
 
 ## Excluir projeto e reimportar sem duplicar
 
