@@ -18,7 +18,7 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
   const J = v => JSON.stringify(v); // jsonb sempre entra como texto JSON (vale para objeto, lista e número)
   const grava = (col, id, data, c) => (c || dpool).query(UPSERT, [col, id, J(data)]);
   const le = async (col, id) => { const r = await dpool.query('SELECT data FROM docs WHERE col=$1 AND id=$2', [col, id]); return r.rows[0] ? r.rows[0].data : null; };
-  const leCol = async col => (await dpool.query('SELECT id, data, updated_at FROM docs WHERE col=$1', [col])).rows;
+  const leCol = async (col, desde) => (await dpool.query(`SELECT id, data, updated_at FROM docs WHERE col=$1${desde ? ' AND updated_at >= $2' : ''}`, desde ? [col, desde] : [col])).rows;
   const nomeDe = async e => { const r = await pool.query('SELECT nome FROM pessoas WHERE email=$1', [e]); return (r.rows[0] && r.rows[0].nome) || e; };
   const ehGerente = req => !!(req.vinc && (req.vinc.papel || 'gerente') === 'gerente');
 
@@ -181,7 +181,8 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
     let docs;
     // estoque e movimentação: só da própria loja (nem chegam a ser lidos os das outras)
     if (restrito && (col === 'estoque' || col === 'mov')) { docs = []; for (const id of req.lojas) { const r = await dpool.query('SELECT id, data, updated_at FROM docs WHERE col=$1 AND id=$2', [col, id]); if (r.rows[0]) docs.push(r.rows[0]); } }
-    else docs = await leCol(col);
+    // ?desde=<versão que a tela já tem>: só os documentos mudados depois dela (a tela junta com o que já baixou)
+    else docs = await leCol(col, +req.query.desde > 0 ? new Date(+req.query.desde - 5000) : null);
     if (!req.admin && !req.vinc) docs = docs.filter(d => d.id === req.email);
     if (restrito && col === 'analise') docs = docs.map(d => minha(d.id) ? d : { ...d, data: resumida(d.data || {}) });
     // comunicados: quem não é da diretoria só vê os da sua loja e os de todas as lojas; "ciente": cada um só vê o seu
@@ -455,6 +456,7 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
   app.post('/api/sync/omie', exigeToken, express.json({ limit: '100kb' }), async (req, res) => {
     const b = req.body || {};
     if ('agenda' in b) await sync.defineAgenda(b.agenda);
+    if (b.verificar) return res.json({ chaves: await sync.verifica() }); // {verificar:true}: de qual empresa é cada chave
     if (b.rodar === false) return res.json(await sync.situacao());
     const p = sync.roda({ ate: b.ate, simula: !!b.simula, aviso: b.aviso, lojas: Array.isArray(b.lojas) ? b.lojas.map(String) : null });
     if (b.espera) return res.json(await p);

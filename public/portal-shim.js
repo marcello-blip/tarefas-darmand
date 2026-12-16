@@ -17,10 +17,18 @@
   };
   const avisa = c => (ouvintes[c] || []).forEach(o => { try { o.cb(snap(c, o)) } catch (e) { console.error(e) } });
   const carrega = async c => { const r = await api('/papi/col/' + encodeURIComponent(c)); cache[c] = r.docs; avisa(c) };
+  // coleções grandes: baixa só os documentos que mudaram desde a versão anterior (as vendas mudam a cada poucos minutos); se algum foi apagado, baixa tudo
+  const PARCIAL = ['vendas', 'analise', 'base', 'ano', 'metas', 'ecommerce', 'fabrica', 'nuvem'];
+  const atualiza = async (c, de, para) => {
+    const [t0, n0] = String(de).split(':').map(Number), n1 = +String(para).split(':')[1];
+    if (!PARCIAL.includes(c) || !cache[c] || !(t0 > 0) || n1 < n0) return carrega(c);
+    const r = await api('/papi/col/' + encodeURIComponent(c) + '?desde=' + t0), m = new Map(cache[c].map(d => [d.id, d])); r.docs.forEach(d => m.set(d.id, d));
+    cache[c] = [...m.values()]; avisa(c);
+  };
   // atualiza sozinho: a cada 2 minutos confere quais coleções mudaram e baixa só essas;
   // também confere na hora em que a pessoa volta para o portal (celular desbloqueado, aba de volta à frente)
   const confere = async () => {
-    try { const v = await api('/papi/versoes'); for (const c of Object.keys(ouvintes)) { const vc = v[c] || '0:0'; if (versoes[c] !== undefined && vc !== versoes[c]) await carrega(c); versoes[c] = vc } } catch (e) {}
+    try { const v = await api('/papi/versoes'); for (const c of Object.keys(ouvintes)) { const vc = v[c] || '0:0'; if (versoes[c] !== undefined && vc !== versoes[c]) await atualiza(c, versoes[c], vc); versoes[c] = vc } } catch (e) {}
   };
   setInterval(confere, 120000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') confere() });
