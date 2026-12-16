@@ -1120,7 +1120,7 @@ function modulos() {
   const tem = meusMods(), vistas = (S.me.portal && S.me.portal.vistas) || [];
   if (tem.includes('vendas')) m.push({ id: 'vendas', nome: 'Vendas', portal: true, abas: [['visao', 'Visão geral'], ['vendas', 'Vendas'], ['metas', 'Metas'], ['ano', 'Ano'], ['ese', 'E se?'], ['campanhas', 'Campanhas'], ['rede', 'Grupo'], ['ecom', 'E-commerce']] });
   if (tem.includes('produto')) m.push({ id: 'produto', nome: 'Produto', portal: true, abas: [['demanda', 'Demanda e produtos'], ['produto', 'Ficha do produto'], ['estoque', 'Estoque']] });
-  if (tem.includes('pessoas')) m.push({ id: 'pessoas', nome: 'Pessoas', portal: true, abas: [['comunicados', 'Comunicados'], ['equipe', 'Vendedores'], ['time', d ? 'Contexto das equipes' : 'Minha equipe'], ['perfil', d ? 'Personagens' : 'Meu personagem']].filter(a => vistas.includes(a[0])) });
+  if (tem.includes('pessoas')) m.push({ id: 'pessoas', nome: 'Pessoas', portal: true, abas: [['comunicados', 'Comunicados'], ['equipe', 'Vendedores'], ['comissao', 'Comissão'], ['time', d ? 'Contexto das equipes' : 'Minha equipe'], ['perfil', d ? 'Personagens' : 'Meu personagem']].filter(a => vistas.includes(a[0])) });
   m.push({ id: 'tarefas', nome: 'Tarefas', abas: [['tarefas', 'Tarefas'], ['cronograma', 'Cronograma'], ['prazos', 'Prazos'], ['projetos', 'Projetos'], ['equipe', 'Equipe']] });
   if (adminGeral()) m.push({ id: 'admin', nome: 'Admin', fim: true, abas: [['acessos', 'Pessoas e acessos']] });
   return m;

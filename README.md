@@ -229,6 +229,15 @@ O sistema pode ser instalado como aplicativo (ícone na tela do celular ou do co
 - **Ano** tem subtelas: no grupo, **Geral** (total e mês a mês por canal), **Lojas** (resumo de cada loja, gráfico, mapa de calor e trimestres), **E-commerce** e **Fábrica**; numa loja, **Loja** (com os destaques do ano) e **E-commerce**. O filtro de semestre e trimestre vale para todas. A Fábrica, e o total com ela, só aparecem para a diretoria e não têm comparativo. O e-commerce do ano soma os documentos `nuvem/<mes>`: produtos e origens somam os 15 e os 10 maiores de cada mês.
 - **Vendas** no grupo tem o **comparativo das lojas** no dia (ou em 7 dias, mês, 30 dias): faturamento, vs 2025, vs meta, clientes, ticket, P.A., preço da peça e parte do grupo, do maior para o menor crescimento, com as células coloridas pelo crescimento e a coluna **O que explica** (o que mais mexeu na venda: clientes ou ticket; no ticket, P.A. e preço da peça).
 
+## Comissão dos vendedores
+
+Pessoas → Comissão (só diretoria; o gerente não vê a aba e o servidor não entrega os dados da escolha). Também abre pelo botão "Comissão" em Vendedores.
+
+- **Regra (2%):** 1,5% da venda da própria pessoa + 0,5% da venda do dia dos vendedores da loja, em partes iguais entre quem vendeu **naquele dia**. Quem não vendeu no dia não recebe a parte daquele dia.
+- **Período:** dia, mês, mês passado ou De/até (a análise por vendedor começa em nov/2025). Clicar no vendedor mostra o dia a dia.
+- **Fora da conta:** trocas, notas fiscais (não trazem o vendedor) e lançamentos que não são pessoa (PDV, WhatsApp, API, Omie, agente de IA). Em "Quem entra na comissão" a diretoria tira ou coloca qualquer um; fica guardado por loja na coleção `comissao` (`fora` e `dentro`).
+- **Baixar planilha:** arquivo do Excel montado na própria página (`xlsx()` em `portal/painel-lojas.html`, sem biblioteca), com resumo, uma aba por loja e o "Dia a dia" para conferência. Cada valor é arredondado no total do período, então a soma pode diferir de 2% em centavos.
+
 ## Vendas direto da Omie (`omie-sync.js`)
 
 O servidor busca as vendas na Omie (só consultas), sem depender do computador, e monta `vendas`, `analise`, `ecommerce` e `fabrica` com o mesmo critério do kit. Estoque, movimentação, planilhas META e Nuvemshop continuam na tarefa do computador.

@@ -8,7 +8,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
-const COLS = new Set(['lojas', 'vendas', 'analise', 'base', 'ano', 'metas', 'ecommerce', 'fabrica', 'nuvem', 'estoque', 'mov', 'gerentes', 'recados', 'leituras', 'perfis', 'equipe']);
+const COLS = new Set(['lojas', 'vendas', 'analise', 'base', 'ano', 'metas', 'ecommerce', 'fabrica', 'nuvem', 'estoque', 'mov', 'gerentes', 'recados', 'leituras', 'perfis', 'equipe', 'comissao']);
 const UPSERT = `INSERT INTO docs(col,id,data) VALUES($1,$2,$3) ON CONFLICT (col,id) DO UPDATE SET data=EXCLUDED.data, version=docs.version+1, updated_at=now()`;
 
 module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin, dominio, iguais, agenda, hojeSP, avisos }) {
@@ -99,8 +99,8 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
     const lojas = nivel === 'admin' || nivel === 'diretoria' ? 'todas' : nivel === 'equipe' && p.acesso_lojas === 'todas' ? 'todas' : lojasDoVinc(vinc);
     if (lojas !== 'todas' && !lojas.length) modulos = []; // sem loja não há o que mostrar
     const diretoria = nivel === 'admin' || nivel === 'diretoria';
-    // telas da página do portal que a pessoa pode abrir ("time" = contexto dos vendedores: só diretoria e o gerente da loja)
-    const vistas = modulos.flatMap(m => VISTAS[m]).concat(modulos.includes('pessoas') && (diretoria || nivel === 'gerente') ? ['time'] : []);
+    // telas da página do portal que a pessoa pode abrir ("time" = contexto dos vendedores: só diretoria e o gerente da loja; "comissao": só diretoria)
+    const vistas = modulos.flatMap(m => VISTAS[m]).concat(modulos.includes('pessoas') && (diretoria || nivel === 'gerente') ? ['time'] : [], modulos.includes('pessoas') && diretoria ? ['comissao'] : []);
     return { nivel, admin: nivel === 'admin', diretoria, modulos, lojas, vistas };
   }
   async function acesso(p) {
@@ -176,7 +176,7 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
     const col = req.params.col; if (!COLS.has(col)) return res.status(404).json({ erro: 'coleção' });
     if (!req.admin && !req.vinc && col !== 'gerentes') return res.json({ docs: [], versao: 0 });
     // receita da fábrica (venda PJ, fora das lojas): só diretoria e administrador; gerente nem recebe
-    if (col === 'fabrica' && !req.admin) return res.json({ docs: [], versao: 0 });
+    if ((col === 'fabrica' || col === 'comissao') && !req.admin) return res.json({ docs: [], versao: 0 });
     const restrito = !req.admin && req.lojas !== 'todas', minha = id => req.lojas !== 'todas' && req.lojas.includes(String(id).split('_')[0]);
     let docs;
     // estoque e movimentação: só da própria loja (nem chegam a ser lidos os das outras)
@@ -218,6 +218,14 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
     if (!req.admin && !(req.vinc && (d.para === 'todas' || daLoja(req, d.para)))) return res.status(403).json({ erro: 'sem permissão' });
     const data = { recado: rec, email: req.email, nome: req.pessoa.nome || req.email, loja: req.vinc ? (d.para !== 'todas' && daLoja(req, d.para) ? d.para : req.vinc.loja) : null, papel: req.vinc ? (req.vinc.papel || 'gerente') : 'diretoria', em: Date.now() };
     await dpool.query('INSERT INTO docs(col,id,data) VALUES($1,$2,$3) ON CONFLICT (col,id) DO NOTHING', ['leituras', id, J(data)]);
+    res.json({ ok: true });
+  });
+  // Quem entra na comissão de cada loja (id = loja): só a diretoria. "fora" = tirados à mão; "dentro" = colocados à mão (os automáticos saem sozinhos)
+  app.put('/papi/doc/comissao/:id', pauth, express.json({ limit: '50kb' }), async (req, res) => {
+    const id = String(req.params.id); if (!req.admin) return res.status(403).json({ erro: 'sem permissão' });
+    if (!(await le('lojas', id))) return res.status(404).json({ erro: 'loja não encontrada' });
+    const lista = v => [...new Set((Array.isArray(v) ? v : []).map(x => String(x).slice(0, 40)))].slice(0, 300), b = req.body || {};
+    await grava('comissao', id, { loja: id, fora: lista(b.fora), dentro: lista(b.dentro), atualizadoEm: Date.now(), por: req.email });
     res.json({ ok: true });
   });
   // Contexto de um vendedor (id = <loja>|<código do vendedor>). Só a diretoria e o gerente da própria loja leem e escrevem.
