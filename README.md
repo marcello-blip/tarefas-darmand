@@ -135,10 +135,11 @@ Em **Admin → Pessoas e acessos** (só o administrador geral vê), cada pessoa 
 | **Administrador geral** | Tudo, todas as lojas | Define o acesso de todo mundo. Quem está em `ADMIN_EMAILS` é sempre administrador e não pode ser alterado pela tela. |
 | **Diretoria** | Todas as lojas, em detalhe | Escreve comunicados e define metas. Não mexe nos acessos. |
 | **Gerente de loja** | A loja dele (ou as lojas, quando cuida de mais de uma) em detalhe e a comparação com as outras (Grupo, corrida, pódios) | Cadastra a meta da loja e recebe as tarefas dos comunicados. |
+| **Administrativo** | Início, Tarefas e Comissão, de todas as lojas ou das escolhidas | Só consulta e baixa a planilha da comissão. |
 | **Equipe** | Só Início e Tarefas | Se o administrador marcar módulos, só consulta: uma ou mais lojas, ou todas. |
 
 - **Ajuste fino:** em cada pessoa dá para marcar quais módulos ela vê além de Tarefas (Vendas, Produto, Pessoas, Comissão). Ex.: fábrica com Produto de todas as lojas, sem Vendas.
-- **Só Comissão (ex.: administrativo):** nível Equipe, marcar só Comissão e escolher as lojas (ou todas). A pessoa consulta e baixa a planilha, mas não muda quem entra na conta. Aqui o corte é no servidor: ela recebe só a venda por vendedor e por dia das lojas liberadas, sem metas, 2025, produtos, pagamentos, estoque, e-commerce nem fábrica.
+- **Só Comissão (ex.: administrativo):** nível Administrativo (já vem só com Comissão e todas as lojas; dá para escolher algumas). A pessoa consulta e baixa a planilha, mas não muda quem entra na conta. Aqui o corte é no servidor: ela recebe só a venda por vendedor e por dia das lojas liberadas, sem metas, 2025, produtos, pagamentos, estoque, e-commerce nem fábrica.
 - **No servidor:** quem não é da diretoria recebe os totais de venda e meta de todas as lojas (para a comparação), mas o detalhe das outras lojas não sai do servidor: estoque e movimentação só da própria loja, e da análise das outras só a venda e os vendedores por dia (sem produtos, pagamentos e horários).
 - **Limite conhecido:** o corte por módulo vale nas telas. Quem tem Produto e não tem Vendas não vê as telas de Vendas, mas os totais de venda continuam chegando ao navegador dele, porque as telas de Produto usam esses dados.
 - **Mais de uma loja:** na coluna Lojas dá para marcar várias (ex.: Manaus 1 e Manaus 2). A primeira marcada é a principal. A pessoa vê o detalhe só dessas lojas, recebe os comunicados e as tarefas de todas elas e, no painel, troca de loja pelo seletor, que mostra só as lojas liberadas.
@@ -232,7 +233,7 @@ O sistema pode ser instalado como aplicativo (ícone na tela do celular ou do co
 
 ## Comissão dos vendedores
 
-Módulo **Comissão**, à parte dos outros: liberado por pessoa em Admin → Pessoas e acessos (administrador e diretoria já vêm com ele; gerente e equipe só se marcar). Também abre pelo botão "Comissão" em Vendedores.
+Módulo **Comissão**, à parte dos outros: liberado por pessoa em Admin → Pessoas e acessos (administrador e diretoria já vêm com ele; o nível Administrativo tem só ele; gerente e equipe só se marcar). Também abre pelo botão "Comissão" em Vendedores.
 
 - **Regra (2%):** 1,5% da venda da própria pessoa + 0,5% da venda do dia dos vendedores da loja, em partes iguais entre quem vendeu **naquele dia**. Quem não vendeu no dia não recebe a parte daquele dia.
 - **Período:** dia, mês, mês passado ou De/até (a análise por vendedor começa em nov/2025). Clicar no vendedor mostra o dia a dia.

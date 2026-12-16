@@ -87,9 +87,10 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
   // diretoria: todas as lojas; escreve comunicados e metas; não mexe nos acessos.
   // gerente: uma ou mais lojas (vínculo em docs/gerentes: loja = a principal, lojas = todas as dele; papel "gerente"); compara com as outras, sem o detalhe delas.
   // equipe: só tarefas. Se o administrador marcar módulos, a pessoa só consulta: uma ou mais lojas (papel "leitor") ou todas.
-  const NIVEIS = ['admin', 'diretoria', 'gerente', 'equipe'], MODULOS = ['vendas', 'produto', 'pessoas', 'comissao'];
+  // administrativo: Tarefas e Comissão (só consulta), de todas as lojas ou das escolhidas.
+  const NIVEIS = ['admin', 'diretoria', 'gerente', 'administrativo', 'equipe'], MODULOS = ['vendas', 'produto', 'pessoas', 'comissao'];
   // "comissao" é um módulo à parte (pode ser o único de uma pessoa, ex.: administrativo); gerente só recebe se for marcado
-  const padrao = nivel => nivel === 'equipe' ? [] : nivel === 'gerente' ? MODULOS.filter(m => m !== 'comissao') : MODULOS;
+  const padrao = nivel => nivel === 'equipe' ? [] : nivel === 'administrativo' ? ['comissao'] : nivel === 'gerente' ? MODULOS.filter(m => m !== 'comissao') : MODULOS;
   const VISTAS = { vendas: ['visao', 'vendas', 'metas', 'ano', 'ese', 'campanhas', 'rede', 'ecom'], produto: ['demanda', 'produto', 'estoque'], pessoas: ['comunicados', 'equipe', 'perfil'], comissao: ['comissao'] };
   // lojas de um vínculo: a lista (quando tem mais de uma) ou a loja principal
   const lojasDoVinc = v => !v ? [] : Array.isArray(v.lojas) && v.lojas.length ? v.lojas.map(String) : v.loja ? [String(v.loja)] : [];
@@ -101,7 +102,7 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
     let modulos = nivel === 'admin' ? MODULOS : marcados ? marcados.filter(m => MODULOS.includes(m)) : padrao(nivel);
     // diretoria salva antes de existir o módulo Comissão: continua vendo, até o administrador desmarcar (grava "sem-comissao")
     if (nivel === 'diretoria' && marcados && marcados.includes('pessoas') && !marcados.includes('comissao') && !marcados.includes('sem-comissao')) modulos = [...modulos, 'comissao'];
-    const lojas = nivel === 'admin' || nivel === 'diretoria' ? 'todas' : nivel === 'equipe' && p.acesso_lojas === 'todas' ? 'todas' : lojasDoVinc(vinc);
+    const lojas = nivel === 'admin' || nivel === 'diretoria' ? 'todas' : (nivel === 'equipe' && p.acesso_lojas === 'todas') || (nivel === 'administrativo' && (p.acesso_lojas === 'todas' || !vinc)) ? 'todas' : lojasDoVinc(vinc);
     if (lojas !== 'todas' && !lojas.length) modulos = []; // sem loja não há o que mostrar
     const diretoria = nivel === 'admin' || nivel === 'diretoria';
     // telas da página do portal que a pessoa pode abrir ("time" = contexto dos vendedores: só diretoria e o gerente da loja)
@@ -375,7 +376,8 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
     let lista = b.lojas === 'todas' || b.loja === 'todas' ? 'todas' : [...new Set((Array.isArray(b.lojas) ? b.lojas : b.loja ? [b.loja] : []).map(String))];
     if (Array.isArray(lista) && lista.some(l => !lojasOk.has(l))) return erro('Loja inválida.');
     if (nivel === 'gerente') { if (lista === 'todas' || !lista.length) return erro('Escolha a loja (ou as lojas) deste gerente.'); }
-    else if (nivel === 'equipe') {
+    else if (nivel === 'equipe' || nivel === 'administrativo') {
+      if (nivel === 'administrativo') { if (!modulos) modulos = padrao(nivel); if (b.lojas === undefined && b.loja === undefined) lista = 'todas'; }
       if (modulos && modulos.length) { if (lista !== 'todas' && !lista.length) return erro('Escolha de quais lojas a pessoa vê os dados (ou todas as lojas).'); }
       else { modulos = []; lista = []; }
     } else lista = []; // administrador e diretoria: todas as lojas
