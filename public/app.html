@@ -1101,6 +1101,7 @@ const alterna = (atual, attr) => `<div class="alterna"><button ${attr}="lista" c
 // ---------------- vistas ----------------
 // ---------------- módulos (barra lateral) e abas ----------------
 const ICO = {
+  comissao: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6.5 9.5h.01M17.5 14.5h.01"/>',
   inicio: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
   vendas: '<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',
   produto: '<path d="M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8M12 13v8"/>',
@@ -1120,7 +1121,8 @@ function modulos() {
   const tem = meusMods(), vistas = (S.me.portal && S.me.portal.vistas) || [];
   if (tem.includes('vendas')) m.push({ id: 'vendas', nome: 'Vendas', portal: true, abas: [['visao', 'Visão geral'], ['vendas', 'Vendas'], ['metas', 'Metas'], ['ano', 'Ano'], ['ese', 'E se?'], ['campanhas', 'Campanhas'], ['rede', 'Grupo'], ['ecom', 'E-commerce']] });
   if (tem.includes('produto')) m.push({ id: 'produto', nome: 'Produto', portal: true, abas: [['demanda', 'Demanda e produtos'], ['produto', 'Ficha do produto'], ['estoque', 'Estoque']] });
-  if (tem.includes('pessoas')) m.push({ id: 'pessoas', nome: 'Pessoas', portal: true, abas: [['comunicados', 'Comunicados'], ['equipe', 'Vendedores'], ['comissao', 'Comissão'], ['time', d ? 'Contexto das equipes' : 'Minha equipe'], ['perfil', d ? 'Personagens' : 'Meu personagem']].filter(a => vistas.includes(a[0])) });
+  if (tem.includes('pessoas')) m.push({ id: 'pessoas', nome: 'Pessoas', portal: true, abas: [['comunicados', 'Comunicados'], ['equipe', 'Vendedores'], ['time', d ? 'Contexto das equipes' : 'Minha equipe'], ['perfil', d ? 'Personagens' : 'Meu personagem']].filter(a => vistas.includes(a[0])) });
+  if (tem.includes('comissao')) m.push({ id: 'comissao', nome: 'Comissão', portal: true, abas: [['comissao', 'Comissão dos vendedores']] });
   m.push({ id: 'tarefas', nome: 'Tarefas', abas: [['tarefas', 'Tarefas'], ['cronograma', 'Cronograma'], ['prazos', 'Prazos'], ['projetos', 'Projetos'], ['equipe', 'Equipe']] });
   if (adminGeral()) m.push({ id: 'admin', nome: 'Admin', fim: true, abas: [['acessos', 'Pessoas e acessos']] });
   return m;
@@ -1132,6 +1134,8 @@ function vaiModulo(id) {
   if (m.portal) S.pmod = id; else { S.pmod = null; if (id === 'inicio') S.vista = 'inicio'; else if (id === 'admin') { S.vista = 'acessos'; S.acessos = null; } else if (S.vista === 'inicio' || S.vista === 'acessos') S.vista = 'tarefas'; }
   S.projetoSel = null; S.gScroll = null; desenha(); window.scrollTo(0, 0);
 }
+// celular: o que cabe na barra de baixo (Comissão entra quando a pessoa não tem Vendas ou Pessoas)
+const celBarra = ms => { const o = ['inicio', 'vendas', 'tarefas', 'pessoas'].filter(id => ms.some(x => x.id === id)); if (o.length < 4 && ms.some(x => x.id === 'comissao')) o.splice(o.indexOf('tarefas'), 0, 'comissao'); return o; };
 function mandaPortal(msg) { const f = document.getElementById('portal'); if (f && f.dataset.on && f.contentWindow) f.contentWindow.postMessage(msg, location.origin); }
 function fechaMais() { const x = document.getElementById('maisFolha'); if (x) x.remove(); }
 function desenhaCasca() {
@@ -1141,7 +1145,7 @@ function desenhaCasca() {
   const bt = x => `<button class="mod ${x.id === m.id ? 'ativo' : ''}" data-mod="${x.id}" ${x.id === m.id ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${ICO[x.id]}</svg>${x.nome}${selo(x.id)}</button>`;
   $('#rail').innerHTML = '<div class="marca" title="Gestão DARMAND"><i></i></div>' + ms.filter(x => !x.fim).map(bt).join('') + '<div class="esp"></div>' + ms.filter(x => x.fim).map(bt).join('');
   // celular: 4 módulos na barra de baixo e o resto em "Mais"
-  const ordemCel = ['inicio', 'vendas', 'tarefas', 'pessoas'].filter(id => ms.some(x => x.id === id)), resto = ms.filter(x => !ordemCel.includes(x.id));
+  const ordemCel = celBarra(ms), resto = ms.filter(x => !ordemCel.includes(x.id));
   $('#barra').style.gridTemplateColumns = `repeat(${ordemCel.length + (resto.length ? 1 : 0)}, minmax(0, 1fr))`;
   $('#barra').innerHTML = ordemCel.map(id => bt(ms.find(x => x.id === id))).join('') + (resto.length ? `<button class="mod ${resto.some(x => x.id === m.id) ? 'ativo' : ''}" data-mais><svg viewBox="0 0 24 24" aria-hidden="true">${ICO.mais}</svg>Mais</button>` : '');
   $('#modTit').textContent = m.nome;
@@ -1180,7 +1184,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-mod]'); if (b) { vaiModulo(b.dataset.mod); return; }
   if (e.target.closest('[data-mais]')) {
     if (document.getElementById('maisFolha')) return fechaMais();
-    const ms = modulos(), fora = ms.filter(x => !['inicio', 'vendas', 'tarefas', 'pessoas'].includes(x.id)), m = modAtual();
+    const ms = modulos(), fora = ms.filter(x => !celBarra(ms).includes(x.id)), m = modAtual();
     const d = document.createElement('div'); d.className = 'mais-folha'; d.id = 'maisFolha';
     d.innerHTML = fora.map(x => `<button class="mod ${x.id === m.id ? 'ativo' : ''}" data-mod="${x.id}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICO[x.id]}</svg>${x.nome}</button>`).join('');
     document.body.appendChild(d); return;
@@ -1826,7 +1830,7 @@ function vPrazos() {
 // ---------------- Admin: pessoas e acessos (só o administrador geral) ----------------
 const NIVEL = { admin: ['Administrador geral', 'Vê tudo e define o acesso de todo mundo.'], diretoria: ['Diretoria', 'Vê todas as lojas, escreve comunicados e define metas.'],
   gerente: ['Gerente de loja', 'Vê a própria loja em detalhe e a comparação com as outras. Recebe as tarefas dos comunicados.'], equipe: ['Equipe', 'Só tarefas. Dá para liberar módulos apenas para consulta.'] };
-const MODS_NOME = { vendas: 'Vendas', produto: 'Produto', pessoas: 'Pessoas' };
+const MODS_NOME = { vendas: 'Vendas', produto: 'Produto', pessoas: 'Pessoas', comissao: 'Comissão' };
 // o que está escolhido na linha (rascunho enquanto falta algo, senão o que veio do servidor)
 // lojas: 'todas' ou a lista das lojas que a pessoa vê (uma ou mais)
 const acEstado = p => ({ nivel: p.nivel, lojas: p.lojas === 'todas' ? 'todas' : (Array.isArray(p.lojas) ? p.lojas : p.loja ? [p.loja] : []).slice(), modulos: p.modulos.slice(), gestor: p.gestor, ativo: p.ativo, ...(S.acDraft[p.email] || {}) });
@@ -1853,7 +1857,7 @@ function vAcessos() {
       ${falta ? `<div class="ac-aviso">⚠ ${falta}</div>` : ''}
     </div>`;
   };
-  return `<h2>Pessoas e acessos</h2><p class="sub">Defina o que cada pessoa vê. Todo mundo tem Início e Tarefas; os módulos de loja (Vendas, Produto, Pessoas) dependem do nível. As mudanças valem na hora.</p>
+  return `<h2>Pessoas e acessos</h2><p class="sub">Defina o que cada pessoa vê. Todo mundo tem Início e Tarefas; os módulos de loja (Vendas, Produto, Pessoas, Comissão) dependem do nível. As mudanças valem na hora.<br>Para liberar <b>só a Comissão</b> (ex.: administrativo): nível Equipe, marque só Comissão e escolha as lojas. A pessoa consulta e baixa a planilha, sem ver metas, 2025 nem o resto do painel.</p>
     <div class="ac-niveis">${Object.entries(NIVEL).map(([k, [n, d]]) => `<div class="card ac-niv"><b>${n}<span>${conta(k)}</span></b><p>${d}</p></div>`).join('')}</div>
     ${A.dados ? '' : '<div class="aviso">Os dados das lojas ainda não chegaram: por enquanto só dá para definir administradores, diretoria e equipe.</div>'}
     <form class="card ac-novo" id="acNovo"><b>Adicionar pessoa</b><input id="acEmail" type="email" placeholder="e-mail @darmand.com.br" required><input id="acNome" placeholder="Nome (opcional)" maxlength="80"><button class="btn prim" type="submit">Adicionar</button><span class="st">Ela entra como Equipe (só tarefas); depois ajuste o nível aqui embaixo.</span></form>
@@ -1864,10 +1868,10 @@ function vAcessos() {
 async function acMuda(el) {
   const lin = el.closest('[data-ac]'), email = lin.dataset.ac, p = S.acessos.pessoas.find(x => x.email === email); if (!p) return;
   const antes = acEstado(p), e = { ...antes };
-  if (el.matches('[data-ac-nivel]')) { e.nivel = el.value; e.modulos = e.nivel === 'equipe' ? [] : ['vendas', 'produto', 'pessoas']; if (e.nivel === 'gerente' && e.lojas === 'todas') e.lojas = []; if (e.nivel === 'equipe') e.lojas = []; if (e.nivel === 'admin' || e.nivel === 'diretoria') { e.gestor = true; e.lojas = []; } }
+  if (el.matches('[data-ac-nivel]')) { e.nivel = el.value; e.modulos = e.nivel === 'equipe' ? [] : Object.keys(MODS_NOME).filter(k => k !== 'comissao' || e.nivel !== 'gerente'); if (e.nivel === 'gerente' && e.lojas === 'todas') e.lojas = []; if (e.nivel === 'equipe') e.lojas = []; if (e.nivel === 'admin' || e.nivel === 'diretoria') { e.gestor = true; e.lojas = []; } }
   else if (el.matches('[data-ac-todas]')) { e.lojas = el.checked ? 'todas' : []; S.acAberto = email; }
   else if (el.matches('[data-ac-loja]')) { const id = el.dataset.acLoja, cur = e.lojas === 'todas' ? [] : e.lojas; e.lojas = el.checked ? [...new Set([...cur, id])] : cur.filter(x => x !== id); S.acAberto = email; }
-  else if (el.matches('[data-ac-mod]')) e.modulos = ['vendas', 'produto', 'pessoas'].filter(k => k === el.dataset.acMod ? el.checked : e.modulos.includes(k));
+  else if (el.matches('[data-ac-mod]')) e.modulos = Object.keys(MODS_NOME).filter(k => k === el.dataset.acMod ? el.checked : e.modulos.includes(k));
   else if (el.matches('[data-ac-gestor]')) e.gestor = el.checked;
   else if (el.matches('[data-ac-ativo]')) e.ativo = el.checked;
   S.acDraft[email] = e;
