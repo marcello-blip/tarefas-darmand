@@ -241,7 +241,7 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
     res.json({ ok: true });
   });
   // Função de cada pessoa na comissão da loja (id = loja): só a diretoria. Quem não está aqui tem a função tirada do nome na Omie; caixa, estoquista e serviços gerais só existem aqui (com nome).
-  const CM_FUNCOES = ['vendedor', 'whats', 'gerente', 'caixa', 'estoque', 'geral', 'fora'];
+  const CM_FUNCOES = ['vendedor', 'whats', 'gerente', 'sub', 'caixa', 'estoque', 'geral', 'fora'];
   app.put('/papi/doc/comissao/:id', pauth, express.json({ limit: '50kb' }), async (req, res) => {
     const id = String(req.params.id); if (!req.admin || !req.modulos.includes('comissao')) return res.status(403).json({ erro: 'sem permissão' });
     if (!(await le('lojas', id))) return res.status(404).json({ erro: 'loja não encontrada' });
