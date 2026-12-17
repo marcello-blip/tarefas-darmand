@@ -247,7 +247,7 @@ Um bicho do mar por loja, nas cores do time (`CD_TIME`) e com o escudo (`public/
 
 - **Eixo = horário (de Brasília).** A loja fica na hora em que 2025 tinha vendido o mesmo tanto. A linha tracejada é onde ela estava em 2025; passou da linha, está crescendo. A bandeira quadriculada é a meta do dia. O que passa do dia inteiro de 2025 continua andando depois da última hora.
 - **2025 hora a hora:** uma vez por dia o servidor busca na Omie os cupons do dia de 2025 e grava `hora25/<loja>` (`ritmo25` em `omie-sync.js`): mesmo dia da semana, como na planilha, ou a mesma data de 22 a 24/12. Vale a hora em que a venda entrou na Omie, para comparar com o mesmo atraso de hoje. A tela usa a proporção do dia e aplica no total de 2025 da planilha.
-- **Venda nova:** aparece "+R$" ao lado do bicho, ele nada até o lugar novo e, se ultrapassar alguém, troca de raia e de espécie. Antes da primeira venda do dia, mostra o resultado final do dia anterior.
+- **Venda nova:** aparece "+R$" ao lado do bicho, ele nada até o lugar novo e, se ultrapassar alguém, troca de raia e de espécie. A partir das 8h a corrida é a de hoje, mesmo sem venda: todos na largada, com o vencedor do último dia. Antes das 8h (ou em dia sem 2025), mostra o resultado final do último dia.
 - **Aviso de liderança (`corrida.js`):** no fim de cada leitura da Omie o servidor refaz a ordem e avisa no celular quando o 1º lugar muda. O texto muda para o gerente da loja que assumiu e para o da que foi passada. Regras contra excesso: só depois que o grupo passou de 5% do dia de 2025, com a loja na frente em duas leituras seguidas, no máximo um aviso a cada 15 minutos, das 9h às 22h. O estado fica em `omie_cache` (chave `corrida`).
 
 ## Vendas direto da Omie (`omie-sync.js`)
