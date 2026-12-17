@@ -2057,7 +2057,7 @@ const CMF={vendedor:'Vendedor',whats:'Vendedor WhatsApp',gerente:'Gerente',sub:'
 const cmPode=()=>S.vistasOk?S.vistasOk.includes('comissao'):S.admin;
 const cmLink=()=>cmPode()?'<a class="btn" href="#comissao">Comissão</a>':'';
 const cmNome=n=>nome(String(n||'').replace(/^[\W\d]*(SUB\s*)?(GER(ENTE)?|G)\b\.?\s*(?=\S)/i,'')).replace(/^[-.\s]+/,'').replace(/^\S/,c=>c.toUpperCase());
-const cmAuto=n=>/SUPORTE|PDV|\bAPI\b|OMIE|^\s*SALES\s*$|AGENTE\s+TONY|\bMKT\b/i.test(n||'')?'fora':/\bSUB\s*G/i.test(n||'')?'sub':/WHATS|\bZAP\b/i.test(n||'')?'whats':/^[\W\d]*GER(ENTE)?\b/i.test(n||'')?'gerente':'vendedor';
+const cmAuto=n=>/SUPORTE|\bSUP(?![\wÀ-ÿ])|PDV|\bAPI\b|OMIE|^\s*SALES\s*$|AGENTE\s+TONY|\bMKT\b/i.test(n||'')?'fora':/\bSUB\s*G/i.test(n||'')?'sub':/WHATS|\bZAP\b/i.test(n||'')?'whats':/^[\W\d]*GER(ENTE)?\b/i.test(n||'')?'gerente':'vendedor';
 const cmPes=l=>(S.comissao[l]||{}).pessoas||{};
 const cmFunc=(l,id)=>cmPes(l)[id]?.f||cmAuto(M.ana[l].vend[id]);
 const cmNo=(p,x)=>(!p.de||x>=p.de)&&(!p.ate||x<=p.ate);
