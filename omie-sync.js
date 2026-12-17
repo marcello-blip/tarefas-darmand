@@ -10,19 +10,19 @@
 // - Base e metas (planilhas META), estoque e movimentação continuam vindo da rodada da manhã do computador.
 // - Fábrica (OMIE_FABRICA_KEY / _SECRET): documento "fabrica" com as NF-e de venda para fora do grupo; a lista de CNPJs internos vem da configuração.
 // - Modo conferência (agenda "conferir"): roda nos mesmos horários, monta tudo e compara com o painel, sem gravar nem avisar no celular.
-// Rodadas completas, com aviso no celular: 8h (até ontem, refaz o mês), 14h, 20h e 23h. Entre elas, rodada rápida a cada 5 minutos (só o dia de hoje e o que
+// Rodadas completas, com aviso no celular: 8h (até ontem, refaz o mês), 14h, 20h e 23h. Entre elas, rodada rápida a cada 2 minutos (só o dia de hoje e o que
 // mudou na Omie), sem aviso, das 8h à meia-noite. Horário de Belém/São Paulo; só com a agenda ligada (POST /api/sync/omie {agenda:true}).
 const LOJAS = [
   { id: 'santarem', env: 'SANTAREM', apps: ['santarem-82bve3he'], cnpjs: ['05457658000574'] },
-  { id: 'manaus1', env: 'MANAUS1', apps: ['manaus1-5z57p6w'], cnpjs: ['04794812000107'] },
-  { id: 'manaus2', env: 'MANAUS2', apps: ['manaus2-5z5a7dh'], cnpjs: ['04794812000298'] },
-  { id: 'boa-vista', env: 'BOAVISTA', apps: ['boa-5z2yrxt'], cnpjs: ['05298126000108'] },
+  { id: 'manaus1', env: 'MANAUS1', fuso: 1, apps: ['manaus1-5z57p6w'], cnpjs: ['04794812000107'] },
+  { id: 'manaus2', env: 'MANAUS2', fuso: 1, apps: ['manaus2-5z5a7dh'], cnpjs: ['04794812000298'] },
+  { id: 'boa-vista', env: 'BOAVISTA', fuso: 1, apps: ['boa-5z2yrxt'], cnpjs: ['05298126000108'] },
   { id: 'parauapebas', env: 'PARAUAPEBAS', apps: ['parauapebas-82btcqq8', 'parauapebas-22kwaxo5'], cnpjs: ['05457658000221', '50510857000120'] },
   { id: 'maraba', env: 'MARABA', apps: ['maraba-82buc1u8', 'maraba-25doxbae'], cnpjs: ['05457658000302', '50581160000140'] },
   { id: 'macapa1', env: 'MACAPA', apps: ['macapa1-5z3rov0', 'macapa2-20szqrc5'], cnpjs: ['02668914000150', '50398386000100'] },
   { id: 'darmand', env: 'BELEM', apps: ['darmand-82bwfcma', 'belem2-238ednsa'], cnpjs: ['05457658000493', '50444636000109'], ecommerce: true },
 ];
-const RAPIDA_MIN = 5; // minutos entre as rodadas rápidas
+const RAPIDA_MIN = 2; // minutos entre as rodadas rápidas
 // compara dois documentos sem olhar a hora (o banco devolve as chaves em outra ordem)
 const igual = (a, b) => { if (a && b && typeof a === 'object' && typeof b === 'object') { const k = new Set([...Object.keys(a), ...Object.keys(b)]); k.delete('atualizadoEm'); for (const x of k) if (!igual(a[x], b[x])) return false; return true; } return a === b; };
 const FABRICA = { id: 'fabrica', env: 'FABRICA', apps: ['d-2z0vxow'], cnpjs: ['05457658000140'] };
@@ -93,11 +93,11 @@ module.exports = function criaSync({ pool, grava, le, hojeSP, avisa }) {
   const compacto = c => { const h = c.cabecalhoCupom || {}; return { id: String(h.nIdCupom), f: String(h.cChaveCupom || ''), d: iso(h.dDtEmissaoCupom), h: String(h.cHrEmissaoCupom || ''), v: num(h.nValorCupom), vend: String(h.idVendedor ?? ''), u: h.info ? `${h.info.dDtAlteracao} ${h.info.cHrAlteracao}` : '', k: String((h.info && h.info.cCupomCancelado) || ''),
     it: [].concat(c.itensCupom || []).map(x => ({ c: x.cCodigo, x: x.xProd, q: num(x.nQuant), v: num(x.vItem), d: num(x.vDesc), k: String(x.cCupomCancelado || '') })),
     pg: [].concat(c.pagamentosCupom || []).map(x => ({ t: x.cTipoDoc, v: num(x.nValorDocumento) })) }; };
-  async function cupons(L, i, filtro) { // todas as páginas; se a contagem não fechar (venda entrando durante a busca), busca de novo uma vez
+  async function cupons(L, i, filtro, f = compacto) { // todas as páginas; se a contagem não fechar (venda entrando durante a busca), busca de novo uma vez
     const N = { pag: 'nPagina', tot: 'nTotPaginas', lista: 'cupons', reg: 'nTotRegistros' };
     for (let t = 0; ; t++) {
       const r = await paginas(L, i, 'produtos/cupomfiscalconsultar', 'CuponsFiscais', { nRegPorPagina: 100, ...filtro }, N);
-      const m = new Map(r.itens.map(compacto).filter(c => c.id && c.d).map(c => [c.id, c]));
+      const m = new Map(r.itens.map(f).filter(c => c.id && c.d).map(c => [c.id, c]));
       if (m.size >= r.total) return [...m.values()];
       if (t) throw new Error(`${L.apps[i]}: vieram ${m.size} cupons de ${r.total}`);
       await espera(65000);
@@ -155,10 +155,34 @@ module.exports = function criaSync({ pool, grava, le, hojeSP, avisa }) {
   }
 
   // ---------- uma loja: busca, guarda e monta os documentos dos meses ----------
+  // Corrida do dia: como foi o mesmo dia de 2025, minuto a minuto (uma busca por dia e por loja). Grava em hora25/<loja>:
+  //   { dia, ref, v, n, m: [[minuto do dia em Brasília, vendido até ali], ...] }  (blocos de 5 minutos)
+  // Dia de 2025 = mesmo dia da semana (364 dias antes), como na planilha; na véspera do Natal (22 a 24/12), a mesma data. Sem venda nesse dia, tenta o vizinho.
+  // O minuto é o da entrada na Omie (horário de Brasília), para comparar com a mesma espera de hoje; se entrou muito depois, vale a hora do cupom.
+  const minuto = h => { const m = /^(\d\d):(\d\d)/.exec(String(h || '')); return m ? +m[1] * 60 + +m[2] : null; };
+  const comEntrada = c => { const x = compacto(c), g = (c.cabecalhoCupom || {}).info || {}; return { ...x, di: iso(g.dDtInclusao), hi: String(g.cHrInclusao || '') }; };
+  async function ritmo25(L, hoje) {
+    const k = 'h25|' + L.id, ja = await cle(k); if (ja && ja.dia === hoje && (ja.ok || ja.falhas >= 5)) return;
+    try {
+      const md = hoje.slice(5), mesma = md === '02-29' ? null : `${+hoje.slice(0, 4) - 1}-${md}`, semana = add(hoje, -364);
+      const cand = (['12-22', '12-23', '12-24'].includes(md) ? [mesma, semana] : [semana, mesma]).concat(add(hoje, -371)).filter(Boolean);
+      let ref = cand[0], l = [];
+      for (const d of cand) { l = []; const vistos = new Set();
+        for (let i = 0; i < L.apps.length; i++) for (const c of await cupons(L, i, { dDtEmissaoDe: br(d), dDtEmissaoAte: br(d) }, comEntrada)) { if (String(c.k).toUpperCase() === 'S' || !(c.v > 0) || (c.f && vistos.has(c.f))) continue; if (c.f) vistos.add(c.f); l.push(c); }
+        if (l.length) { ref = d; break; } }
+      const por = {}; let v = 0;
+      for (const c of l) { const e = minuto(c.h), g = c.di === c.d ? minuto(c.hi) : null, t = g != null && (e == null || (g >= e && g - e <= 150)) ? g : (e == null ? 18 * 60 : e + 60 * (L.fuso || 0) + 10), b = Math.min(1435, Math.ceil(t / 5) * 5); por[b] = (por[b] || 0) + c.v; }
+      const m = Object.keys(por).map(Number).sort((a, b) => a - b).map(b => [b, arred(v += por[b])]);
+      await grava('hora25', L.id, { loja: L.id, dia: hoje, ref, v: arred(v), n: l.length, m });
+      await cgrava(k, { dia: hoje, ok: true });
+    } catch (e) { await cgrava(k, { dia: hoje, falhas: ((ja && ja.dia === hoje && ja.falhas) || 0) + 1 }); return `corrida do dia: 2025 não carregou (${String(e.message || e).slice(0, 160)})`; }
+  }
+
   async function umaLoja(L, ate, hoje, cfg, simula, rapida) {
     const mesAte = ate.slice(0, 7), meses = new Set([mesAte]); if (+ate.slice(8) <= 3) meses.add(mesAnt(mesAte));
     const avisos = [], vendCad = [];
     for (let i = 0; i < L.apps.length; i++) await confereChave(L, i);
+    if (!simula && ate === hoje) { const a = await ritmo25(L, hoje); if (a) avisos.push(a); }
     for (let i = 0; i < L.apps.length; i++) {
       const app = L.apps[i], ult = await cle('ult|' + app);
       // início da busca: do último dia já buscado menos 1 (recupera dias perdidos); mês ainda não carregado entra desde o dia 1

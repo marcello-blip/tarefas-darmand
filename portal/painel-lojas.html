@@ -596,6 +596,54 @@ main{padding:24px max(16px,env(safe-area-inset-right,0px)) 48px max(16px,env(saf
   .tbl tr.tot td{border:none}
 }
 
+/* corrida do dia: um bicho por loja, nas cores do time; o 1º é um tubarão e os outros vão diminuindo até a sardinha */
+.cd-placar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 22px;margin:2px 0 12px}
+.cd-placar .g{font-size:34px;font-weight:700;letter-spacing:-.02em;line-height:1}
+.cd-placar .t{font-size:13px;color:var(--ink-2);line-height:1.45}.cd-placar .t b{font-weight:600;color:var(--ink)}
+.cd-vivo{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);font-weight:500}
+.cd-vivo::before{content:"";width:8px;height:8px;border-radius:50%;background:#2fae66;animation:cd-vivo 1.6s ease-out infinite}
+@keyframes cd-vivo{0%{box-shadow:0 0 0 0 rgba(47,174,102,.55)}100%{box-shadow:0 0 0 9px rgba(47,174,102,0)}}
+.cdia .cr-lane,.cd-eixo{display:grid;grid-template-columns:222px minmax(0,1fr);gap:10px;align-items:center}
+.cd-quem{display:flex;align-items:center;gap:9px;min-width:0}
+.cd-esc{width:44px;height:44px;border-radius:11px;object-fit:cover;flex:none;background:#14110f;box-shadow:0 0 0 2px var(--cd)}
+.cd-l1 .cd-esc{width:50px;height:50px}
+.cdia .cr-nome{flex:1}.cdia .cr-nome small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cdia .cr-nome small+small{color:var(--muted)}
+.cd-eixo{margin-bottom:4px}.cd-horas{position:relative;height:17px;font-size:11px;color:var(--muted);font-weight:500}
+.cd-horas span{position:absolute;transform:translateX(-50%);white-space:nowrap}.cd-horas .ag{color:var(--ink);font-weight:700;background:var(--surface);padding:0 5px;z-index:1}
+.cd-mar{position:relative;height:60px;border-radius:14px;overflow:hidden;background:linear-gradient(180deg,#bfe6f5 0,#8fd0e9 22%,#57abd2 70%,#3a8cba 100%)}
+.cd-l1 .cd-mar{height:92px}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .cd-mar{background:linear-gradient(180deg,#2c7391 0,#24698a 30%,#1b5573 75%,#15455f 100%)}:root:not([data-theme="light"]) .cdia .cr-lane.me .cr-nome b{color:var(--cream)}}
+:root[data-theme="dark"] .cd-mar{background:linear-gradient(180deg,#2c7391 0,#24698a 30%,#1b5573 75%,#15455f 100%)}
+.cr-lane.me .cd-mar{box-shadow:0 0 0 2px var(--brand)}
+.cd-mar::before{content:"";position:absolute;left:-60px;right:0;top:0;height:9px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='9'%3E%3Cpath d='M0 0h60v4Q52 9 45 5T30 5T15 5T0 4z' fill='%23fff' fill-opacity='.5'/%3E%3C/svg%3E") repeat-x;animation:cd-onda 3.4s linear infinite}
+@keyframes cd-onda{to{transform:translateX(60px)}}
+.cd-bo{position:absolute;bottom:-8px;width:6px;height:6px;border-radius:50%;border:1px solid rgba(255,255,255,.75);animation:cd-bolha 5s linear infinite}
+@keyframes cd-bolha{0%{transform:translateY(0);opacity:0}15%{opacity:.9}100%{transform:translateY(-96px) translateX(7px);opacity:0}}
+.cd-h{position:absolute;top:0;bottom:0;width:1px;background:rgba(255,255,255,.22)}
+.cd-ref{position:absolute;top:0;bottom:0;width:0;border-left:2px dashed rgba(255,255,255,.95);filter:drop-shadow(0 0 1px rgba(0,0,0,.45))}
+.cd-fim{position:absolute;top:0;bottom:0;width:10px;margin-left:-5px;background:repeating-conic-gradient(#1d1d1b 0 25%,#fff 0 50%) 0 0/10px 10px;opacity:.85}
+.cd-nada{position:absolute;top:54%;transform:translate(-100%,-50%);will-change:left;z-index:2} /* left = ponta do focinho: passou da linha de 2025, está crescendo */
+.cd-nada svg{display:block;overflow:visible;filter:drop-shadow(0 0 1px rgba(255,255,255,.9)) drop-shadow(0 2px 2px rgba(0,0,0,.25))}
+.cd-b{animation:cd-boia 1.7s ease-in-out infinite}
+@keyframes cd-boia{0%,100%{transform:translateY(-2px) rotate(-1.5deg)}50%{transform:translateY(2px) rotate(1.5deg)}}
+.cd-rabo{transform-box:fill-box;transform-origin:100% 50%;animation:cd-rabo .4s ease-in-out infinite alternate}
+@keyframes cd-rabo{from{transform:scaleX(1) skewY(-8deg)}to{transform:scaleX(.74) skewY(8deg)}}
+.cd-nad{transform-box:fill-box;transform-origin:100% 0;animation:cd-nad .55s ease-in-out infinite alternate}
+@keyframes cd-nad{from{transform:rotate(-10deg)}to{transform:rotate(14deg)}}
+.cd-boca{transform-box:fill-box;transform-origin:0 0;animation:cd-boca .8s ease-in-out infinite alternate}
+@keyframes cd-boca{from{transform:rotate(-2deg)}to{transform:rotate(9deg)}}
+.cd-mar.foge .cd-b{animation-duration:1s}.cd-mar.foge .cd-rabo{animation-duration:.22s}
+.cd-mar.atras .cd-b{animation-duration:2.4s}.cd-mar.atras .cd-rabo{animation-duration:.62s}
+.cd-novo svg{animation:cd-novo .9s cubic-bezier(.3,1.6,.5,1)}@keyframes cd-novo{from{transform:scale(.4)}}
+.cd-g{position:absolute;top:50%;margin-top:-10px;font-size:12px;font-weight:700;line-height:1;padding:4px 8px;border-radius:99px;background:rgba(255,255,255,.95);color:#17663a;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+.cd-l1 .cd-g{font-size:14px;margin-top:-12px;padding:5px 10px}
+.cd-g.red{color:#a5182c}.cd-g.dir,.cd-mais.dir{left:calc(100% + 6px)}.cd-g.esq,.cd-mais.esq{right:calc(100% + 6px)}
+.cd-mais{position:absolute;top:50%;margin-top:-13px;font-size:14px;font-weight:800;line-height:1;color:#fff;background:#17663a;border-radius:99px;padding:6px 11px;white-space:nowrap;z-index:5;animation:cd-mais 5s ease-out both}
+@keyframes cd-mais{0%{opacity:0;transform:translateY(16px) scale(.6)}10%{opacity:1;transform:scale(1.15)}18%,82%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-14px) scale(.9)}}
+.cd-msg{position:absolute;inset:0;display:grid;place-items:center;font-size:12.5px;font-weight:600;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.5);z-index:3;padding:0 12px;text-align:center}
+.cd-feed{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;font-size:12px}.cd-feed span{border:1px solid var(--line);border-radius:99px;padding:3px 10px;background:var(--surface)}.cd-feed b{color:var(--green);font-weight:600}
+@container main (max-width:620px){.cdia .cr-lane,.cd-eixo{grid-template-columns:minmax(0,1fr);gap:3px}.cd-eixo>i{display:none}.cdia .cr-pistas{gap:8px}.cdia .cr-nome{flex-flow:row wrap;gap:0 8px;align-items:baseline}.cdia .cr-nome small{font-size:12px;margin-left:auto}.cdia .cr-nome small+small{flex:0 0 100%;margin:0;font-size:11px}.cd-esc,.cd-l1 .cd-esc{width:34px;height:34px;border-radius:9px}.cd-quem{margin-bottom:2px}.cd-mar{height:52px}.cd-l1 .cd-mar{height:72px}.cd-nada svg{zoom:.74}.cd-placar .g{font-size:30px}}
+@media (prefers-reduced-motion:reduce){.cdia *,.cdia *::before{animation:none!important}.cd-nada{transition:none!important}.cd-mais{display:none}}
 /* corrida da meta */
 .race{display:flex;flex-direction:column;gap:8px}
 .lane{display:grid;grid-template-columns:118px minmax(0,1fr) 90px;gap:10px;align-items:center}
@@ -908,7 +956,7 @@ function setMini(on){$('#app').classList.toggle('mini',on);const b=$('#recolher'
 setMini(!!ls.get('menu-mini',false));
 
 /* ---------- estado ---------- */
-const S={db:null,user:null,me:null,admin:false,lojas:{},vendas:{},analise:{},base:{},ano:{},metas:{},ecommerce:{},fabrica:{},nuvem:{},estoque:{},mov:{},recados:[],leituras:[],perfis:{},equipeCtx:{},comissao:{},gerentes:{},
+const S={db:null,user:null,me:null,admin:false,lojas:{},vendas:{},analise:{},base:{},ano:{},metas:{},ecommerce:{},fabrica:{},nuvem:{},estoque:{},mov:{},recados:[],leituras:[],perfis:{},equipeCtx:{},comissao:{},hora25:{},gerentes:{},
   loaded:{lojas:0,vendas:0,analise:0,base:0,ano:0,metas:0,ecommerce:0,fabrica:0,nuvem:0,estoque:0,recados:0,gerentes:0},slow:false,fatal:null,
   sel:ls.get('loja-sel',null),view:'visao',dia:null,per:'mes',vendSel:null,fam:null,nProd:12,metaMes:null,ese:{},eseL:null,rk:'tk',flash:{},profiles:{},lidos:new Set(ls.get('lidos',[]))};
 
@@ -1266,7 +1314,7 @@ function vVisao(){const l=curStore(),day=curDay(l),m=day.slice(0,7),T=per(l,mtd(
   ${tile(sit(T.v,T.md,T.v25),'Meta até o dia',T.md?sgR(T.v-T.md):'—',`${BRL.format(T.v)} de ${BRL.format(T.md)} previstos até o dia`)}
   ${tile(gr(rc),'<i class="lx">Clientes · 2025 vs 2026</i><i class="sx">Clientes vs 2025</i>',sg(rc),`2025: ${NUM.format(T.c25)} · 2026: ${NUM.format(T.n)}`)}
   ${tile(gr(rt),'<i class="lx">Ticket médio acumulado · 2025 vs 2026</i><i class="sx">Ticket médio vs 2025</i>',sg(rt),`${BRL2.format(T.tk25)} → ${BRL2.format(T.tk)} (${sgR(T.tk-T.tk25)})${(mt=>mt?` · meta ${BRL.format(mt)} ${T.tk>=mt?'✓ batida':`(faltam ${BRL2.format(mt-T.tk)})`}`:'')(metaTk(l,m))}`)}</div></section>`;
-  o+=corridaAvatares(l);setTimeout(largada,30);o+=diagnostico(l,day);if(l==='todas'&&S.admin)o+=prodLojas();
+  o+=corridaDia(l);setTimeout(nada,30);o+=corridaAvatares(l);setTimeout(largada,30);o+=diagnostico(l,day);if(l==='todas'&&S.admin)o+=prodLojas();
   const sd=saude(l,day),P=sd.P,mn=MESL[+m.slice(5)-1];
   o+=`<section class="sec"><h2>Previsão do mês <small>se continuar nesse ritmo</small></h2><div class="card"><div class="prev"><div><span class="st ${sd.st}">${SAUDE[sd.st]} · ${SAUDE_S[sd.st]}</span>
   <p class="big">Nesse ritmo, ${l==='todas'?'o grupo':esc(lojaNome(l))} fecha ${mn} com <b>${BRL.format(P.total)}</b>.</p>
@@ -1290,6 +1338,76 @@ function vVisao(){const l=curStore(),day=curDay(l),m=day.slice(0,7),T=per(l,mtd(
   {const eq=equipeResumo(l,day);o+=eq?`<div class="two">${raceCard(l)}${eq}</div>${l==='todas'?'':equipeBarras(l,day)}`:raceCard(l)}
   setTimeout(()=>{chartDia($('#cDia'),l,mtd(day));chartProj($('#cProj'),l,day)});return o}
 function semBase(l){return`<div class="card"><h3>${esc(lojaNome(l))} ainda está sendo conferida</h3><p class="note">As vendas desta loja ainda não foram refeitas pelo critério do jornal (cupons + NF-e de venda + pedidos sem NF, Sistema 2 a partir da data de corte) nem ligadas à planilha META 2026. Por enquanto, Santarém está completa. As outras lojas entram uma a uma, conferidas no centavo com a VENDA TOTAL.</p></div>`}
+
+/* ---------- Corrida do dia: cada loja é um bicho do mar, nas cores do time ----------
+   ordem = crescimento sobre 2025 até a mesma hora: o 1º é um tubarão grande e os outros vão diminuindo até a sardinha.
+   eixo = horário. A loja fica na hora em que 2025 tinha vendido o mesmo tanto: se às 14h30 já vendeu o que em 2025 só vendeu às 15h10, nada na frente da linha de 2025.
+   a bandeira é a meta do dia (o que passa do dia inteiro de 2025 continua andando depois da última hora).
+   2025 hora a hora = hora25/<loja> (Omie), ajustado ao total do dia da planilha; "agora" = a última leitura da Omie. */
+const CD_TIME={darmand:['#2b4a6b','#8a1832'],macapa1:['#12744c','#0a4a30'],manaus1:['#2160c4','#15347c'],manaus2:['#2160c4','#15347c'],parauapebas:['#12744c','#0a4a30'],'boa-vista':['#3d5369','#f6f2ec'],maraba:['#b01d45','#7d1230'],santarem:['#2a2e34','#0e0f11']},CD_OUTRA=['#5a6b7a','#34424e'];
+const spData=t=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo'}).format(t),spMin=t=>{const[h,m]=new Intl.DateTimeFormat('en-GB',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(t).split(':');return+h*60+ +m};
+// parte do dia de 2025 vendida até o minuto t
+function cdParte(h,t){if(!h||!h.v||!h.m||!h.m.length)return null;let a=[Math.max(0,h.m[0][0]-5),0];for(const b of h.m){if(b[0]>=t){const f=b[0]>a[0]?Math.max(0,(t-a[0])/(b[0]-a[0])):1;return(a[1]+(b[1]-a[1])*f)/h.v}a=b}return 1}
+// o contrário: a que horas 2025 tinha vendido a parte p do dia
+function cdHora(h,p){if(!h||!h.v||!h.m||!h.m.length)return null;let a=[Math.max(0,h.m[0][0]-5),0];const v=p*h.v;for(const b of h.m){if(b[1]>=v)return b[1]>a[1]?a[0]+(b[0]-a[0])*Math.max(0,(v-a[1])/(b[1]-a[1])):a[0];a=b}return a[0]}
+function cdDados(){const hoje=spData(new Date()),L=M.stores.filter(s=>temBase(s.id));if(L.length<2)return null;
+  const day=L.map(s=>refOf(s.id)).filter(x=>x<=hoje).sort().at(-1);if(!day)return null;const ao=day===hoje;
+  const R=L.map(s=>{const d=dia(s.id,day),at=+(S.vendas[s.id+'_'+day.slice(0,7)]||{}).atualizadoEm||0,hh=S.hora25[s.id],h=hh&&hh.v&&hh.m&&hh.m.length?hh:null,p=!ao?1:h&&h.dia===day?cdParte(h,at&&spData(at)===hoje?spMin(at):spMin(new Date())):null,v25=p==null?null:d.v25*p;
+    return{id:s.id,nome:s.nome,v:d.v,n:d.n,md:d.md||0,dia25:d.v25,v25,at,h,x:d.v25?d.v/d.v25:0,t:d.v25&&p!=null?p:null,g:v25>0?d.v/v25-1:null}});
+  const C=R.filter(r=>r.dia25>0),fora=R.filter(r=>!(r.dia25>0)&&r.v>0);if(!C.length)return null;
+  // vendeu antes de 2025 começar a vender = na frente; sem venda ainda = no fim
+  const K0=r=>r.v>0?(r.g??(r.v25===0?99:-1)):r.v25>0?-3:-2;C.sort((a,b)=>K0(b)-K0(a)||b.x-a.x).forEach((r,i)=>r.pos=i+1);
+  const K=C.filter(r=>r.v25!=null),G={v:K.reduce((s,r)=>s+r.v,0),v25:K.reduce((s,r)=>s+r.v25,0),md:C.reduce((s,r)=>s+r.md,0),vt:C.reduce((s,r)=>s+r.v,0)};
+  return{day,ao,C,fora,G,at:Math.max(0,...C.map(r=>r.at))}}
+/* os bichos, do 1º ao último; c = cor do time, j = cor da camisa (faixa com friso dourado) */
+let _cdN=0;const CD_OURO='#EDB64A';
+const cdSvg=(w,h,vw,vh,rabo,corpo,c,j,faixa,barriga,antes,depois)=>{const id='cdb'+(++_cdN);return`<svg width="${w}" height="${h}" viewBox="0 0 ${vw} ${vh}" aria-hidden="true"><defs><clipPath id="${id}"><path d="${corpo}"/></clipPath></defs><g class="cd-rabo"><path d="${rabo}" fill="${c}"/></g>${antes}<path d="${corpo}" fill="${c}"/><g clip-path="url(#${id})"><path d="${barriga}" fill="#fff" opacity=".9"/>${faixa?`<path d="M${faixa[0]} 0q${faixa[2]||6} ${vh/2} 0 ${vh}H${faixa[1]}q${faixa[2]||6} ${-vh/2} 0 ${-vh}z" fill="${j}" stroke="${CD_OURO}" stroke-width="2"/>`:''}</g>${depois}</svg>`};
+const cdOlho=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="#fff"/><circle cx="${x+r*.25}" cy="${y}" r="${r*.55}" fill="#1d1d1b"/>`;
+const cdMarca=(x,y,s)=>`<path transform="translate(${x} ${y}) scale(${s})" d="M-7 0C-3-4 4-4 8 0C4 4-3 4-7 0L-11-4M-7 0L-11 4" fill="none" stroke="${CD_OURO}" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"/>`;
+const CD_BICHO=[
+  {n:'tubarão',f:(c,j)=>cdSvg(158,78,158,78,'M30 43C20 32 12 18 3 3c2 15 5 26 10 38-4 10-7 20-10 33 11-9 21-19 28-29z','M20 43C42 17 84 9 122 18c15 4 27 11 34 20-6 4-13 6-20 7-34 18-82 18-116-2z',c,j,[54,90,7],'M30 49c34 11 74 8 104-5 8-1 14-2 22-5v39H30z',`<path d="M64 19C66 8 74 1 90 0c-3 8-1 14 6 18z" fill="${c}"/><path d="M34 33c1-6 5-9 11-10-1 4 0 6 2 8z" fill="${c}"/>`,
+    `${cdMarca(75,35,1)}<g class="cd-nad"><path d="M92 49c-5 13-16 22-31 26 5-9 7-17 8-25z" fill="${c}"/><path d="M92 49c-5 13-16 22-31 26" fill="none" stroke="rgba(0,0,0,.25)" stroke-width="1.500"/></g><path d="M100 26c-3 5-3 11 0 16M106 26c-3 5-3 11 0 16M112 27c-2.500 4-2.500 10 0 14" fill="none" stroke="rgba(0,0,0,.45)" stroke-width="1.800" stroke-linecap="round"/><g class="cd-boca"><path d="M119 43c12 9 25 4 34-5-11 3-22 5-34 5z" fill="#6e1020"/><path d="M121 43.500l2.500 4 2.500-4.200 2.500 4 2.500-4.500 2.500 3.800 2.500-4.400 2.500 3.500 2.500-4 2.500 3 2.500-3.500" fill="#fff"/></g><circle cx="130" cy="28" r="3.600" fill="#ffd76a"/><circle cx="131" cy="28" r="1.900" fill="#1d1d1b"/><path d="M124 22.500l11 3.600" stroke="#14161a" stroke-width="2.600" stroke-linecap="round"/>`)},
+  {n:'marlim',f:(c,j)=>cdSvg(120,43,136,48,'M20 28C13 21 8 11 4 2c-1 10 1 18 5 26-4 7-6 13-6 19 6-7 11-12 18-17z','M13 28C34 12 70 10 96 21c7 3 22 4.500 40 5-17 2-32 3.500-40 5.500C70 42 37 40 13 28z',c,j,[46,66],'M20 33c30 5 56 3 80-5v20H20z',`<path d="M34 19C36 7 45 1 56 2c11 1 20 7 28 14-17-3-34-3-50 3z" fill="${c}"/>`,
+    `<g class="cd-nad"><path d="M74 34c-4 6-10 9-18 10 4-4 5-7 6-11z" fill="${c}"/></g><path d="M80 20c-2 4-2 9 0 13" fill="none" stroke="rgba(0,0,0,.4)" stroke-width="1.600" stroke-linecap="round"/>${cdOlho(91,23,3)}`)},
+  {n:'barracuda',f:(c,j)=>cdSvg(106,34,120,38,'M16 20C11 14 7 8 2 2c1 7 2 13 4 18-2 6-3 11-4 17 5-5 9-10 15-15z','M10 20C32 9 74 7 104 15l15 4c-4 4-10 6-16 6-28 8-70 7-93-5z',c,j,[42,60,5],'M16 25c30 4 60 2 88-3h16v16H16z',`<path d="M34 14c1-6 4-9 10-11 0 5 2 7 5 9zM74 11c2-5 5-7 10-8 0 4 1 6 4 9z" fill="${c}"/>`,
+    `<g class="cd-nad"><path d="M76 26c-3 5-7 8-13 9 2-3 3-6 4-9z" fill="${c}"/></g><path d="M98 23.500c7 1 14-1 20-4" fill="none" stroke="#6e1020" stroke-width="1.600"/><path d="M103 24l1.500 2 1.500-2.400 1.500 1.800 1.500-2.300" fill="#fff"/>${cdOlho(96,16.500,3)}`)},
+  {n:'atum',f:(c,j)=>cdSvg(86,39,96,44,'M17 23C11 17 7 9 4 1c-1 8 0 15 3 22-3 7-4 13-3 20 4-7 8-13 14-18z','M12 23C28 7 66 3 94 21 70 41 30 40 12 23z',c,j,[34,50],'M16 30c26 6 52 3 78-7v21H16z',`<path d="M40 11c2-6 7-9 14-10-1 4 0 7 3 9z" fill="${c}"/><path d="M24 14l2-4 2 3M22 32l2 4 2-3" fill="${CD_OURO}"/>`,
+    `<g class="cd-nad"><path d="M62 25c-4 6-10 8-17 7 4-3 5-5 6-8z" fill="rgba(0,0,0,.3)"/></g><path d="M70 13c-3 5-3 11 0 17" fill="none" stroke="rgba(0,0,0,.4)" stroke-width="1.600" stroke-linecap="round"/>${cdOlho(80,18,3.2)}`)},
+  {n:'dourado',f:(c,j)=>cdSvg(68,38,72,40,'M19 20C12 15 8 9 2 4c4 6 6 11 6 16s-2 10-6 16c6-5 10-11 17-16z','M15 20C27 4 51 3 69 20 51 37 27 36 15 20z',c,j,[29,42],'M18 26c18 6 34 3 51-6v20H18z',`<path d="M30 9c4-7 13-8 20-5-3 2-4 4-5 6z" fill="${c}"/>`,
+    `<path d="M20 15.500C32 4.500 51 4.500 64 15M20 24.500C32 35.500 51 35.500 64 25" fill="none" stroke="#fff" stroke-width="1.600" stroke-linecap="round" opacity=".8"/>${cdOlho(57,17,3.4)}`)},
+  {n:'peixe-anjo',f:(c,j)=>cdSvg(46,46,54,54,'M14 27C9 22 6 17 2 13c1 5 2 9 2 14s-1 9-2 14c4-4 7-9 12-14z','M11 27C20 12 38 10 52 27 38 44 20 42 11 27z',c,j,[24,34,4],'M14 33c14 5 26 2 38-6v27H14z',`<path d="M22 17C22 9 17 4 10 0c12 1 24 5 29 14zM22 37c0 8-5 13-12 17 12-1 24-5 29-14z" fill="${c}"/>`,cdOlho(43,24,3))},
+  {n:'baiacu',f:(c,j)=>cdSvg(40,34,48,42,'M10 21C6 17 4 14 1 12c1 3 1 6 1 9s0 6-1 9c3-2 5-5 9-9z','M7 21C10 6 30 2 41 13c3 2 4 5 5 8-1 3-2 6-5 8C30 40 10 36 7 21z',c,j,null,'M8 25c12 5 26 4 38-3v20H8z',`<path d="M16 8l-2-6 5 4 3-6 3 5 5-4 0 6 6-2-3 5zM16 34l-2 6 5-4 3 6 3-5 5 4 0-6 6 2-3-5z" fill="${j}"/>`,`${cdOlho(35,16,4)}<circle cx="45" cy="23" r="1.800" fill="#6e1020"/><g class="cd-nad"><path d="M24 22c-3 4-7 5-11 4 2-2 3-4 3-6z" fill="${j}"/></g>`)},
+  {n:'sardinha',f:(c,j)=>cdSvg(34,16,44,20,'M9 10C6 7 4 4 1 2c1 3 1 5 1 8s0 5-1 8c3-2 5-5 8-8z','M7 10C15 3 32 2 43 10 32 18 15 17 7 10z',c,j,[17,23,3],'M8 13c12 3 24 1 35-3v10H8z','',`${cdOlho(35,8.5,2.6)}<path d="M39 12.500c-1-.8-2-.8-3 0" fill="none" stroke="#1d1d1b" stroke-width="1" stroke-linecap="round"/>`)}];
+// 1º sempre tubarão, último sempre sardinha, mesmo com menos lojas
+const cdBicho=(pos,n)=>CD_BICHO[n<2?0:Math.round((pos-1)/(n-1)*(CD_BICHO.length-1))];
+function corridaDia(l){const D=cdDados();if(!D)return'';const ant=S._cd&&S._cd.day===D.day?S._cd:null,agora=Date.now(),novo={day:D.day,v:{},n:{},pos:{},mais:ant?ant.mais:{},feed:ant?ant.feed:[]};
+  // onde cada um está nadando neste instante (a tela pode se redesenhar no meio do nado)
+  S._cdDe=ant?Object.fromEntries([...document.querySelectorAll('.cd-nada[data-x]')].map(e=>[e.dataset.id,{x:e.parentElement.clientWidth?parseFloat(getComputedStyle(e).left)/e.parentElement.clientWidth*100:+e.dataset.x,y:e.closest('.cr-lane').getBoundingClientRect().top-e.closest('.cr-pistas').getBoundingClientRect().top}])):null;
+  // eixo: da abertura ao fim do dia de 2025; depois da última hora, o que passa do dia inteiro de 2025 (até a meta)
+  const hs=D.C.filter(r=>r.h),h0=hs.length?Math.floor(Math.min(...hs.map(r=>r.h.m[0][0]-5))/60)*60:540,h1=hs.length?Math.ceil(Math.max(...hs.map(r=>r.h.m.at(-1)[0]))/60)*60:1260,sobra=Math.max(.2,...D.C.map(r=>Math.max(r.x,r.md/r.dia25)-1)),XH=t=>13+(Math.max(h0,Math.min(h1,t))-h0)/(h1-h0)*69,
+    X=(r,p)=>{if(!(p>0))return 13;const b=XH(r.h?cdHora(r.h,Math.min(1,p)):h0+(h1-h0)*Math.min(1,p));return p<=1?b:b+(97-b)*(p-1)/sobra},hm=t=>t?new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit'}).format(t):'',N=D.C.length,horas=[];for(let h=h0;h<=h1;h+=60)horas.push(h);
+  const ag=D.ao&&D.at?XH(spMin(D.at)):null;
+  const lanes=D.C.map((r,i)=>{const x=X(r,r.x),t=r.t==null?null:X(r,r.t),fim=r.md>0?X(r,r.md/r.dia25):null,dv=ant&&ant.v[r.id]!=null?r.v-ant.v[r.id]:0,dn=ant?r.n-(ant.n[r.id]||0):0,cls=r.g==null?(r.v>0&&r.v25===0?'foge':''):r.g>=0?'foge':'atras',lx=x>62?'esq':'dir',dif=r.v25==null?null:r.v-r.v25,[c,j]=CD_TIME[r.id]||CD_OUTRA,b=cdBicho(r.pos,N),mudou=ant&&ant.pos[r.id]&&cdBicho(ant.pos[r.id],N)!==b,pm=r.md>0?r.v/r.md:null;
+    novo.v[r.id]=r.v;novo.n[r.id]=r.n;novo.pos[r.id]=r.pos;if(dv>0.009)novo.mais={...novo.mais,[r.id]:{dv,em:agora}},novo.feed=[{nome:r.nome,dv,dn,em:hm(r.at)},...novo.feed].slice(0,6);
+    const mais=novo.mais[r.id],vivo=mais&&agora-mais.em<5000,msg=!r.v&&D.ao?(r.v25>0?'ainda sem venda hoje':'esperando a primeira venda'):r.t==null?'buscando 2025 até esta hora…':'';
+    return`<div class="cr-lane${r.pos===1?' cd-l1':''}${r.id===l?' me':''}" data-id="${esc(r.id)}"><div class="cd-quem" style="--cd:${j==='#f6f2ec'?'#8a1832':c}">${CD_TIME[r.id]?`<img class="cd-esc" src="/marca/time-${esc(r.id)}.jpg" alt="" width="44" height="44">`:''}<div class="cr-nome"><b>${r.pos}º ${esc(r.nome)}</b><small class="${gr(r.g)}">${BRL.format(r.v)}</small><small>${[dif==null?"":`2025: ${BRL.format(r.v25)}`,pm!=null?`meta ${NUM.format(Math.floor(pm*100))}%`:""].filter(Boolean).join(" · ")}</small></div></div>
+    <div class="cd-mar ${cls}" title="${esc(r.nome)} (${b.n}): ${BRL.format(r.v)}${dif==null?'':` contra ${BRL.format(r.v25)} em 2025 ${D.ao?'até a mesma hora':'no dia inteiro'} (${sg(r.g)})`} · dia inteiro de 2025: ${BRL.format(r.dia25)}${r.md?` · meta do dia: ${BRL.format(r.md)}`:''}">
+    ${horas.map(h=>`<i class="cd-h" style="left:${XH(h).toFixed(2)}%"></i>`).join('')}<i class="cd-bo" style="left:${18+i*7%30}%;animation-delay:-${i%5}s"></i><i class="cd-bo" style="left:${52+i*11%36}%;animation-delay:-${(i*2+1)%5}s;animation-duration:6.500s"></i>${fim==null?'':`<span class="cd-fim" style="left:${fim.toFixed(2)}%"></span>`}${t==null?'':`<span class="cd-ref" style="left:${t.toFixed(2)}%"></span>`}
+    <div class="cd-nada${mudou?' cd-novo':''}" data-id="${esc(r.id)}" data-x="${x.toFixed(2)}" style="left:${x.toFixed(2)}%"><div class="cd-b">${b.f(c,j)}</div>${r.g!=null&&r.v>0?`<span class="cd-g ${r.g<0?'red':''} ${lx}">${sg(r.g,Math.abs(r.g)>=1?0:1)}</span>`:r.v>0&&r.v25===0?`<span class="cd-g ${lx}">saiu na frente</span>`:''}${vivo?`<span class="cd-mais ${lx}" style="animation-delay:-${agora-mais.em}ms">+${BRL.format(mais.dv)}</span>`:''}</div>${msg?`<div class="cd-msg">${msg}</div>`:''}</div></div>`}).join('');
+  S._cd=novo;const g=D.G.v25>0?D.G.v/D.G.v25-1:null,dt=D.day.slice(8)+'/'+D.day.slice(5,7);
+  return`<section class="card corrida cdia"><div class="ch"><h3>${D.ao?'Corrida de hoje':`Corrida de ${dt}`}</h3>${D.ao?`<span class="cd-vivo">ao vivo · lido da Omie às ${hm(D.at)}</span>`:'<span class="note">resultado final · a de hoje começa na primeira venda</span>'}</div>
+  <div class="cd-placar"><span class="g ${gr(g)}">${sg(g)}</span><span class="t"><b>${N<M.stores.length?`${N} lojas`:'Todas as lojas'}: ${BRL.format(D.G.v)}</b> ${D.ao?`hoje até ${hm(D.at)}`:`em ${dt}`}, contra ${BRL.format(D.G.v25)} em 2025 ${D.ao?'até a mesma hora':'no mesmo dia da semana'}${D.G.md?`<br>${NUM.format(Math.floor(D.G.vt/D.G.md*100))}% da meta do dia (${BRL.format(D.G.md)})`:''}</span></div>
+  <div class="cd-eixo"><i></i><div class="cd-horas">${horas.filter((h,i)=>i%2===0&&(ag==null||Math.abs(XH(h)-ag)>7)).map(h=>`<span style="left:${XH(h).toFixed(2)}%">${h/60}h</span>`).join('')}${ag==null?'':`<span class="ag" style="left:${ag.toFixed(2)}%">${hm(D.at)}</span>`}<span style="left:93%">🏁 meta</span></div></div>
+  <div class="cr-pistas">${lanes}</div>
+  ${novo.feed.length?`<div class="cd-feed">${novo.feed.map(f=>`<span>${esc(f.nome)} <b>+${BRL.format(f.dv)}</b>${f.dn>1?` em ${f.dn} vendas`:''} · ${f.em}</span>`).join('')}</div>`:''}
+  <p class="note">A ordem é o crescimento sobre 2025${D.ao?' até esta hora':''}: o 1º é o tubarão, e o peixe vai diminuindo até o último. A linha tracejada é onde a loja estava em 2025, no mesmo dia da semana; passou dela, está crescendo. A bandeira quadriculada é a meta do dia.${D.fora.length?` Sem 2025 neste dia: ${D.fora.map(r=>`${esc(r.nome)} ${BRL.format(r.v)}`).join(', ')}.`:''}</p></section>`}
+// nado: sai de onde estava na leitura anterior (na primeira vez, da borda) e vai até a posição nova; quem ultrapassa troca de raia deslizando
+function nada(){const es=[...document.querySelectorAll('.cd-nada[data-x]')];if(!es.length)return;const a=S._cdDe;S._cdDe=Object.fromEntries(es.map(e=>[e.dataset.id,{x:+e.dataset.x}]));if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const de=es.map(e=>a?(a[e.dataset.id]?.x??+e.dataset.x):0),top=es[0].closest('.cr-pistas').getBoundingClientRect().top,ls=es.map(e=>e.closest('.cr-lane')),dy=ls.map((e,i)=>{const y=a&&a[es[i].dataset.id]?.y;return y==null?0:y-(e.getBoundingClientRect().top-top)});
+  es.forEach((e,i)=>{if(Math.abs(de[i]-e.dataset.x)>=.05){e.style.transition='none';e.style.left=de[i]+'%'}if(Math.abs(dy[i])>1){ls[i].style.transition='none';ls[i].style.transform=`translateY(${dy[i]}px)`}});void document.body.offsetWidth;
+  es.forEach((e,i)=>{if(Math.abs(de[i]-e.dataset.x)>=.05){e.style.transition=`left ${a?2.2:2.2+i%5*.15}s cubic-bezier(.3,.7,.25,1)`;e.style.left=e.dataset.x+'%'}if(Math.abs(dy[i])>1){ls[i].style.transition='transform 1.2s cubic-bezier(.3,.7,.25,1)';ls[i].style.transform=''}})}
+// com a corrida na tela, confere venda nova a cada 30 segundos
+setInterval(()=>{const e=document.querySelector('.cdia');if(e&&e.offsetParent&&document.visibilityState==='visible'&&window.portalConfere)portalConfere()},30000);
 
 /* ---------- Corrida do mês: o personagem de cada gerente corre até a meta ----------
    posição na pista e ordem = crescimento sobre 2025 no mês até o dia; as bandeiras de cada pista = quanto crescer para a meta, o bônus e a super meta.
@@ -2830,6 +2948,7 @@ async function start(){route();
   db.collection('leituras').onSnapshot(s=>{S.leituras=s.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});
   db.collection('perfis').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());S.perfis=o;render()},()=>{});
   if(cmPode())db.collection('comissao').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());S.comissao=o;render()},()=>{});
+  if(!S.vistasOk||S.vistasOk.includes('visao'))db.collection('hora25').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());S.hora25=o;render()},()=>{});
   db.collection('equipe').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());S.equipeCtx=o;render()},()=>{});
 }
 start();

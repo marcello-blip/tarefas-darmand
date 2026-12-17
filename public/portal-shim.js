@@ -27,8 +27,11 @@
   };
   // atualiza sozinho: a cada 2 minutos confere quais coleções mudaram e baixa só essas;
   // também confere na hora em que a pessoa volta para o portal (celular desbloqueado, aba de volta à frente)
+  let conferindo = 0; // uma conferência por vez (se travar, libera em 1 minuto)
   const confere = async () => {
+    if (Date.now() - conferindo < 60000) return; conferindo = Date.now();
     try { const v = await api('/papi/versoes'); for (const c of Object.keys(ouvintes)) { const vc = v[c] || '0:0'; if (versoes[c] !== undefined && vc !== versoes[c]) await atualiza(c, versoes[c], vc); versoes[c] = vc } } catch (e) {}
+    conferindo = 0;
   };
   setInterval(confere, 120000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') confere() });
@@ -63,6 +66,6 @@
     search: q => api('/papi/pessoas?q=' + encodeURIComponent(q || ''))
   };
   window.claude = { use: async n => n === 'db' ? db : n === 'user' ? user : null };
-  window.portalApi = api; window.portalRecarrega = c => carrega(c);
+  window.portalApi = api; window.portalRecarrega = c => carrega(c); window.portalConfere = confere;
   window.portalSair = async () => { try { await fetch('/api/logout', { method: 'POST' }) } catch (e) {} location.href = '/login' };
 })();

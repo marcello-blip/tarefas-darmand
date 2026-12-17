@@ -223,7 +223,7 @@ app.get('/healthz', async (req, res) => res.set('Cache-Control', 'no-store').jso
 
 // ---------- logo e ícones (públicos: o login também usa) ----------
 app.get('/marca/:arq', (req, res) => {
-  if (!/^[a-z0-9-]+\.png$/.test(req.params.arq)) return res.status(404).end();
+  if (!/^[a-z0-9-]+\.(?:png|jpg)$/.test(req.params.arq)) return res.status(404).end();
   res.set('Cache-Control', 'public, max-age=86400').sendFile(path.join(__dirname, 'public', 'marca', req.params.arq), e => { if (e) res.status(404).end(); });
 });
 app.get('/favicon.ico', (req, res) => res.redirect(301, '/marca/icone-64.png'));
