@@ -2932,6 +2932,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) reca
 })();
 recarrega().then(() => {
   const t = +new URLSearchParams(location.search).get('t');
+  // aviso de liderança: abre a Visão geral já na corrida do dia
+  if (new URLSearchParams(location.search).get('v') === 'corrida') { history.replaceState(null, '', '/'); if (modulos().some(m => m.id === 'vendas')) { try { sessionStorage.setItem('ir-corrida', '1'); } catch {} S.pv.vendas = 'visao'; vaiModulo('vendas'); } }
   if (t) { history.replaceState(null, '', '/'); const x = S.tarefas.find(y => y.id === t); if (x) janelaTarefa(x); else toast('Esta tarefa não está mais disponível para você.', true); }
   pushSincroniza();
 });

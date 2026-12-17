@@ -477,7 +477,8 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
   app.post('/api/ingest/aviso', exigeToken, express.json({ limit: '10kb' }), async (req, res) => { const r = await avisaVendas(req.body || {}); res.status(r.erro ? 503 : 200).json(r); });
 
   // ---------- atualização das vendas pelo próprio servidor (omie-sync.js): situação, rodada na hora, agenda e nomes conferidos ----------
-  const sync = require('./omie-sync')({ pool: dpool, grava, le, hojeSP, avisa: avisaVendas });
+  const corrida = require('./corrida')({ dpool, pool, leCol, avisos, acesso, hojeSP }); // aviso de troca de liderança na corrida do dia
+  const sync = require('./omie-sync')({ pool: dpool, grava, le, hojeSP, avisa: avisaVendas, aoLer: () => corrida.confere() });
   app.get('/api/sync/omie', exigeToken, async (req, res) => res.json(await sync.situacao()));
   //   {agenda:true|'conferir'|false} rodadas das 8h, 14h, 20h e 23h: grava, só compara, ou desligada · {rodar:false} só muda a agenda
   //   {simula:true} monta e compara com o painel sem gravar · {ate:'AAAA-MM-DD'} · {lojas:[...]} · {aviso:false} · {espera:true} responde só no fim

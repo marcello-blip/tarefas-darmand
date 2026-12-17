@@ -39,7 +39,7 @@ const arred = x => rint((+x || 0) * 100) / 100; // como o [math]::Round(x, 2) do
 const espera = ms => new Promise(r => setTimeout(r, ms));
 const nomeVar = (L, i, t) => `OMIE_${L.env}${i ? '_S2' : ''}_${t}`;
 
-module.exports = function criaSync({ pool, grava, le, hojeSP, avisa }) {
+module.exports = function criaSync({ pool, grava, le, hojeSP, avisa, aoLer }) {
   const URL = (process.env.OMIE_URL || 'https://app.omie.com.br/api/v1').replace(/\/$/, '');
   const cred = (L, i) => ({ key: (process.env[nomeVar(L, i, 'KEY')] || '').trim(), secret: (process.env[nomeVar(L, i, 'SECRET')] || '').trim() });
   const temChaves = L => L.apps.every((a, i) => { const c = cred(L, i); return c.key && c.secret; });
@@ -289,6 +289,7 @@ module.exports = function criaSync({ pool, grava, le, hojeSP, avisa }) {
       rel.fim = new Date().toISOString(); rel.segundos = Math.round((Date.now() - Date.parse(rel.inicio)) / 1000);
       await cgrava('estado', { ...((await cle('estado')) || {}), [opt.rapida ? 'rapida' : 'ultima']: rel });
       if (!opt.simula && !opt.rapida && opt.aviso !== false && avisa && (rel.gravados || rel.erros.length)) { try { rel.aviso = await avisa({ nota: rel.erros.length ? `Rodada com erro: ${rel.erros.map(e => e.split(':')[0]).join(', ')}.` : '' }); } catch (e) { rel.aviso = { erro: String(e.message || e) }; } }
+      if (aoLer && !opt.simula && ate === hoje) { try { rel.corrida = await aoLer(); } catch (e) { console.error('corrida do dia:', e.message); } } // liderança da corrida do dia
       return rel;
     } finally { rodando = null; }
   }

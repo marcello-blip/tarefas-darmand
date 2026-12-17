@@ -9,6 +9,7 @@ const TIPOS = {
   reuniao: ['Reunião chegando', 'Uns 15 minutos antes de cada reunião da sua agenda (precisa do Google Agenda ligado).'],
   nova: ['Tarefa nova para mim', 'Na hora em que alguém passa uma tarefa para você ou coloca você como participante.'],
   tarde: ['O que vence hoje', 'Às 15h: o que vence hoje e ainda está aberto.'],
+  lideranca: ['Liderança da corrida do dia', 'Na hora em que uma loja assume o 1º lugar em crescimento sobre 2025. Para quem vê as vendas.'],
   vendas: ['Vendas atualizadas', 'A cada atualização das vendas da Omie no painel (8h, 14h, 20h e 23h). Só para administradores.'],
 };
 // só os serviços de notificação dos navegadores (o endereço vem do aparelho; sem esta lista o servidor poderia ser usado para chamar qualquer endereço)

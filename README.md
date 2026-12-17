@@ -192,6 +192,7 @@ O sistema pode ser instalado como aplicativo (ícone na tela do celular ou do co
   - **O que vence hoje**, às 15h.
   - **Reunião chegando**, uns 15 minutos antes (para quem ligou o Google Agenda); tocar no aviso abre o Meet.
   - **Tarefa nova para mim**, na hora; várias de uma vez (importação) viram um aviso só. Tocar abre a tarefa.
+  - **Liderança da corrida do dia** (quem vê a Visão geral): quando uma loja assume o 1º lugar. Tocar abre a corrida.
   - **Vendas atualizadas** (só administradores), no fim de cada rodada da tarefa diária (8h, 14h, 20h e 23h): grupo no mês, % sobre 2025, melhor e pior loja. A tarefa chama `POST /api/ingest/aviso` (token `INGEST_TOKEN`; `nota` acrescenta um texto, `previa: true` só devolve o texto) pelo `kit\avisar-railway.ps1`.
 - **Sem configuração no Railway:** as chaves do servidor são criadas na primeira subida e ficam na tabela `config`. Arquivos: `avisos.js` (servidor), `public/sw.js` (receptor) e `public/manifest.webmanifest` (aplicativo).
 - Cada aviso sai uma vez só (tabela `avisos_enviados`), mesmo se o servidor reiniciar. Aparelho que desinstala ou bloqueia é retirado da lista sozinho.
@@ -247,6 +248,7 @@ Um bicho do mar por loja, nas cores do time (`CD_TIME`) e com o escudo (`public/
 - **Eixo = horário (de Brasília).** A loja fica na hora em que 2025 tinha vendido o mesmo tanto. A linha tracejada é onde ela estava em 2025; passou da linha, está crescendo. A bandeira quadriculada é a meta do dia. O que passa do dia inteiro de 2025 continua andando depois da última hora.
 - **2025 hora a hora:** uma vez por dia o servidor busca na Omie os cupons do dia de 2025 e grava `hora25/<loja>` (`ritmo25` em `omie-sync.js`): mesmo dia da semana, como na planilha, ou a mesma data de 22 a 24/12. Vale a hora em que a venda entrou na Omie, para comparar com o mesmo atraso de hoje. A tela usa a proporção do dia e aplica no total de 2025 da planilha.
 - **Venda nova:** aparece "+R$" ao lado do bicho, ele nada até o lugar novo e, se ultrapassar alguém, troca de raia e de espécie. Antes da primeira venda do dia, mostra o resultado final do dia anterior.
+- **Aviso de liderança (`corrida.js`):** no fim de cada leitura da Omie o servidor refaz a ordem e avisa no celular quando o 1º lugar muda. O texto muda para o gerente da loja que assumiu e para o da que foi passada. Regras contra excesso: só depois que o grupo passou de 5% do dia de 2025, com a loja na frente em duas leituras seguidas, no máximo um aviso a cada 15 minutos, das 9h às 22h. O estado fica em `omie_cache` (chave `corrida`).
 
 ## Vendas direto da Omie (`omie-sync.js`)
 
