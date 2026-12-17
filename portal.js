@@ -131,7 +131,7 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
     vendas: d => ({ loja: d.loja, mes: d.mes, atualizadoEm: d.atualizadoEm, dias: Object.fromEntries(Object.entries(d.dias || {}).map(([k, x]) => [k, { v: x.v }])) }),
     base: d => ({ loja: d.loja, mes: d.mes, dias: {} }),
     analise: d => ({ loja: d.loja, mes: d.mes, resumida: true, vendedores: d.vendedores || {}, dias: Object.fromEntries(Object.entries(d.dias || {}).map(([k, x]) => [k, { vend: Object.fromEntries(Object.entries(x.vend || {}).map(([i, w]) => [i, [w[0]]])) }])) }),
-    comissao: d => ({ loja: d.loja, fora: d.fora, dentro: d.dentro })
+    comissao: d => ({ loja: d.loja, pessoas: d.pessoas })
   };
   const soGeral = (req, res, next) => req.geral ? next() : res.status(403).json({ erro: 'Só o administrador geral pode fazer isso.' });
   // outras lojas: da análise fica só o que a comparação entre lojas usa (venda e vendedores por dia), sem produtos, pagamentos e horários
@@ -240,12 +240,19 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
     await dpool.query('INSERT INTO docs(col,id,data) VALUES($1,$2,$3) ON CONFLICT (col,id) DO NOTHING', ['leituras', id, J(data)]);
     res.json({ ok: true });
   });
-  // Quem entra na comissão de cada loja (id = loja): só a diretoria. "fora" = tirados à mão; "dentro" = colocados à mão (os automáticos saem sozinhos)
+  // Função de cada pessoa na comissão da loja (id = loja): só a diretoria. Quem não está aqui tem a função tirada do nome na Omie; caixa, estoquista e serviços gerais só existem aqui (com nome).
+  const CM_FUNCOES = ['vendedor', 'whats', 'gerente', 'caixa', 'estoque', 'geral', 'fora'];
   app.put('/papi/doc/comissao/:id', pauth, express.json({ limit: '50kb' }), async (req, res) => {
     const id = String(req.params.id); if (!req.admin || !req.modulos.includes('comissao')) return res.status(403).json({ erro: 'sem permissão' });
     if (!(await le('lojas', id))) return res.status(404).json({ erro: 'loja não encontrada' });
-    const lista = v => [...new Set((Array.isArray(v) ? v : []).map(x => String(x).slice(0, 40)))].slice(0, 300), b = req.body || {};
-    await grava('comissao', id, { loja: id, fora: lista(b.fora), dentro: lista(b.dentro), atualizadoEm: Date.now(), por: req.email });
+    const pessoas = {}, ent = Object.entries((req.body && req.body.pessoas) || {}), data = x => /^\d{4}-\d\d-\d\d$/.test(String(x || '')) ? String(x) : null;
+    if (ent.length > 400) return res.status(400).json({ erro: 'pessoas demais' });
+    for (const [k, x] of ent) {
+      if (!/^[\w-]{1,40}$/.test(k) || !x || !CM_FUNCOES.includes(x.f)) return res.status(400).json({ erro: 'função inválida' });
+      const p = { f: x.f }, nome = String(x.nome || '').trim().slice(0, 60), de = data(x.de), ate = data(x.ate), faltas = [...new Set((Array.isArray(x.faltas) ? x.faltas : []).map(data).filter(Boolean))].sort().slice(-800);
+      if (nome) p.nome = nome; if (de) p.de = de; if (ate) p.ate = ate; if (faltas.length) p.faltas = faltas; pessoas[k] = p;
+    }
+    await grava('comissao', id, { loja: id, pessoas, atualizadoEm: Date.now(), por: req.email });
     res.json({ ok: true });
   });
   // Contexto de um vendedor (id = <loja>|<código do vendedor>). Só a diretoria e o gerente da própria loja leem e escrevem.

@@ -237,9 +237,11 @@ O sistema pode ser instalado como aplicativo (ícone na tela do celular ou do co
 
 Módulo **Comissão**, à parte dos outros: liberado por pessoa em Admin → Pessoas e acessos (administrador e diretoria já vêm com ele; o nível Administrativo tem só ele; gerente e equipe só se marcar). Também abre pelo botão "Comissão" em Vendedores.
 
-- **Regra (2%):** 1,5% da venda da própria pessoa + 0,5% da venda do dia dos vendedores da loja, em partes iguais entre quem vendeu **naquele dia**. Quem não vendeu no dia não recebe a parte daquele dia.
-- **Período:** dia, mês, mês passado ou De/até (a análise por vendedor começa em nov/2025). Clicar no vendedor mostra o dia a dia.
-- **Fora da conta:** trocas, notas fiscais (não trazem o vendedor) e lançamentos que não são pessoa (PDV, WhatsApp, API, Omie, agente de IA). Em "Quem entra na comissão" a diretoria tira ou coloca qualquer um; fica guardado por loja na coleção `comissao` (`fora` e `dentro`).
+- **Total da equipe:** 1,5% da venda da própria pessoa + 0,5% da venda **da loja** no dia, em partes iguais entre os vendedores que venderam **naquele dia** (é a presença), o WhatsApp que vendeu, e caixa, estoquista e serviços gerais.
+- **Contracheque:** 0,5% da venda da loja no dia, só entre os vendedores efetivos que venderam naquele dia (sem WhatsApp e sem as outras funções). **Pagar na loja** = total menos o contracheque (nunca negativo; se o contracheque passar do total, a tela avisa).
+- **Gerente:** 2% de tudo que a loja vendeu, à parte dos 2% da equipe. **Suporte** não recebe de nenhum modo; a venda dele só entra na venda da loja.
+- **Função:** sai do nome na Omie (`cmAuto`: suporte, PDV, API, Omie, agente de IA, MKT e "Sub G." não participam; WhatsApp; "Ger.") e a diretoria troca em "Função de cada pessoa". Caixa, estoquista e serviços gerais não aparecem na Omie: são cadastrados ali, com desde/até, e contam em todo dia com venda na loja; no dia a dia da pessoa dá para marcar falta ou folga. Se alguém do apoio vender, recebe também o 1,5% dessa venda. Guardado em `comissao/<loja>`: `pessoas: { id: { f, nome, de, ate, faltas } }`.
+- **Período:** dia, mês, mês passado ou De/até (a análise por vendedor começa em nov/2025). Clicar na pessoa mostra o dia a dia.
 - **Baixar planilha:** arquivo do Excel montado na própria página (`xlsx()` em `portal/painel-lojas.html`, sem biblioteca), com resumo, uma aba por loja e o "Dia a dia" para conferência. Cada valor é arredondado no total do período, então a soma pode diferir de 2% em centavos.
 
 ## Corrida do dia (Visão geral)
