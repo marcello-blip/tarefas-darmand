@@ -216,6 +216,7 @@ O sistema pode ser instalado como aplicativo (ícone na tela do celular ou do co
 ## Percentuais: crescimento sobre 2025
 
 - Todo percentual de venda nas telas de Vendas e no Início é **crescimento sobre 2025** (mesmos dias). A meta aparece em reais: quanto a loja está acima ou abaixo da meta prevista até o dia.
+- **Hoje conta até a mesma hora:** enquanto o dia está aberto, a venda e os clientes de 2025 do dia de hoje entram só até a hora da última leitura da Omie (`hora25/<loja>`), nas telas, no Início e no aviso do celular (`ate` em `build()` e `vendasDoMes`). O que falta do dia de 2025 vai para a previsão do mês. Sem `hora25` do dia, vale o dia inteiro. A meta continua sendo a do dia inteiro.
 - Pódio das lojas, corrida do mês, cartão de crescimento, velocímetros e placar do Grupo seguem a ordem do crescimento sobre 2025. Na corrida, a 🏁 de cada pista marca o crescimento que a meta pede.
 - Vendedores têm dois pódios, no Grupo e na Equipe da loja: **faturamento** e **ticket médio** (mínimo de 10 cupons no mês, sem trocas).
 - **Equipe** (da loja e do grupo) tem, além de dia, 7 dias, mês e 30 dias, o botão **Período**: escolha "de" e "até" e a performance, o ranking e os pódios da loja passam a valer para esse intervalo (desde nov/2025, até o último dia com venda). Nas outras telas o período livre volta para o mês.

@@ -611,7 +611,7 @@ main{padding:24px max(16px,env(safe-area-inset-right,0px)) 48px max(16px,env(saf
 .cd-eixo{margin-bottom:4px}.cd-horas{position:relative;height:17px;font-size:11px;color:var(--muted);font-weight:500}
 .cd-horas span{position:absolute;transform:translateX(-50%);white-space:nowrap}.cd-horas .ag{color:var(--ink);font-weight:700;background:var(--surface);padding:0 5px;z-index:1}
 .cd-mar{position:relative;height:60px;border-radius:14px;overflow:hidden;background:linear-gradient(180deg,#bfe6f5 0,#8fd0e9 22%,#57abd2 70%,#3a8cba 100%)}
-.cd-l1 .cd-mar{height:92px}
+.cd-l1 .cd-mar{height:142px}.cd-l1 .cd-nada{top:51%}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .cd-mar{background:linear-gradient(180deg,#2c7391 0,#24698a 30%,#1b5573 75%,#15455f 100%)}:root:not([data-theme="light"]) .cdia .cr-lane.me .cr-nome b{color:var(--cream)}}
 :root[data-theme="dark"] .cd-mar{background:linear-gradient(180deg,#2c7391 0,#24698a 30%,#1b5573 75%,#15455f 100%)}
 .cr-lane.me .cd-mar{box-shadow:0 0 0 2px var(--brand)}
@@ -643,7 +643,7 @@ main{padding:24px max(16px,env(safe-area-inset-right,0px)) 48px max(16px,env(saf
 @keyframes cd-mais{0%{opacity:0;transform:translateY(16px) scale(.6)}10%{opacity:1;transform:scale(1.15)}18%,82%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-14px) scale(.9)}}
 .cd-msg{position:absolute;inset:0;display:grid;place-items:center;font-size:12.5px;font-weight:600;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.5);z-index:3;padding:0 12px;text-align:center}
 .cd-feed{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;font-size:12px}.cd-feed span{border:1px solid var(--line);border-radius:99px;padding:3px 10px;background:var(--surface)}.cd-feed b{color:var(--green);font-weight:600}
-@container main (max-width:620px){.cdia .cr-lane,.cd-eixo{grid-template-columns:minmax(0,1fr);gap:3px}.cd-eixo>i{display:none}.cdia .cr-pistas{gap:8px}.cdia .cr-nome{flex-flow:row wrap;gap:0 8px;align-items:baseline}.cdia .cr-nome small{font-size:12px;margin-left:auto}.cdia .cr-nome small+small{flex:0 0 100%;margin:0;font-size:11px}.cd-esc,.cd-l1 .cd-esc{width:34px;height:34px;border-radius:9px}.cd-quem{margin-bottom:2px}.cd-mar{height:52px}.cd-l1 .cd-mar{height:72px}.cd-nada svg{zoom:.74}.cd-placar .g{font-size:30px}}
+@container main (max-width:620px){.cdia .cr-lane,.cd-eixo{grid-template-columns:minmax(0,1fr);gap:3px}.cd-eixo>i{display:none}.cdia .cr-pistas{gap:8px}.cdia .cr-nome{flex-flow:row wrap;gap:0 8px;align-items:baseline}.cdia .cr-nome small{font-size:12px;margin-left:auto}.cdia .cr-nome small+small{flex:0 0 100%;margin:0;font-size:11px}.cd-esc,.cd-l1 .cd-esc{width:34px;height:34px;border-radius:9px}.cd-quem{margin-bottom:2px}.cd-mar{height:52px}.cd-l1 .cd-mar{height:104px}.cd-nada svg{zoom:.74}.cd-placar .g{font-size:30px}}
 @media (prefers-reduced-motion:reduce){.cdia *,.cdia *::before{animation:none!important}.cd-nada{transition:none!important}.cd-mais{display:none}}
 /* corrida da meta */
 .race{display:flex;flex-direction:column;gap:8px}
@@ -975,6 +975,10 @@ function build(){
   for(const d of Object.values(S.base)){if(!d.loja)continue;const B=base[d.loja]||(base[d.loja]={});for(const[dd,x]of Object.entries(d.dias||{}))B[d.mes+'-'+dd]=x}
   for(const d of Object.values(S.metas)){if(d.loja)(metas[d.loja]||(metas[d.loja]={}))[d.mes]=d}
   for(const d of Object.values(S.ano)){if(d.loja)ano[d.loja]=d.meses||{}}
+  // hoje ainda está aberto: 2025 só conta até a hora da última leitura da Omie (hora25), não o dia inteiro. ate = essa parte; rv/rc = o que falta do dia de 2025
+  const hj=spData(new Date());
+  for(const l of Object.keys(base)){const b=base[l][hj],h=S.hora25[l],at=+(S.vendas[l+'_'+hj.slice(0,7)]||{}).atualizadoEm||0;if(!b||!(by[l]?.daily[hj]?.v>0)||!h||h.dia!==hj||!at||spData(at)!==hj)continue;
+    const p=cdParte(h,spMin(at)),q=cdParte(h,spMin(at),1);if(p==null||p>=1)continue;const n=f=>+b[f]||0,c=Math.round(n('c25')*q);base[l][hj]={...b,ate:{at,p,v25:n('v25')*p,c25:c,p25:n('p25')*q,n25:n('n25')*q,rv:n('v25')*(1-p),rc:n('c25')-c}}}
   const hx={};
   for(const s of stores){const l=s.id,tem=new Set(Object.keys(by[l]?.daily||{}).map(x=>x.slice(0,7))),H=hx[l]={};
     for(const[x,b]of Object.entries(base[l]||{}))if(b.v26!=null&&ref&&x<=ref&&!tem.has(x.slice(0,7)))H[x]={v:+b.v26||0,v25:+b.v25||0,n:+b.c26||0,c25:+b.c25||0};
@@ -992,6 +996,9 @@ function build(){
     for(const l of ok){const ln=lojaNome(l);
       for(const[x,r]of Object.entries(by[l].daily)){const t=by[T].daily[x]||(by[T].daily[x]={v:0,n:0});t.v+=num(r,'v');t.n+=num(r,'n')}
       for(const[x,b]of Object.entries(base[l])){const t=base[T][x]||(base[T][x]={v25:0,c25:0,md:0,v26:0,c26:0,p25:0,n25:0});for(const f in t)t[f]+=num(b,f)}
+      if(ok.at(-1)===l&&base[T][hj]&&ok.some(x=>base[x][hj]?.ate)){const t=base[T][hj],a={at:0,p:0,v25:0,c25:0,p25:0,n25:0}; // grupo = soma das lojas que já venderam hoje, para bater com a soma das telas de cada loja
+        for(const x of ok){const b=base[x][hj];if(!b||!(by[x].daily[hj]?.v>0))continue;const q=b.ate||b;for(const f of['v25','c25','p25','n25'])a[f]+=num(q,f);if(b.ate)a.at=Math.max(a.at,b.ate.at)}
+        a.rv=t.v25-a.v25;a.rc=t.c25-a.c25;a.p=t.v25?a.v25/t.v25:1;t.ate=a}
       const A=ana[l];if(A){Object.assign(ana[T].prod,A.prod);for(const[id,nm]of Object.entries(A.vend))ana[T].vend[l+':'+id]=nm+' · '+ln;
         for(const[x,a]of Object.entries(A.dias)){const t=ana[T].dias[x]||(ana[T].dias[x]={v:0,n:0,p:0,desc:0,faixa:[0,0,0,0,0,0,0],prod:{},vend:{}});t.v+=num(a,'v');t.n+=num(a,'n');t.p+=num(a,'p');t.desc+=num(a,'desc');(a.faixa||[]).forEach((c,i)=>t.faixa[i]+=c);
           for(const[c,v]of Object.entries(a.prod||{})){const q=t.prod[c]||(t.prod[c]=[0,0,0]);q[0]+=v[0];q[1]+=v[1];q[2]+=v[2]}
@@ -1029,13 +1036,17 @@ function metaDia(l,m){const key=l+m;if(_md[key])return _md[key];const mm=metaMes
       else{const w=weights(l);let t=0;for(let d=1;d<=D;d++)t+=w[dow(m+'-'+pad(d))];for(let d=1;d<=D;d++){const x=m+'-'+pad(d);o[x]=t?mm.meta*w[dow(x)]/t:0}}}}
   return _md[key]=o}
 // dia da loja: venda 2026, clientes, 2025 (mesmo dia da semana, planilha), meta do dia, peças/cupons
-function dia(l,x){const r=M.by[l]?.daily[x],h=M.hx[l]?.[x],b=(M.base[l]||{})[x],a=M.ana[l]?.dias[x];
+function dia(l,x){const r=M.by[l]?.daily[x],h=M.hx[l]?.[x],b=(M.base[l]||{})[x],a=M.ana[l]?.dias[x],q=b&&b.ate&&r&&r.v>0?b.ate:b;
   if(h)return{v:h.v,n:h.n,v25:h.v25,c25:h.c25||0,md:metaDia(l,x.slice(0,7))[x]||0,p:a?+a.p||0:0,cup:a?+a.n||0:0,p25:b&&b.n25?b.p25:0,cup25:b&&b.n25?b.n25:0,aberto:h.v>0,hist:1,semC:h.c25==null};
-  return{v:r?+r.v||0:0,n:r?+r.n||0:0,v25:b?+b.v25||0:0,c25:b?+b.c25||0:0,md:metaDia(l,x.slice(0,7))[x]||0,p:a?a.p:0,cup:a?a.n:0,p25:b&&b.n25?b.p25:0,cup25:b&&b.n25?b.n25:0,aberto:!!(r&&r.v>0)}}
+  return{v:r?+r.v||0:0,n:r?+r.n||0:0,v25:q?+q.v25||0:0,c25:q?+q.c25||0:0,md:metaDia(l,x.slice(0,7))[x]||0,p:a?a.p:0,cup:a?a.n:0,p25:q&&q.n25?q.p25:0,cup25:q&&q.n25?q.n25:0,aberto:!!(r&&r.v>0),...(q!==b?{ate:q,cheio:+b.v25||0}:{})}}
+// dia de hoje ainda aberto: até que horas 2025 está contado
+const hmSP=t=>new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit'}).format(t);
+const ateHora=(l,x)=>{const d=dia(l,x);return d.ate?hmSP(d.ate.at):''};
+const notaHoje=(l,x)=>{const h=ateHora(l,x);return h?` · hoje contra 2025 até a mesma hora (${h})`:''};
 // soma de um período (só dias com venda em 2026, como no jornal: "dias fechados"). tudo=1 (De/até): nos meses já fechados conta também 2025 e a meta dos dias em que a loja não abriu, como na tela Ano
 // clientes e ticket só somam dias com os clientes dos dois anos; a meta só se compara com a venda dos meses que têm meta
-function per(l,keys,tudo){const o={v:0,n:0,v25:0,c25:0,md:0,p:0,cup:0,p25:0,cup25:0,dias:0,vm:0,vc:0,v25c:0,vp:0},cur=tudo?refOf(l).slice(0,7):'',X={v:0,n:0,v25:0},Q={p:0,cup:0,v:0},mm={};
-  for(const x of keys){const d=dia(l,x),m=x.slice(0,7);if(!d.aberto&&!(tudo&&m<cur))continue;if(d.aberto)o.dias++;o.v+=d.v;o.v25+=d.v25;o.md+=d.md;if(mm[m]==null)mm[m]=metaMes(l,m).meta>0;if(mm[m])o.vm+=d.v;
+function per(l,keys,tudo){const o={v:0,n:0,v25:0,v25i:0,c25:0,md:0,p:0,cup:0,p25:0,cup25:0,dias:0,vm:0,vc:0,v25c:0,vp:0},cur=tudo?refOf(l).slice(0,7):'',X={v:0,n:0,v25:0},Q={p:0,cup:0,v:0},mm={};
+  for(const x of keys){const d=dia(l,x),m=x.slice(0,7);if(!d.aberto&&!(tudo&&m<cur))continue;if(d.aberto)o.dias++;o.v+=d.v;o.v25+=d.v25;o.v25i+=d.cheio??d.v25;o.md+=d.md;if(mm[m]==null)mm[m]=metaMes(l,m).meta>0;if(mm[m])o.vm+=d.v;
     if(d.semC){X.v+=d.v;X.n+=d.n}else{o.n+=d.n;o.c25+=d.c25;o.vc+=d.v;o.v25c+=d.v25}
     if(!d.aberto)continue; // loja fechada: cupom solto não entra no P.A.
     if(d.hist&&!d.cup25){Q.p+=d.p;Q.cup+=d.cup;Q.v+=d.cup?d.v:0}else{o.p+=d.p;o.cup+=d.cup;o.vp+=d.v;o.p25+=d.p25;o.cup25+=d.cup25}}
@@ -1063,20 +1074,20 @@ function v25mes(l,m){const B=M.base[l]||{};let s=0;for(let d=1;d<=dim(m);d++)s+=
 /* ---------- previsão: "se continuar nesse ritmo" ----------
    Resto do mês = venda de 2025 nos mesmos dias da semana × o crescimento que a loja vem tendo sobre 2025 no mês.
    Como venda = clientes × ticket, a previsão se abre em clientes previstos e ticket previsto (base do "E se?"). */
-function proj(l,day){const m=day.slice(0,7),T=per(l,mtd(day)),B=M.base[l]||{},ms=metaMes(l,m),md=metaDia(l,m);let v25r=0,c25r=0,mdr=0,nd=0;
+function proj(l,day){const m=day.slice(0,7),T=per(l,mtd(day)),B=M.base[l]||{},ms=metaMes(l,m),md=metaDia(l,m),hj=dia(l,day).ate||null;let v25r=hj?hj.rv:0,c25r=hj?hj.rc:0,mdr=0,nd=0; // hoje aberto: o que falta do dia entra no resto do mês
   for(let d=+day.slice(8)+1;d<=dim(m);d++){const x=m+'-'+pad(d),b=B[x],v=b?+b.v25||0:0,c=b?+b.c25||0:0,mt=md[x]||0;if(v>0||mt>0)nd++;v25r+=v;c25r+=c;mdr+=mt}
   const fv=T.v25?T.v/T.v25:1,fc=T.c25?T.n/T.c25:1,fm=T.md?T.v/T.md:1,vr=v25r?v25r*fv:mdr*fm,cli=c25r?c25r*fc:(T.tk?vr/T.tk:0),tk=cli?vr/cli:T.tk;
-  return{m,T,ms,md,nd,v25r,c25r,mdr,fv,fc,fm,vr,cli,tk,total:T.v+vr,v25m:v25mes(l,m)}}
+  return{m,T,ms,md,nd,hj,nf:nd+(hj?1-hj.p:0)||1,v25r,c25r,mdr,fv,fc,fm,vr,cli,tk,total:T.v+vr,v25m:v25mes(l,m)}}
 const SAUDE={blue:'Saudável',green:'Atenção',red:'Crítico'},SAUDE_S={blue:'nesse ritmo bate a meta',green:'acima de 2025, mas abaixo da meta',red:'nesse ritmo fica abaixo de 2025'};
 const tendTxt=t=>t>.03?'↑ acelerando':t<-.03?'↓ desacelerando':'→ estável';
 function saude(l,day=refOf(l)){const P=proj(l,day),T7=per(l,keysOf(day,'7d')),f7=T7.v25?T7.v/T7.v25:null,meta=P.ms.meta;
   const st=meta&&P.total>=meta&&P.total>=P.v25m?'blue':P.total>=P.v25m?'green':meta&&P.total>=meta?'blue':'red';
-  return{P,T:P.T,meta,st,f7,tend:f7==null?0:f7-P.fv,proj7:P.T.v+(P.v25r?P.v25r*(f7??P.fv):P.vr),pace:P.T.md?P.T.v/P.T.md:null,r25:P.T.md?P.T.v25/P.T.md:null,v25m:P.v25m}}
+  return{P,T:P.T,meta,st,f7,tend:f7==null?0:f7-P.fv,proj7:P.T.v+(P.v25r?P.v25r*(f7??P.fv):P.vr),pace:P.T.md?P.T.v/P.T.md:null,r25:P.T.md?P.T.v25i/P.T.md:null,v25m:P.v25m}}
 const fmil=v=>(v/1000).toLocaleString('pt-BR',{maximumFractionDigits:v>=1e6?0:1})+' mil';
 const legProj=(c,sim)=>`<div class="legend"><span><i class="lk" style="--c:var(--c25)"></i>2025 acumulado</span><span><i class="lk d" style="--c:var(--cmeta)"></i>Meta acumulada</span><span><i class="lk" style="--c:var(--${c})"></i>2026 realizado</span><span><i class="lk d" style="--c:var(--${c})"></i>Previsão nesse ritmo</span>${sim?'<span><i class="lk o" style="--c:var(--ink)"></i>E se</span>':''}</div>`;
 function chartProj(el,l,day,mult){if(!el)return;const P=proj(l,day),m=P.m,D=dim(m),cur=+day.slice(8),B=M.base[l]||{},W=Math.max(300,el.clientWidth),sm=W<520,H=sm?220:260,pd={l:6,r:sm?70:96,t:12,b:24},iw=W-pd.l-pd.r,ih=H-pd.t-pd.b,sim=mult&&Math.abs(mult-1)>1e-6;
   const a25=[],am=[],ar=[],ap=[],as=[];let s25=0,smt=0,sr=0;
-  for(let d=1;d<=D;d++){const x=m+'-'+pad(d),v25=B[x]?+B[x].v25||0:0;s25+=v25;smt+=P.md[x]||0;a25.push(s25);am.push(smt);
+  for(let d=1;d<=D;d++){const x=m+'-'+pad(d),v25=(B[x]?+B[x].v25||0:0)-(P.hj&&cur<D&&d===cur?P.hj.rv:0)+(P.hj&&d===cur+1?P.hj.rv:0);s25+=v25;smt+=P.md[x]||0;a25.push(s25);am.push(smt);
     if(d<=cur){const dd=dia(l,x);if(dd.aberto)sr+=dd.v;ar.push(sr);ap.push(d===cur?sr:null);as.push(d===cur?sr:null)}
     else{const inc=P.v25r?v25*P.fv:(P.md[x]||0)*P.fm;ar.push(null);ap.push(ap[d-2]+inc);as.push(as[d-2]+inc*(mult||1))}}
   const ms=P.ms,refs=[ms.bonus?['Bônus',ms.bonus]:null,ms.sup?['Super meta',ms.sup]:null].filter(Boolean);
@@ -1152,7 +1163,7 @@ function chartDia(el,l,keys){if(!el)return;const W=Math.max(300,el.clientWidth),
     if(lab){const top=Math.min(...[d.v25,d.aberto?d.v:0,d.md].filter(v=>v>0).map(y)),cx=P.l+gw*i+gw/2;
       s+=narrow?`<text class="vl" transform="translate(${cx.toFixed(1)} ${(top-4).toFixed(1)}) rotate(-90)" style="fill:${lab[2]}">${k(lab[0])}</text>`:`<text class="vl" x="${cx.toFixed(1)}" y="${(top-5).toFixed(1)}" text-anchor="middle" style="fill:${lab[2]}">${k(lab[0])}</text>`}
     if(i%ev===0)s+=`<text class="ax" x="${P.l+gw*i+gw/2}" y="${H-7}" text-anchor="middle">${+d.x.slice(8)}/${DOW[dow(d.x)]}</text>`;
-    s+=`<rect x="${P.l+gw*i}" y="${P.t}" width="${gw}" height="${ih}" fill="transparent" data-tip="${esc(`${fDs(d.x)}\n2025: ${BRL.format(d.v25)}\n2026: ${d.aberto?BRL.format(d.v):'—'}\nMeta: ${BRL.format(d.md)}${d.aberto?'\n'+SIT_TXT[sit(d.v,d.md,d.v25)]:''}`)}"/>`});
+    s+=`<rect x="${P.l+gw*i}" y="${P.t}" width="${gw}" height="${ih}" fill="transparent" data-tip="${esc(`${fDs(d.x)}${d.ate?' até '+hmSP(d.ate.at):''}\n2025: ${BRL.format(d.v25)}\n2026: ${d.aberto?BRL.format(d.v):'—'}\nMeta: ${BRL.format(d.md)}${d.aberto?'\n'+SIT_TXT[sit(d.v,d.md,d.v25)]:''}`)}"/>`});
   el.innerHTML=s+'</svg>'}
 const legDia=`<div class="legend"><span><i class="sw" style="background:var(--c25)"></i>2025</span><span><i class="sw" style="background:var(--blue)"></i>2026 bateu meta e 2025</span><span><i class="sw" style="background:var(--green)"></i>2026 só acima de 2025</span><span><i class="sw" style="background:var(--red)"></i>2026 abaixo dos dois</span><span><i class="sw" style="background:var(--cmeta)"></i>Meta 2026</span></div>`;
 function tabDia(l,keys,tudo){const ds=keys.map(x=>({x,...dia(l,x)})).filter(d=>d.aberto||(tudo&&d.v25>0&&x0(d.x))),T=per(l,keys,tudo);function x0(x){return x.slice(0,7)<refOf(l).slice(0,7)}
@@ -1163,8 +1174,8 @@ function tabDia(l,keys,tudo){const ds=keys.map(x=>({x,...dia(l,x)})).filter(d=>d
     return`<li${tot?' class="tot"':''}><b class="dd">${lb}</b><b class="${c}">${BRL.format(d.v)}</b><span class="${gr(a)}">${sg(a,0)}</span><span class="${m==null?'':m>=0?'blue':'red'}">${d.md?sgK((d.vm??d.v)-d.md):'—'}</span>
       <small>2025 ${BRL.format(d.v25)}${d.md?` · meta ${BRL.format(d.md)}`:''} · ${NUM.format(d.n)} cli. <i class="${gr(cr)}">${sg(cr,0)}</i> · ticket ${BRL.format(t26)}${t25?` <i class="${t26>=t25?'green':'red'}">${sgR(t26-t25)}</i>`:''}</small></li>`};
   return`<table class="tbl tdia-t"><thead><tr><th>Dia</th><th>Venda 2025</th><th>Venda 2026</th><th>Meta 2026</th><th>vs 2025</th><th>vs meta (R$)</th><th>Clientes 2025</th><th>Clientes 2026</th><th>Var.</th><th>Ticket 2025</th><th>Ticket 2026</th><th>Ticket R$</th></tr></thead><tbody>
-  ${ds.map(d=>row(fDs(d.x),d)).join('')}${row('Total',{v:T.v,v25:T.v25,md:T.md,vm:T.vm,n:T.n,c25:T.c25,tk:T.tk,tk25:T.tk25},true)}</tbody></table>
-  <ul class="tdia-m"><li class="cab"><span>Dia</span><span>2026</span><span>vs 2025</span><span>vs meta</span></li>${ds.map(d=>lin(fDs(d.x),d)).join('')}${lin('Total',{v:T.v,v25:T.v25,md:T.md,vm:T.vm,n:T.n,c25:T.c25,tk:T.tk,tk25:T.tk25},true)}</ul>`}
+  ${ds.map(d=>row(fDs(d.x)+(d.ate?` <span class="note">até ${hmSP(d.ate.at)}</span>`:''),d)).join('')}${row('Total',{v:T.v,v25:T.v25,md:T.md,vm:T.vm,n:T.n,c25:T.c25,tk:T.tk,tk25:T.tk25},true)}</tbody></table>
+  <ul class="tdia-m"><li class="cab"><span>Dia</span><span>2026</span><span>vs 2025</span><span>vs meta</span></li>${ds.map(d=>lin(fDs(d.x)+(d.ate?` <span class="note">até ${hmSP(d.ate.at)}</span>`:''),d)).join('')}${lin('Total',{v:T.v,v25:T.v25,md:T.md,vm:T.vm,n:T.n,c25:T.c25,tk:T.tk,tk25:T.tk25},true)}</ul>`}
 
 /* ---------- Visão geral ---------- */
 /* ---------- Ritmo e perfil de cada vendedor (contra ele mesmo em 2026; a equipe muda de um ano para o outro) ----------
@@ -1308,28 +1319,28 @@ function diagnostico(l,day){const keys=mtd(day),modo=S.diag||'2025',T=per(l,keys
 function vVisao(){const l=curStore(),day=curDay(l),m=day.slice(0,7),T=per(l,mtd(day)),h=dia(l,day);
   if(!temBase(l))return head(lojaNome(l),'Visão geral',l,day)+semBase(l);
   const rm=T.md?T.v/T.md-1:null,r25=T.v25?T.v/T.v25-1:null,rc=T.c25?T.n/T.c25-1:null,rt=T.tk25?T.tk/T.tk25-1:null,ms=metaMes(l,m),nR=restam(l,day);
-  let o=head(`${esc(lojaNome(l))} · ${MESL[+m.slice(5)-1]}`,`Mês até ${fD(day)} · dias fechados`,l,day)+campChips(day)+conquistas(l,day);
+  let o=head(`${esc(lojaNome(l))} · ${MESL[+m.slice(5)-1]}`,`Mês até ${fD(day)}${h.ate?notaHoje(l,day):' · dias fechados'}`,l,day)+campChips(day)+conquistas(l,day);
   if(h.aberto&&h.md>0&&h.v>=h.md&&l!=='todas'){const fk=l+'|'+day;if(!S.festa)S.festa={};if(!S.festa[fk]){S.festa[fk]=1;setTimeout(confete,400)}}
   o+=`<section class="sec"><h2>Mês até ${day.slice(8)}/${day.slice(5,7)} <small>azul = meta e 2025 · verde = só 2025 · vermelho = nenhum</small></h2><div class="tiles">
   ${tile(gr(r25),'<i class="lx">Venda · 2025 vs 2026</i><i class="sx">Venda vs 2025</i>',sg(r25),`2025: ${BRL.format(T.v25)} · 2026: ${BRL.format(T.v)}`)}
-  ${tile(sit(T.v,T.md,T.v25),'Meta até o dia',T.md?sgR(T.v-T.md):'—',`${BRL.format(T.v)} de ${BRL.format(T.md)} previstos até o dia`)}
+  ${tile(sit(T.v,T.md,T.v25),'Meta até o dia',T.md?sgR(T.v-T.md):'—',`${BRL.format(T.v)} de ${BRL.format(T.md)} previstos até o ${h.ate?'fim de hoje':'dia'}`)}
   ${tile(gr(rc),'<i class="lx">Clientes · 2025 vs 2026</i><i class="sx">Clientes vs 2025</i>',sg(rc),`2025: ${NUM.format(T.c25)} · 2026: ${NUM.format(T.n)}`)}
   ${tile(gr(rt),'<i class="lx">Ticket médio acumulado · 2025 vs 2026</i><i class="sx">Ticket médio vs 2025</i>',sg(rt),`${BRL2.format(T.tk25)} → ${BRL2.format(T.tk)} (${sgR(T.tk-T.tk25)})${(mt=>mt?` · meta ${BRL.format(mt)} ${T.tk>=mt?'✓ batida':`(faltam ${BRL2.format(mt-T.tk)})`}`:'')(metaTk(l,m))}`)}</div></section>`;
   o+=corridaDia(l);setTimeout(nada,30);o+=corridaAvatares(l);setTimeout(largada,30);o+=diagnostico(l,day);if(l==='todas'&&S.admin)o+=prodLojas();
   const sd=saude(l,day),P=sd.P,mn=MESL[+m.slice(5)-1];
   o+=`<section class="sec"><h2>Previsão do mês <small>se continuar nesse ritmo</small></h2><div class="card"><div class="prev"><div><span class="st ${sd.st}">${SAUDE[sd.st]} · ${SAUDE_S[sd.st]}</span>
   <p class="big">Nesse ritmo, ${l==='todas'?'o grupo':esc(lojaNome(l))} fecha ${mn} com <b>${BRL.format(P.total)}</b>.</p>
-  <p class="note">${sg(sd.v25m?P.total/sd.v25m-1:null)} sobre ${mn} de 2025 (${BRL.format(sd.v25m)}) · ${ms.meta?`${sgR(P.total-ms.meta)} contra a meta (${BRL.format(ms.meta)}) · `:''}${NUM.format(Math.round(P.cli/Math.max(1,P.nd)))} clientes por dia e ticket de ${BRL.format(P.tk)} nos ${P.nd} dias que faltam.${sd.f7!=null?` No ritmo da última semana (${tendTxt(sd.tend).slice(2)}): ${BRL.format(sd.proj7)}.`:''}</p></div>
+  <p class="note">${sg(sd.v25m?P.total/sd.v25m-1:null)} sobre ${mn} de 2025 (${BRL.format(sd.v25m)}) · ${ms.meta?`${sgR(P.total-ms.meta)} contra a meta (${BRL.format(ms.meta)}) · `:''}${NUM.format(Math.round(P.cli/P.nf))} clientes por dia e ticket de ${BRL.format(P.tk)} ${P.hj?'no que falta de hoje e ':''}nos ${P.nd} dias que faltam.${sd.f7!=null?` No ritmo da última semana (${tendTxt(sd.tend).slice(2)}): ${BRL.format(sd.proj7)}.`:''}</p></div>
   <a class="btn" href="#ese">Simular no E se?</a></div>${legProj(sit(T.v,T.md,T.v25))}<div class="chart" id="cProj"></div></div></section>`;
   const rd=h.md?h.v/h.md-1:null,rh=h.v25?h.v/h.v25-1:null;
-  o+=`<section class="sec"><h2>${day===refOf(l)?'Último dia':'Dia'} · ${fD(day)}</h2><div class="tiles">
+  o+=`<section class="sec"><h2>${day===refOf(l)?h.ate?'Hoje':'Último dia':'Dia'} · ${fD(day)}${h.ate?` <small>até ${hmSP(h.ate.at)}</small>`:''}</h2><div class="tiles">
   ${tile(h.aberto?sit(h.v,h.md,h.v25):'','Venda do dia',BRL.format(h.v),`${h.n} clientes · ticket ${BRL2.format(h.n?h.v/h.n:0)}`)}
-  ${tile(gr(rh),'<i class="lx">2025 vs 2026 · mesmo dia</i><i class="sx">vs 2025 · mesmo dia</i>',sg(rh),`2025: ${BRL.format(h.v25)} · 2026: ${BRL.format(h.v)}`)}
+  ${tile(gr(rh),`<i class="lx">2025 vs 2026 · ${h.ate?'até a mesma hora':'mesmo dia'}</i><i class="sx">vs 2025 · ${h.ate?'mesma hora':'mesmo dia'}</i>`,sg(rh),`2025: ${BRL.format(h.v25)} · 2026: ${BRL.format(h.v)}${h.ate?` · dia inteiro de 2025: ${BRL.format(h.cheio)}`:''}`)}
   ${tile(rd==null?'':rd>=0?'blue':'red','Meta do dia',h.md?sgR(h.v-h.md):'—',`meta ${BRL.format(h.md)}`)}
   ${tile(h.cup&&T.pa?(h.p/h.cup>=T.pa?'green':'red'):'','P.A. do dia',h.cup?nf2(h.p/h.cup):'—',`peças por cupom · mês ${nf2(T.pa)}${T.pa25?` · 2025 ${nf2(T.pa25)}`:''}`)}</div></section>`;
   const rk=rede().find(r=>r.id===l)?.pos||0;
   o+=`<div class="recado"><span class="ic">!</span><div><b>${rm>=0?`${sg(r25)} sobre 2025 e meta do mês em dia (${sgR(T.v-T.md)}).`:r25>=0?`Acima de 2025 (${sg(r25)}), mas ${BRL.format(T.md-T.v)} abaixo da meta prevista até o dia.`:`Abaixo da meta e de 2025: faltam ${BRL.format(T.md-T.v)} para a meta prevista até o dia.`}</b>
-  <ul><li>${fD(day)}: ${BRL.format(h.v)}, ${sg(rh)} sobre o mesmo dia de 2025 e ${h.md?sgR(h.v-h.md):'—'} contra a meta do dia.</li>
+  <ul><li>${fD(day)}: ${BRL.format(h.v)}, ${sg(rh)} sobre o mesmo dia de 2025${h.ate?' até a mesma hora':''} e ${h.md?sgR(h.v-h.md):'—'} contra a meta do dia.</li>
   <li>Clientes ${sg(rc)} e ticket ${sg(rt)} sobre 2025: ${Math.abs(rc)<.005?(rt>=0?'mesmo número de clientes; o crescimento vem do ticket.':'mesmo número de clientes, mas ticket menor.'):rc>=0&&rt>=0?'cresce nos dois.':rc<0&&rt>=0?'o crescimento vem do ticket, não de mais clientes.':rc>=0?'mais clientes, mas ticket menor.':'menos clientes e ticket menor.'}</li>
   ${rk?`<li>Crescimento sobre 2025: ${rk}º de ${rede().length} lojas com dados conferidos.</li>`:''}</ul></div></div>`;
   const alvos=[['Superar 2025',v25mes(l,m)],['Meta',ms.meta],['Bônus',ms.bonus],['Super meta',ms.sup]].filter(x=>x[1]);
@@ -1347,14 +1358,14 @@ function semBase(l){return`<div class="card"><h3>${esc(lojaNome(l))} ainda está
    2025 hora a hora = hora25/<loja> (Omie), ajustado ao total do dia da planilha; "agora" = a última leitura da Omie. */
 const CD_TIME={darmand:['#2b4a6b','#8a1832'],macapa1:['#12744c','#0a4a30'],manaus1:['#2160c4','#15347c'],manaus2:['#2160c4','#15347c'],parauapebas:['#12744c','#0a4a30'],'boa-vista':['#3d5369','#f6f2ec'],maraba:['#b01d45','#7d1230'],santarem:['#2a2e34','#0e0f11']},CD_OUTRA=['#5a6b7a','#34424e'];
 const spData=t=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo'}).format(t),spMin=t=>{const[h,m]=new Intl.DateTimeFormat('en-GB',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(t).split(':');return+h*60+ +m};
-// parte do dia de 2025 vendida até o minuto t
-function cdParte(h,t){if(!h||!h.v||!h.m||!h.m.length)return null;let a=[Math.max(0,h.m[0][0]-5),0];for(const b of h.m){if(b[0]>=t){const f=b[0]>a[0]?Math.max(0,(t-a[0])/(b[0]-a[0])):1;return(a[1]+(b[1]-a[1])*f)/h.v}a=b}return 1}
+// parte do dia de 2025 vendida até o minuto t (cli = parte dos clientes, quando o documento traz os cupons acumulados)
+function cdParte(h,t,cli){if(!h||!h.v||!h.m||!h.m.length)return null;const i=cli&&h.n&&h.m[0].length>2?2:1,T=i===2?h.n:h.v;let a=[Math.max(0,h.m[0][0]-5),0,0];for(const b of h.m){if(b[0]>=t){const f=b[0]>a[0]?Math.max(0,(t-a[0])/(b[0]-a[0])):1;return(a[i]+(b[i]-a[i])*f)/T}a=b}return 1}
 // o contrário: a que horas 2025 tinha vendido a parte p do dia
 function cdHora(h,p){if(!h||!h.v||!h.m||!h.m.length)return null;let a=[Math.max(0,h.m[0][0]-5),0];const v=p*h.v;for(const b of h.m){if(b[1]>=v)return b[1]>a[1]?a[0]+(b[0]-a[0])*Math.max(0,(v-a[1])/(b[1]-a[1])):a[0];a=b}return a[0]}
 // a partir das 8h a corrida é a de hoje, mesmo sem venda (todos na largada); antes disso, ou em dia sem 2025, o resultado do último dia com venda
 function cdDados(forca){const hoje=spData(new Date()),L=M.stores.filter(s=>temBase(s.id));if(L.length<2)return null;
   const ult=L.map(s=>refOf(s.id)).filter(x=>x<=hoje).sort().at(-1),abre=spMin(new Date())>=480&&L.some(s=>(M.base[s.id]||{})[hoje]?.v25>0);const day=forca||(abre?hoje:ult);if(!day)return null;const ao=day===hoje;
-  const R=L.map(s=>{const d=dia(s.id,day),at=+(S.vendas[s.id+'_'+day.slice(0,7)]||{}).atualizadoEm||0,hh=S.hora25[s.id],h=hh&&hh.v&&hh.m&&hh.m.length?hh:null,p=!ao?1:h&&h.dia===day?cdParte(h,at&&spData(at)===hoje?spMin(at):spMin(new Date())):null,v25=p==null?null:d.v25*p;
+  const R=L.map(s=>{const d0=dia(s.id,day),d={...d0,v25:d0.cheio??d0.v25},at=+(S.vendas[s.id+'_'+day.slice(0,7)]||{}).atualizadoEm||0,hh=S.hora25[s.id],h=hh&&hh.v&&hh.m&&hh.m.length?hh:null,p=!ao?1:h&&h.dia===day?cdParte(h,at&&spData(at)===hoje?spMin(at):spMin(new Date())):null,v25=p==null?null:d.v25*p;
     return{id:s.id,nome:s.nome,v:d.v,n:d.n,md:d.md||0,dia25:d.v25,v25,at,h,x:d.v25?d.v/d.v25:0,t:d.v25&&p!=null?p:null,g:v25>0?d.v/v25-1:null}});
   const C=R.filter(r=>r.dia25>0),fora=R.filter(r=>!(r.dia25>0)&&r.v>0);if(!C.length)return null;
   // vendeu antes de 2025 começar a vender = na frente; sem venda ainda = no fim
@@ -1363,12 +1374,39 @@ function cdDados(forca){const hoje=spData(new Date()),L=M.stores.filter(s=>temBa
   return{day,ao,C,fora,G,at:Math.max(0,...C.map(r=>r.at)),ult,largada:ao&&!C.some(r=>r.v>0)}}
 /* os bichos, do 1º ao último; c = cor do time, j = cor da camisa (faixa com friso dourado) */
 let _cdN=0;const CD_OURO='#EDB64A';
-const cdSvg=(w,h,vw,vh,rabo,corpo,c,j,faixa,barriga,antes,depois)=>{const id='cdb'+(++_cdN);return`<svg width="${w}" height="${h}" viewBox="0 0 ${vw} ${vh}" aria-hidden="true"><defs><clipPath id="${id}"><path d="${corpo}"/></clipPath></defs><g class="cd-rabo"><path d="${rabo}" fill="${c}"/></g>${antes}<path d="${corpo}" fill="${c}"/><g clip-path="url(#${id})"><path d="${barriga}" fill="#fff" opacity=".9"/>${faixa?`<path d="M${faixa[0]} 0q${faixa[2]||6} ${vh/2} 0 ${vh}H${faixa[1]}q${faixa[2]||6} ${-vh/2} 0 ${-vh}z" fill="${j}" stroke="${CD_OURO}" stroke-width="2"/>`:''}</g>${depois}</svg>`};
+const cdSvg=(w,h,vw,vh,rabo,corpo,c,j,faixa,barriga,antes,depois)=>{const id='cdb'+(++_cdN);return`<svg width="${w}" height="${h}" viewBox="0 0 ${vw} ${vh}" aria-hidden="true"><defs><clipPath id="${id}"><path d="${corpo}"/></clipPath></defs><g class="cd-rabo"><path d="${rabo}" fill="${c}" stroke="#0b1118" stroke-width="1.500" stroke-linejoin="round"/></g><g stroke="#0b1118" stroke-width="1.500" stroke-linejoin="round">${antes}</g><path d="${corpo}" fill="${c}" stroke="#0b1118" stroke-width="1.800" stroke-linejoin="round"/><g clip-path="url(#${id})"><path d="${barriga}" fill="#fff" opacity=".9"/>${faixa?`<path d="M${faixa[0]} 0q${faixa[2]||6} ${vh/2} 0 ${vh}H${faixa[1]}q${faixa[2]||6} ${-vh/2} 0 ${-vh}z" fill="${j}" stroke="${CD_OURO}" stroke-width="2"/>`:''}</g>${depois}</svg>`};
 const cdOlho=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="#fff"/><circle cx="${x+r*.25}" cy="${y}" r="${r*.55}" fill="#1d1d1b"/>`;
 const cdMarca=(x,y,s)=>`<path transform="translate(${x} ${y}) scale(${s})" d="M-7 0C-3-4 4-4 8 0C4 4-3 4-7 0L-11-4M-7 0L-11 4" fill="none" stroke="${CD_OURO}" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"/>`;
+// o 1º lugar: tubarão grande, no estilo dos escudos dos times (mandíbula aberta, olhar bravo, camisa com o peixe dourado)
+const cdTubarao=(c,j)=>{const id='cdt'+(++_cdN),K='#0b1118',
+ corpo='M30 59C50 41 76 27 106 21C140 14 180 17 207 32C221 39 232 48 239 57C237 62 231 64 225 65L184 67C187 77 198 86 215 88C218 89 218 93 215 94C203 101 189 104 176 103C142 112 92 103 58 83C46 77 36 71 30 66Z',
+ dentes=(x,y,dx,dy,n,h,up)=>{let d='';for(let i=0;i<n;i++){const a=x+dx*i,b=y+dy*i,g=h*(1-.07*i);d+=`M${a.toFixed(1)} ${b.toFixed(1)}l${(dx*.55).toFixed(1)} ${up?-g:g}l${(dx*.45).toFixed(1)} ${(dy+(up?g:-g)).toFixed(1)}z`}return d};
+ return`<svg width="216" height="124" viewBox="0 -8 240 138" aria-hidden="true"><defs><clipPath id="${id}"><path d="${corpo}"/></clipPath>
+<linearGradient id="${id}a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".5"/><stop offset=".3" stop-color="#000" stop-opacity=".12"/><stop offset=".48" stop-color="#fff" stop-opacity=".2"/><stop offset=".62" stop-color="#000" stop-opacity=".12"/></linearGradient>
+<linearGradient id="${id}b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#dfe7ec"/><stop offset="1" stop-color="#8fa1ad"/></linearGradient></defs>
+<g class="cd-rabo"><path d="M38 63C27 52 16 32 3 4C20 13 38 32 47 55L47 70C38 84 27 100 12 113C16 96 23 78 29 66Z" fill="${c}" stroke="${K}" stroke-width="2.6" stroke-linejoin="round"/><path d="M38 60C27 46 17 28 8 12C22 22 34 36 42 54ZM30 70C26 82 21 94 17 104C27 92 35 82 40 71Z" fill="#000" opacity=".28"/></g>
+<path d="M150 96C152 108 146 117 134 123C154 122 170 113 178 98Z" fill="${c}" stroke="${K}" stroke-width="2.600" stroke-linejoin="round"/><path d="M150 96C152 108 146 117 134 123C154 122 170 113 178 98Z" fill="#000" opacity=".45"/>
+<path d="M52 45c2-7 6-11 13-13-1 5 0 8 3 11z" fill="${c}" stroke="${K}" stroke-width="2.2" stroke-linejoin="round"/>
+<path d="M98 28C102 13 99 3 88 -6C114 -4 137 5 152 22Z" fill="${c}" stroke="${K}" stroke-width="2.6" stroke-linejoin="round"/><path d="M105 27C108 14 105 5 97 -2C112 3 121 11 126 24Z" fill="#000" opacity=".3"/><path d="M109 0C124 4 136 12 144 21" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2" stroke-linecap="round"/>
+<path d="M70 82c-3 6-8 10-15 12 1-5 0-10-2-14z" fill="${c}" stroke="${K}" stroke-width="2.2" stroke-linejoin="round"/>
+<path d="${corpo}" fill="${c}" stroke="${K}" stroke-width="3" stroke-linejoin="round"/>
+<g clip-path="url(#${id})"><rect y="14" width="240" height="94" fill="url(#${id}a)"/>
+<path d="M24 67C62 82 100 86 130 80C150 76 164 70 174 61C190 60 214 62 242 58V124H24Z" fill="url(#${id}b)"/>
+<path d="M82 10C91 44 91 76 80 112H121C131 78 131 44 121 10Z" fill="${j}" stroke="${CD_OURO}" stroke-width="2.6"/><path d="M82 10C91 44 91 76 80 112H121C131 78 131 44 121 10Z" fill="url(#${id}a)" opacity=".8"/>
+<path d="M134 27C154 23 176 25 196 33" fill="none" stroke="#fff" stroke-opacity=".32" stroke-width="3.4" stroke-linecap="round"/>
+<path d="M42 57C54 48 66 41 78 37" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width="3" stroke-linecap="round"/>
+<path d="M30 72C80 100 140 106 178 96L220 90V124H30Z" fill="#2c3c48" opacity=".28"/><path d="M128 84C142 88 156 88 168 82M56 70C62 74 70 77 78 79" fill="none" stroke="#000" stroke-opacity=".22" stroke-width="2.200" stroke-linecap="round"/></g>
+${cdMarca(107,50,1.55)}
+<path d="M139 38c-6 11-6 24 1 34M147.500 37c-6 11-6 24 1 34M156 37c-6 11-6 22 1 31M164.500 38c-5 10-5 19 1 26" fill="none" stroke="${K}" stroke-width="2.6" stroke-linecap="round"/><path d="M141.800 39c-6 11-6 23 1 32M150.300 38c-6 11-6 23 1 32M158.800 38c-6 11-6 21 1 29" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.2" stroke-linecap="round"/>
+<path d="M176 62C186 67 212 66 230 63L225 65.500C213 71 205 75 201 81C206 85 211 87 215 88C198 92 180 84 176 62Z" fill="#4a0712" stroke="${K}" stroke-width="2" stroke-linejoin="round"/><path d="M185 75C192 76 200 79 206 85C197 87 188 83 185 75Z" fill="#c2354a"/>
+<path d="${dentes(183,65.300,6.5,-.15,7,10.5,0)}" fill="#fff" stroke="${K}" stroke-width=".7" stroke-linejoin="round"/>
+<path d="${dentes(187,83,5.2,1.1,5,8,1)}" fill="#fff" stroke="${K}" stroke-width=".7" stroke-linejoin="round"/>
+<path d="M171 56C177 61 180 66 181 74" fill="none" stroke="${K}" stroke-width="2.4" stroke-linecap="round"/>
+<path d="M186 44C192 42 200 44 205 50C198 53 190 52 186 44Z" fill="#ffd23f" stroke="${K}" stroke-width="1.6"/><ellipse cx="197" cy="47.800" rx="2" ry="3.400" fill="${K}"/><path d="M180 37C190 38 201 42 209 49" fill="none" stroke="${K}" stroke-width="4.600" stroke-linecap="round"/>
+<path d="M223 52l5 2.500" stroke="${K}" stroke-width="2.400" stroke-linecap="round"/><path d="M168 33l7 8M173 31l5 7" stroke="#fff" stroke-opacity=".55" stroke-width="1.500" stroke-linecap="round"/>
+<g class="cd-nad"><path d="M166 84C160 104 136 121 100 128C113 114 121 98 125 80C140 74 157 75 166 84Z" fill="${c}" stroke="${K}" stroke-width="2.800" stroke-linejoin="round"/><path d="M160 87C153 105 134 117 111 124C123 112 132 98 135 82Z" fill="#000" opacity=".28"/><path d="M131 84C129 96 124 107 117 116" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2" stroke-linecap="round"/></g></svg>`};
 const CD_BICHO=[
-  {n:'tubarão',f:(c,j)=>cdSvg(158,78,158,78,'M30 43C20 32 12 18 3 3c2 15 5 26 10 38-4 10-7 20-10 33 11-9 21-19 28-29z','M20 43C42 17 84 9 122 18c15 4 27 11 34 20-6 4-13 6-20 7-34 18-82 18-116-2z',c,j,[54,90,7],'M30 49c34 11 74 8 104-5 8-1 14-2 22-5v39H30z',`<path d="M64 19C66 8 74 1 90 0c-3 8-1 14 6 18z" fill="${c}"/><path d="M34 33c1-6 5-9 11-10-1 4 0 6 2 8z" fill="${c}"/>`,
-    `${cdMarca(75,35,1)}<g class="cd-nad"><path d="M92 49c-5 13-16 22-31 26 5-9 7-17 8-25z" fill="${c}"/><path d="M92 49c-5 13-16 22-31 26" fill="none" stroke="rgba(0,0,0,.25)" stroke-width="1.500"/></g><path d="M100 26c-3 5-3 11 0 16M106 26c-3 5-3 11 0 16M112 27c-2.500 4-2.500 10 0 14" fill="none" stroke="rgba(0,0,0,.45)" stroke-width="1.800" stroke-linecap="round"/><g class="cd-boca"><path d="M119 43c12 9 25 4 34-5-11 3-22 5-34 5z" fill="#6e1020"/><path d="M121 43.500l2.500 4 2.500-4.200 2.500 4 2.500-4.500 2.500 3.800 2.500-4.400 2.500 3.500 2.500-4 2.500 3 2.500-3.500" fill="#fff"/></g><circle cx="130" cy="28" r="3.600" fill="#ffd76a"/><circle cx="131" cy="28" r="1.900" fill="#1d1d1b"/><path d="M124 22.500l11 3.600" stroke="#14161a" stroke-width="2.600" stroke-linecap="round"/>`)},
+  {n:'tubarão',f:cdTubarao},
   {n:'marlim',f:(c,j)=>cdSvg(120,43,136,48,'M20 28C13 21 8 11 4 2c-1 10 1 18 5 26-4 7-6 13-6 19 6-7 11-12 18-17z','M13 28C34 12 70 10 96 21c7 3 22 4.500 40 5-17 2-32 3.500-40 5.500C70 42 37 40 13 28z',c,j,[46,66],'M20 33c30 5 56 3 80-5v20H20z',`<path d="M34 19C36 7 45 1 56 2c11 1 20 7 28 14-17-3-34-3-50 3z" fill="${c}"/>`,
     `<g class="cd-nad"><path d="M74 34c-4 6-10 9-18 10 4-4 5-7 6-11z" fill="${c}"/></g><path d="M80 20c-2 4-2 9 0 13" fill="none" stroke="rgba(0,0,0,.4)" stroke-width="1.600" stroke-linecap="round"/>${cdOlho(91,23,3)}`)},
   {n:'barracuda',f:(c,j)=>cdSvg(106,34,120,38,'M16 20C11 14 7 8 2 2c1 7 2 13 4 18-2 6-3 11-4 17 5-5 9-10 15-15z','M10 20C32 9 74 7 104 15l15 4c-4 4-10 6-16 6-28 8-70 7-93-5z',c,j,[42,60,5],'M16 25c30 4 60 2 88-3h16v16H16z',`<path d="M34 14c1-6 4-9 10-11 0 5 2 7 5 9zM74 11c2-5 5-7 10-8 0 4 1 6 4 9z" fill="${c}"/>`,
@@ -1420,7 +1458,7 @@ setInterval(()=>{const e=document.querySelector('.cdia');if(e&&e.offsetParent&&d
    estado (festa, brilho) = ritmo da meta: 1º com coroa, último mancando, no ritmo da super meta brilhando. */
 function corridaDados(){const R=M.stores.filter(s=>temBase(s.id)).map(s=>{const d=refOf(s.id),T=per(s.id,mtd(d)),ms=metaMes(s.id,d.slice(0,7));if(!ms.meta||!T.md)return null;
     const pace=T.v/T.md,bR=ms.bonus>ms.meta?ms.bonus/ms.meta:null,sR=ms.sup>ms.meta?ms.sup/ms.meta:null;
-    return{id:s.id,nome:s.nome,p:T.v/ms.meta,hoje:T.md/ms.meta,pace,bR,sR,tier:sR&&pace>=sR?'super':bR&&pace>=bR?'bonus':pace>=1?'meta':'abaixo',g:gerenteDe(s.id),r25:T.v25?T.v/T.v25-1:null,m25:T.v25?T.md/T.v25-1:null,b25:T.v25&&bR?T.md*bR/T.v25-1:null,s25:T.v25&&sR?T.md*sR/T.v25-1:null,tend:saude(s.id,d).tend}}).filter(x=>x&&x.r25!=null).sort((a,b)=>b.r25-a.r25);
+    return{id:s.id,nome:s.nome,p:T.v/ms.meta,hoje:T.md/ms.meta,pace,bR,sR,tier:sR&&pace>=sR?'super':bR&&pace>=bR?'bonus':pace>=1?'meta':'abaixo',g:gerenteDe(s.id),r25:T.v25?T.v/T.v25-1:null,m25:T.v25i?T.md/T.v25i-1:null,b25:T.v25i&&bR?T.md*bR/T.v25i-1:null,s25:T.v25i&&sR?T.md*sR/T.v25i-1:null,tend:saude(s.id,d).tend}}).filter(x=>x&&x.r25!=null).sort((a,b)=>b.r25-a.r25);
   return R.map((x,i)=>({...x,pos:i+1,lider:i===0,ult:R.length>2&&i===R.length-1,sit:i===0?'lider':R.length>2&&i===R.length-1?'ult':situacao(x,R[i-1])}))}
 // o que cada corredor do meio está vivendo agora (tudo sai dos números da loja)
 function situacao(r,frente){
@@ -1482,16 +1520,16 @@ function raceCard(l){const R=rede(),zmin=-.3,zmax=.3,x=v=>((Math.max(zmin,Math.m
 /* ---------- Grupo (diretoria): velocímetros e saúde de cada loja ---------- */
 function vRede(){const l=curStore(),pend=M.stores.filter(s=>!temBase(s.id)),best=M.stores.filter(s=>temBase(s.id)).map(s=>({s,...saude(s.id)})).map(h=>({...h,g25:cresc(h.T)})).sort((a,b)=>(b.g25??-9)-(a.g25??-9));
   best.forEach((h,i)=>h.pos=i+1);const H=best.slice().reverse();
-  let o=`<div class="head"><div><h1>Grupo</h1><p>Saúde comercial das lojas · mês até o último dia fechado de cada uma · sempre do pior para o melhor</p></div></div>`;
+  let o=`<div class="head"><div><h1>Grupo</h1><p>Saúde comercial das lojas · mês até o último dia com venda de cada uma${M.stores.some(s=>ateHora(s.id,refOf(s.id)))?' · hoje contra 2025 até a mesma hora':''} · sempre do pior para o melhor</p></div></div>`;
   if(!H.length)return o+'<p class="empty">Nenhuma loja conferida ainda.</p>';
   o+=`<div class="two">${podioLojas(H)}${podioTkLojas(H)}</div><div class="two">${podioVend()}${podioTicket()}</div>`;
-  const G={v:0,md:0,v25:0,n:0,c25:0,pj:0,meta:0,v25m:0};H.forEach(h=>{G.v+=h.T.v;G.md+=h.T.md;G.v25+=h.T.v25;G.n+=h.T.n;G.c25+=h.T.c25;G.pj+=h.P.total;G.meta+=h.meta;G.v25m+=h.v25m});
+  const G={v:0,md:0,v25:0,v25i:0,n:0,c25:0,pj:0,meta:0,v25m:0};H.forEach(h=>{G.v+=h.T.v;G.md+=h.T.md;G.v25+=h.T.v25;G.v25i+=h.T.v25i;G.n+=h.T.n;G.c25+=h.T.c25;G.pj+=h.P.total;G.meta+=h.meta;G.v25m+=h.v25m});
   const gst=G.meta&&G.pj>=G.meta&&G.pj>=G.v25m?'blue':G.pj>=G.v25m?'green':'red',cnt=k=>H.filter(h=>h.st===k).length;
-  o+=`<div class="two"><section class="card"><div class="ch"><h3>Velocímetro do grupo</h3><span class="st ${gst}">${SAUDE[gst]}</span></div><div class="gwrap">${gauge(G.v25?G.v/G.v25:null,G.v25?G.md/G.v25:null,280)}<p class="note" style="text-align:center">quanto o grupo cresce sobre 2025 nos mesmos dias · ${H.length} de ${M.stores.length} lojas conferidas</p></div></section>
+  o+=`<div class="two"><section class="card"><div class="ch"><h3>Velocímetro do grupo</h3><span class="st ${gst}">${SAUDE[gst]}</span></div><div class="gwrap">${gauge(G.v25?G.v/G.v25:null,G.v25i?G.md/G.v25i:null,280)}<p class="note" style="text-align:center">quanto o grupo cresce sobre 2025 nos mesmos dias · ${H.length} de ${M.stores.length} lojas conferidas</p></div></section>
   <div class="tiles">${tile(sit(G.v,G.md,G.v25),'Faturamento do mês',BRL.format(G.v),`${sg(G.v25?G.v/G.v25-1:null)} sobre 2025 · ${sgR(G.v-G.md)} contra a meta até o dia`)}${tile(gst,'Previsão nesse ritmo',BRL.format(G.pj),`${sg(G.v25m?G.pj/G.v25m-1:null)} sobre o mês de 2025 · ${sgR(G.pj-G.meta)} contra a meta (${BRL.format(G.meta)})`)}${tile(gr(G.c25?G.n/G.c25-1:null),'Clientes',NUM.format(G.n),`${sg(G.c25?G.n/G.c25-1:null)} sobre 2025`)}
   <div class="tile"><span class="lb">Saúde das lojas</span><div class="chips" style="margin:4px 0"><span class="st red">${cnt('red')} crítico</span><span class="st green">${cnt('green')} atenção</span><span class="st blue">${cnt('blue')} saudável</span></div><span class="s">${pend.length?`${pend.length} em conferência`:'todas conferidas'}</span></div></div></div>`;
   o+=`<section class="sec"><h2>Velocímetro por loja <small>ponteiro = crescimento sobre 2025 nos mesmos dias · vermelho abaixo de 2025 · verde acima de 2025 · azul acima da meta</small></h2><div class="gauges">
-  ${H.map(h=>`<article class="gc${h.s.id===l?' me':''}" data-act="sel" data-id="${esc(h.s.id)}" role="button" tabindex="0"><div class="ch"><b>${h.pos}º ${esc(h.s.nome)}</b><span class="st ${h.st}">${SAUDE[h.st]}</span></div>${gauge(h.T.v25?h.T.v/h.T.v25:null,h.T.v25?h.T.md/h.T.v25:null)}
+  ${H.map(h=>`<article class="gc${h.s.id===l?' me':''}" data-act="sel" data-id="${esc(h.s.id)}" role="button" tabindex="0"><div class="ch"><b>${h.pos}º ${esc(h.s.nome)}</b><span class="st ${h.st}">${SAUDE[h.st]}</span></div>${gauge(h.T.v25?h.T.v/h.T.v25:null,h.T.v25i?h.T.md/h.T.v25i:null)}
   <dl><div><dt>Vendido</dt><dd>${BRL.format(h.T.v)}</dd></div><div><dt>Previsão</dt><dd class="${h.st}">${BRL.format(h.P.total)}</dd></div><div><dt>Previsão vs 2025</dt><dd class="${gr(h.v25m?h.P.total/h.v25m-1:null)}">${sg(h.v25m?h.P.total/h.v25m-1:null,0)}</dd></div><div><dt>Última semana</dt><dd class="${h.tend>.03?'green':h.tend<-.03?'red':''}">${tendTxt(h.tend)}</dd></div></dl><p class="note">${SAUDE_S[h.st]}</p></article>`).join('')}
   ${pend.length?`<article class="gc off"><div class="ch"><b>Em conferência</b><span class="st">${pend.length} lojas</span></div><div class="chips">${pend.map(s=>`<span class="chip">${esc(s.nome)}</span>`).join('')}</div><p class="note">Cada loja ganha o seu velocímetro quando as vendas forem conferidas no centavo pelo critério do jornal.</p></article>`:''}</div></section>`;
   o+=`<section class="card"><div class="ch"><h3>Placar das lojas</h3><span class="note">do pior para o melhor · clique para abrir a loja</span></div><table class="tbl"><thead><tr><th>Loja</th><th>Vendido</th><th>vs 2025</th><th>Clientes</th><th>Ticket</th><th>Previsão</th><th>Falta p/ meta</th><th>Saúde</th></tr></thead><tbody>
@@ -1649,7 +1687,7 @@ function podioTicket(l,keys){const rows=vendRows(l,keys).sort((a,b)=>b.tk-a.tk).
   return podio(l?'Pódio de ticket médio':'Ticket médio · campeões do grupo',l?`maior ticket médio ${keys?PERT.int:'do mês'} na loja · mínimo 10 cupons`:'maior ticket médio do mês entre todas as lojas · mínimo 10 cupons',rows.map(r=>({nome:r.nome,sub:l?`${r.n} cupons · ${BRL.format(r.v)}`:`${esc(r.lojaN)} · ${r.n} cupons`,val:r.tk,fmt:'brl2',txt:BRL2.format(r.tk),cls:''})))}
 function conquistas(l,day){const m=day.slice(0,7),ds=mtd(day).map(x=>({x,...dia(l,x)})).filter(d=>d.aberto),T=per(l,mtd(day)),ms=metaMes(l,m),h=dia(l,day),o=[];if(!ds.length)return'';
   let sm=0;for(let i=ds.length-1;i>=0&&ds[i].md>0&&ds[i].v>=ds[i].md;i--)sm++;
-  let s25=0;for(let i=ds.length-1;i>=0&&ds[i].v25>0&&ds[i].v>=ds[i].v25;i--)s25++;
+  let s25=0;for(let i=ds.length-1-(h.ate?1:0);i>=0&&ds[i].v25>0&&ds[i].v>=ds[i].v25;i--)s25++;
   const best=ds.reduce((a,b)=>b.v>a.v?b:a);
   if(ms.sup&&T.v>=ms.sup)o.push(['ouro','🏆','Super meta do mês batida!']);else if(ms.bonus&&T.v>=ms.bonus)o.push(['ouro','🏆','Bônus do mês batido!']);else if(ms.meta&&T.v>=ms.meta)o.push(['ouro','🏆','Meta do mês batida!']);
   if(h.aberto&&h.md>0&&h.v>=h.md)o.push(['azul','🎯',`Bateu a meta do dia ${day.slice(8)}/${day.slice(5,7)}`]);
@@ -1677,7 +1715,7 @@ function canaisCard(keys,lojasV){const E=canalSoma('ecommerce',keys),F=S.admin&&
 function vVendas(){const l=curStore(),day=curDay(l);if(!temBase(l))return head('Vendas',lojaNome(l),l,day)+semBase(l);
   const int=S.per==='int',vmin=minVendas(l==='todas'?M.okTodas:[l]),keys=keysOf(int?refOf(l):day,S.per,vmin),T=per(l,keys,int);if(int)S.eqTxt=txtInt(keys);
   const sc=T.semC&&T.c25?' · só desde ago':'';
-  let o=head(`Vendas · ${esc(lojaNome(l))}`,`Comparação com o mesmo período de 2025 (mesmos dias da semana)${S.per==='int'?` · período ${S.eqTxt} (${keys.length} dias)`:''}`,l,day,perEq([['dia','Dia'],['7d','7 dias'],['mes','Mês'],['30d','30 dias'],['int','De/até']],vmin,refOf(l),keys));
+  let o=head(`Vendas · ${esc(lojaNome(l))}`,`Comparação com o mesmo período de 2025 (mesmos dias da semana)${keys.includes(day)?notaHoje(l,day):''}${S.per==='int'?` · período ${S.eqTxt} (${keys.length} dias)`:''}`,l,day,perEq([['dia','Dia'],['7d','7 dias'],['mes','Mês'],['30d','30 dias'],['int','De/até']],vmin,refOf(l),keys));
   const row=(lb,sub,a,b,fmt,dfmt)=>{const r=b?a/b-1:null;return`<tr><td data-l="">${lb}${sub?`<br><span class="note">${sub}</span>`:''}</td><td data-l="2025" class="num">${b?fmt(b):'—'}</td><td data-l="2026" class="p num ${gr(r)}">${fmt(a)}</td><td data-l="Var. %" class="p ${gr(r)}">${sg(r)}</td><td data-l="Var." class="${gr(r)}">${b?dfmt(a-b):'—'}</td></tr>`};
   const lin=(lb,sub,a,b,fmt,dfmt)=>{const r=b?a/b-1:null;return`<li><b class="dd">${lb}</b><b class="${gr(r)}">${fmt(a)}</b><span class="${gr(r)}">${sg(r)}</span><small>2025 ${b?fmt(b):'—'} · diferença <i class="${gr(r)}">${b?dfmt(a-b):'—'}</i>${sub?` · ${sub}`:''}</small></li>`};
   const cmp=[['Faturamento','',T.v,T.v25,v=>BRL.format(v),sgR],['Clientes','cupons + 1 por nota',T.n,T.c25,v=>NUM.format(v),d=>(d>=0?'+':'−')+NUM.format(Math.abs(d))],['Ticket médio','venda ÷ clientes',T.tk,T.tk25,v=>BRL2.format(v),d=>(d>=0?'+':'−')+BRL2.format(Math.abs(d))],['P.A.','peças por cupom',T.pa,T.pa25,v=>nf2(v),d=>(d>=0?'+':'−')+nf2(Math.abs(d))]];
@@ -1870,7 +1908,7 @@ function vAno(){const l=curStore(),day=curDay(l);if(!temBase(l))return head('Ano
   const segP=`<div class="seg" role="group" aria-label="Período do ano">${Object.entries(ANOP).map(([kk,[t]])=>`<button data-act="anop" data-id="${kk}" aria-pressed="${P===kk}">${t}</button>`).join('')}</div>`;
   const segK=`<div class="seg sm" role="group" aria-label="Indicador">${Object.entries(ANOIND).map(([kk,x])=>`<button data-act="anok" data-id="${kk}" aria-pressed="${K===kk}">${x.n==='Preço médio da peça'?'Preço da peça':x.n}</button>`).join('')}</div>`;
   const abas=(l==='todas'?[['geral','Geral'],['lojas','Lojas']]:[['lojas','Loja']]).concat(Object.keys(S.nuvem||{}).length?[['ecom','E-commerce']]:[],S.admin&&Object.keys(S.fabrica||{}).length?[['fab','Fábrica']]:[]),sub=abas.some(a=>a[0]===S.anoSub)?S.anoSub:abas[0][0],canal=sub==='ecom'||sub==='fab';
-  let o=head(`Ano de ${y} · ${canal?abas.find(a=>a[0]===sub)[1]:esc(lojaNome(l))}`,`${ANOP[P][0]==='Ano'?'Janeiro a '+fD(day):ANOP[P][0]+' de '+y}${sub==='lojas'?' · contra 2025 nos mesmos dias da semana':sub==='geral'?' · todos os canais; as lojas contra 2025':sub==='ecom'?' · loja virtual (Nuvemshop)':' · venda para fora do grupo, sem comparativo'}`,l,day);
+  let o=head(`Ano de ${y} · ${canal?abas.find(a=>a[0]===sub)[1]:esc(lojaNome(l))}`,`${ANOP[P][0]==='Ano'?'Janeiro a '+fD(day):ANOP[P][0]+' de '+y}${sub==='lojas'?' · contra 2025 nos mesmos dias da semana':sub==='geral'?' · todos os canais; as lojas contra 2025':sub==='ecom'?' · loja virtual (Nuvemshop)':' · venda para fora do grupo, sem comparativo'}${sub==='lojas'||sub==='geral'?notaHoje(l,day):''}`,l,day);
   if(abas.length>1)o+=`<nav class="subnav" aria-label="Partes do ano">${abas.map(([kk,t])=>`<button data-act="anosub" data-id="${kk}" aria-pressed="${sub===kk}">${t}</button>`).join('')}</nav>`;
   o+=`<div class="ano-ctrl">${segP}</div>`;
   if(canal){const rG=temBase('todas')?anoMes(anoDados('todas'),P):[];return o+(sub==='ecom'?anoEcom(day,P,rG):anoFab(day,P,rG))}
@@ -2635,7 +2673,7 @@ function vEse(){const l=curStore(),day=refOf(l);if(!temBase(l))return head('E se
   const leitura=`${cima.length?`Puxando para cima: <b class="green">${lista(cima)}</b>. `:''}${baixo.length?`Puxando para baixo: <b class="red">${lista(baixo)}</b>.`:''}${!cima.length&&!baixo.length?'Tudo praticamente igual a 2025.':''}`;
   const sl=(k,lb,v,mi,mx,id)=>`<label class="sl"><span class="slh"><b>${lb}</b><output id="o-${id}"></output></span><input type="range" id="es-${id}" min="${mi}" max="${mx}" step="1" value="${v}" aria-label="${lb}: crescimento sobre 2025 no resto do mês"><span class="hint" id="h-${id}"></span></label>`;
   const s=eseVal(B);
-  return`<div class="head"><div><h1>E se? · ${esc(lojaNome(l))}</h1><p>Tudo em crescimento sobre 2025, nos mesmos dias. Faltam ${P.nd} dias de loja em ${mn} depois de ${fD(day)}.</p></div></div>
+  return`<div class="head"><div><h1>E se? · ${esc(lojaNome(l))}</h1><p>Tudo em crescimento sobre 2025, nos mesmos dias${P.hj?` (hoje, até as ${hmSP(P.hj.at)})`:''}. Faltam ${P.nd} dias de loja em ${mn} depois de ${fD(day)}${P.hj?', mais o que resta de hoje':''}.</p></div></div>
   <section class="card"><div class="ch"><h3>Seu ritmo hoje</h3><span class="note">${mn} até ${fD(day)} · ${d} dias com venda · contra os mesmos dias de 2025</span></div>
   <div class="ese-hero"><div><span class="lb">Crescimento da venda</span><b class="${gr(B.gV)}">${sg(B.gV)}</b><span class="note">${BRL.format(T.v)} contra ${BRL.format(T.v25)}</span></div>
   <div><span class="lb">Últimos 7 dias</span><b class="${gr(B.g7)}">${sg(B.g7)}</b><span class="note">${B.g7==null||B.gV==null?'':B.g7>B.gV+.01?'↑ acelerando em relação ao mês':B.g7<B.gV-.01?'↓ perdendo força em relação ao mês':'no mesmo ritmo do mês'}</span></div></div>
@@ -2650,7 +2688,7 @@ function vEse(){const l=curStore(),day=refOf(l);if(!temBase(l))return head('E se
   <section class="card"><div class="ch"><h3>Mexa nas variáveis</h3><button class="btn sm" type="button" data-act="esezero">Voltar ao ritmo de hoje</button></div>
   <p class="sub">Cada alavanca é o crescimento sobre 2025 que a variável terá nos ${P.nd} dias que faltam, comparando com os mesmos dias de 2025 (inclusive o pico). Elas começam no crescimento de hoje.${B.temPA?' Mexer no P.A. leva o ticket junto, com o mesmo preço por peça; mexer no ticket muda o preço por peça.':''}</p>
   <div class="sls">${sl('c','Clientes',eseR(s.c),-40,60,'c')}${sl('t','Ticket médio',eseR(s.t),-40,60,'t')}${B.temPA?sl('a','P.A. · peças por cupom',eseR(s.a),-40,60,'a'):''}</div></section><div id="eseOut" class="sec"></div>`}
-function updEse(){const l=curStore(),out=$('#eseOut');if(!out)return;const z=eseCalc(l),{P,s}=z,ms=P.ms,v25m=z.v25m,mn=MESL[+P.m.slice(5)-1],nd=P.nd,pp=x=>(x>=0?'+':'−')+nf1(Math.abs(x*100))+' p.p.';
+function updEse(){const l=curStore(),out=$('#eseOut');if(!out)return;const z=eseCalc(l),{P,s}=z,ms=P.ms,v25m=z.v25m,mn=MESL[+P.m.slice(5)-1],nd=P.nf,pp=x=>(x>=0?'+':'−')+nf1(Math.abs(x*100))+' p.p.';
   const hoje=(g,x)=>Math.round((g||0)*100)===Math.round(x*100)?'igual a hoje':`hoje ${sg(g,0)}`;
   const oc=$('#o-c');if(oc){oc.textContent=sg(s.c,0);$('#h-c').textContent=`${hoje(z.gC,s.c)} · ${nf1(P.c25r/nd)} clientes por dia nos dias que faltam (2025) → ${nf1(z.cliS/nd)}`}
   const oa=$('#o-a');if(oa){oa.textContent=sg(s.a,0);$('#h-a').textContent=`${hoje(z.gA,s.a)} · ${nf2(z.pa25r)} nos dias que faltam (2025) → ${nf2(z.paS)} peças por cupom`}
@@ -2660,7 +2698,7 @@ function updEse(){const l=curStore(),out=$('#eseOut');if(!out)return;const z=ese
   const alvos=[['Superar 2025',v25m],['Meta',ms.meta],['Bônus',ms.bonus],['Super meta',ms.sup]].filter(a=>a[1]);
   const pede=a=>P.v25r?(a-P.T.v)/P.v25r-1:null;
   let o=`<div class="tiles">${tile(gr(z.g),'Crescimento do mês previsto',sg(z.g),Math.abs(dif)>.0005?`no ritmo de hoje: ${sg(z.gAtual)} · ${pp(dif)} com a simulação`:'no ritmo de hoje · mexa nas variáveis')}
-  ${tile(gr(gRest),'Resto do mês',sg(gRest),`${nd} dias · ${BRL.format(z.vrS/nd)} por dia (2025: ${BRL.format(P.v25r/nd)})`)}
+  ${tile(gr(gRest),'Resto do mês',sg(gRest),`${P.nd} dias${P.hj?' e o resto de hoje':''} · ${BRL.format(z.vrS/nd)} por dia (2025: ${BRL.format(P.v25r/nd)})`)}
   ${tile('','Faturamento previsto',BRL.format(z.total),`${mn} de 2025: ${BRL.format(v25m)}`)}
   ${ms.meta?tile(z.total>=ms.meta?'blue':'red',`Meta pede ${sg(ms.meta/v25m-1)}`,z.total>=ms.meta?'Bate':`Falta ${pp(pede(ms.meta)-gRest)}`,z.total>=ms.meta?`sobra ${BRL.format(z.total-ms.meta)}`:`o resto do mês precisa crescer ${sg(pede(ms.meta))} (${BRL.format((ms.meta-z.total)/nd)} a mais por dia)`):''}</div>`;
   o+=esePF(z,mn);
@@ -2684,16 +2722,16 @@ function updEse(){const l=curStore(),out=$('#eseOut');if(!out)return;const z=ese
   out.innerHTML=o;chartProj($('#cEse'),l,day,z.mult)}
 function bindEse(){['c','t','a'].forEach(k=>{const i=$('#es-'+k);if(i)i.oninput=()=>{if(k==='a'){const s0=eseVal(eseBase(curStore())),t1=((1+s0.t)*(1+i.value/100)/(1+s0.a)-1)*100,it=$('#es-t');S.ese.t=t1;if(it)it.value=Math.round(t1)}S.ese[k]=+i.value;updEse()}});updEse()}
 // presente (até hoje) x futuro (dias que faltam, com a simulação), semana a semana, com o pico de 2025
-function esePF(z,mn){const{P,T,F,s}=z,dP=T.dias||1,dF=F.dias||z.P.nd||1,dm=x=>x.slice(8)+'/'+x.slice(5,7),pr=(a,b)=>a&&b?a/b-1:null;
-  const L=[['Venda por dia',T.v25/dP,T.v/dP,P.v25r/dF,z.vrS/dF,BRL],['Clientes por dia',T.c25/dP,T.n/dP,P.c25r/dF,z.cliS/dF,{format:nf1}],['Ticket médio',T.tk25,T.tk,z.tk25r,z.tkS,BRL2],
+function esePF(z,mn){const{P,T,F,s}=z,dP=T.dias||1,dF=F.dias||z.P.nd||1,dR=dF+(P.hj?1-P.hj.p:0),dm=x=>x.slice(8)+'/'+x.slice(5,7),pr=(a,b)=>a&&b?a/b-1:null;
+  const L=[['Venda por dia',T.v25/dP,T.v/dP,P.v25r/dR,z.vrS/dR,BRL],['Clientes por dia',T.c25/dP,T.n/dP,P.c25r/dR,z.cliS/dR,{format:nf1}],['Ticket médio',T.tk25,T.tk,z.tk25r,z.tkS,BRL2],
     ...(z.temPA?[['P.A.',T.pa25,T.pa,z.pa25r,z.paS,{format:nf2}],['Preço da peça',T.tk25/T.pa25,T.tk/T.pa,z.pa25r?z.tk25r/z.pa25r:0,z.paS?z.tkS/z.paS:0,BRL2]]:[])];
-  const r=T.v25&&F.pd25?F.pd25/(T.v25/dP):null,pk=F.sem.reduce((a,w)=>!a||w.v25/w.dias>a.v25/a.dias?w:a,null);
+  const r=T.v25&&F.pd25?F.pd25/(T.v25i/dP):null,pk=F.sem.reduce((a,w)=>!a||w.v25/w.dias>a.v25/a.dias?w:a,null);
   const ler=r==null?'':r>1.05?`Em 2025 os dias que faltam venderam <b>${BRL.format(F.pd25)} por dia</b>, ${Math.round((r-1)*100)}% a mais que os dias até aqui: o mais forte de ${mn} ainda está pela frente${pk?`, com o pico na semana de ${dm(pk.de)} a ${dm(pk.ate)}`:''}. Por isso a previsão segue 2025 dia a dia, e não a média de hoje.`:r<.95?`Em 2025 os dias que faltam venderam ${BRL.format(F.pd25)} por dia, ${sg(r-1,0)} em relação aos dias até aqui: o mais forte de ${mn} já passou. A previsão segue 2025 dia a dia.`:`Em 2025 os dias que faltam venderam parecido com os dias até aqui (${BRL.format(F.pd25)} por dia).`;
   let o=`<section class="card"><div class="ch"><h3>Presente e futuro</h3><span class="note">hoje = até ${dm(z.day)} · faltam = ${dF} dias, com a sua simulação</span></div><p class="sub">${ler}</p>
   <table class="tbl tdia-t"><thead><tr><th>Variável</th><th>Até hoje · 2025</th><th>Até hoje · 2026</th><th>Cresce</th><th>Dias que faltam · 2025</th><th>Previsto 2026</th><th>Cresce</th></tr></thead><tbody>
   ${L.map(([n,a,b,c,d,f])=>`<tr><td data-l="Variável"><b>${n}</b></td><td data-l="Até hoje · 2025">${f.format(a)}</td><td data-l="Até hoje · 2026">${f.format(b)}</td><td data-l="Cresce" class="p ${gr(pr(b,a))}">${sg(pr(b,a))}</td><td data-l="Faltam · 2025">${f.format(c)}</td><td data-l="Previsto 2026">${f.format(d)}</td><td data-l="Cresce" class="p ${gr(pr(d,c))}"><b>${sg(pr(d,c))}</b></td></tr>`).join('')}</tbody></table>
   <ul class="tdia-m c3"><li class="cab"><span>Variável</span><span>Até hoje</span><span>Faltam</span></li>${L.map(([n,a,b,c,d,f])=>`<li><b class="dd">${n}</b><b class="${gr(pr(b,a))}">${sg(pr(b,a))}</b><span class="${gr(pr(d,c))}">${sg(pr(d,c))}</span><small>até hoje ${f.format(b)} (2025 ${f.format(a)}) · faltam ${f.format(d)} (2025 ${f.format(c)})</small></li>`).join('')}</ul>`;
-  if(F.sem.length){const tot=z.vrS||1;o+=`<h4 class="ese-h4">Semana a semana até o fim de ${mn}</h4><table class="tbl tdia-t"><thead><tr><th>Semana</th><th>Dias</th><th>2025</th><th>2025 por dia</th><th>Previsto 2026</th><th>Do que falta</th></tr></thead><tbody>
+  if(F.sem.length){const tot=z.vrS-(P.hj?P.hj.rv*z.f:0)||1;o+=`<h4 class="ese-h4">Semana a semana até o fim de ${mn}</h4><table class="tbl tdia-t"><thead><tr><th>Semana</th><th>Dias</th><th>2025</th><th>2025 por dia</th><th>Previsto 2026</th><th>Do que falta</th></tr></thead><tbody>
     ${F.sem.map(w=>`<tr class="${w===pk?'ese-pk':''}"><td data-l="Semana">${dm(w.de)}${w.ate!==w.de?' a '+dm(w.ate):''}${w===pk&&F.sem.length>1?' <b class="note">· pico</b>':''}</td><td data-l="Dias">${w.dias}</td><td data-l="2025">${BRL.format(w.v25)}</td><td data-l="2025 por dia">${BRL.format(w.v25/w.dias)}</td><td data-l="Previsto 2026"><b>${BRL.format(w.v25*z.f)}</b></td><td data-l="Do que falta">${nf1(w.v25*z.f/tot*100)}%</td></tr>`).join('')}</tbody></table>
     <ul class="tdia-m c3"><li class="cab"><span>Semana</span><span>Previsto</span><span>Do que falta</span></li>${F.sem.map(w=>`<li class="${w===pk?'ese-pk':''}"><b class="dd">${dm(w.de)}${w.ate!==w.de?' a '+dm(w.ate):''}${w===pk&&F.sem.length>1?' · pico':''}</b><b>${BRL.format(w.v25*z.f)}</b><span>${nf1(w.v25*z.f/tot*100)}%</span><small>2025: ${BRL.format(w.v25)} em ${w.dias} dias (${BRL.format(w.v25/w.dias)} por dia)</small></li>`).join('')}</ul>
     ${F.pico?`<p class="sub">Maior dia que falta: <b>${dm(F.pico.dia)}</b> · em 2025 vendeu ${BRL.format(F.pico.v25)}; com a simulação, ${BRL.format(F.pico.v25*z.f)}.</p>`:''}`}

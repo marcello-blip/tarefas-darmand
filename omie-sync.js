@@ -156,7 +156,7 @@ module.exports = function criaSync({ pool, grava, le, hojeSP, avisa, aoLer }) {
 
   // ---------- uma loja: busca, guarda e monta os documentos dos meses ----------
   // Corrida do dia: como foi o mesmo dia de 2025, minuto a minuto (uma busca por dia e por loja). Grava em hora25/<loja>:
-  //   { dia, ref, v, n, m: [[minuto do dia em Brasília, vendido até ali], ...] }  (blocos de 5 minutos)
+  //   { dia, ref, v, n, m: [[minuto do dia em Brasília, vendido até ali, cupons até ali], ...] }  (blocos de 5 minutos)
   // Dia de 2025 = mesmo dia da semana (364 dias antes), como na planilha; na véspera do Natal (22 a 24/12), a mesma data. Sem venda nesse dia, tenta o vizinho.
   // O minuto é o da entrada na Omie (horário de Brasília), para comparar com a mesma espera de hoje; se entrou muito depois, vale a hora do cupom.
   const minuto = h => { const m = /^(\d\d):(\d\d)/.exec(String(h || '')); return m ? +m[1] * 60 + +m[2] : null; };
@@ -170,9 +170,9 @@ module.exports = function criaSync({ pool, grava, le, hojeSP, avisa, aoLer }) {
       for (const d of cand) { l = []; const vistos = new Set();
         for (let i = 0; i < L.apps.length; i++) for (const c of await cupons(L, i, { dDtEmissaoDe: br(d), dDtEmissaoAte: br(d) }, comEntrada)) { if (String(c.k).toUpperCase() === 'S' || !(c.v > 0) || (c.f && vistos.has(c.f))) continue; if (c.f) vistos.add(c.f); l.push(c); }
         if (l.length) { ref = d; break; } }
-      const por = {}; let v = 0;
-      for (const c of l) { const e = minuto(c.h), g = c.di === c.d ? minuto(c.hi) : null, t = g != null && (e == null || (g >= e && g - e <= 150)) ? g : (e == null ? 18 * 60 : e + 60 * (L.fuso || 0) + 10), b = Math.min(1435, Math.ceil(t / 5) * 5); por[b] = (por[b] || 0) + c.v; }
-      const m = Object.keys(por).map(Number).sort((a, b) => a - b).map(b => [b, arred(v += por[b])]);
+      const por = {}, cup = {}; let v = 0, nc = 0;
+      for (const c of l) { const e = minuto(c.h), g = c.di === c.d ? minuto(c.hi) : null, t = g != null && (e == null || (g >= e && g - e <= 150)) ? g : (e == null ? 18 * 60 : e + 60 * (L.fuso || 0) + 10), b = Math.min(1435, Math.ceil(t / 5) * 5); por[b] = (por[b] || 0) + c.v; cup[b] = (cup[b] || 0) + 1; }
+      const m = Object.keys(por).map(Number).sort((a, b) => a - b).map(b => [b, arred(v += por[b]), nc += cup[b]]);
       await grava('hora25', L.id, { loja: L.id, dia: hoje, ref, v: arred(v), n: l.length, m });
       await cgrava(k, { dia: hoje, ok: true });
     } catch (e) { await cgrava(k, { dia: hoje, falhas: ((ja && ja.dia === hoje && ja.falhas) || 0) + 1 }); return `corrida do dia: 2025 não carregou (${String(e.message || e).slice(0, 160)})`; }

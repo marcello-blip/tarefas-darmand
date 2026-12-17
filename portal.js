@@ -11,6 +11,7 @@ const path = require('path');
 const COLS = new Set(['lojas', 'vendas', 'analise', 'base', 'ano', 'metas', 'ecommerce', 'fabrica', 'nuvem', 'estoque', 'mov', 'gerentes', 'recados', 'leituras', 'perfis', 'equipe', 'comissao', 'hora25']);
 const UPSERT = `INSERT INTO docs(col,id,data) VALUES($1,$2,$3) ON CONFLICT (col,id) DO UPDATE SET data=EXCLUDED.data, version=docs.version+1, updated_at=now()`;
 
+const { parte, minSP, diaSP } = require('./corrida');
 module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin, dominio, iguais, agenda, hojeSP, avisos }) {
   // os dados das lojas (tabela docs) ficam no banco próprio; "origem" é de onde vem a cópia única do portal antigo: { ids(col), doc(col, id), usuarios() }
   const dpool = pool;
@@ -396,11 +397,11 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
   // ---------- resumo para o Início (minha loja no mês, lojas abaixo do ritmo, comunicados sem ciente) ----------
   // vendas do mês mais recente, loja a loja (Início e aviso de vendas atualizadas). pode(id) diz quais lojas entram.
   async function vendasDoMes(pode) {
-    const [lojas, vendas, metas, ger, bases] = await Promise.all(['lojas', 'vendas', 'metas', 'gerentes', 'base'].map(c => leCol(c)));
+    const [lojas, vendas, metas, ger, bases, horas] = await Promise.all(['lojas', 'vendas', 'metas', 'gerentes', 'base', 'hora25'].map(c => leCol(c)));
     const meses = vendas.map(v => v.data && v.data.mes).filter(Boolean).sort(), mes = meses[meses.length - 1] || null;
     const soma = o => Object.values(o || {}).reduce((s, x) => s + (typeof x === 'number' ? x : (x && x.v) || 0), 0);
     const gerDe = id => ger.filter(g => g.data && g.data.loja === id && (g.data.papel || 'gerente') === 'gerente').map(g => g.id);
-    const linhas = [];
+    const hoje = hojeSP(), linhas = [];
     for (const l of lojas.sort((a, b) => ((a.data.ordem || 99) - (b.data.ordem || 99)))) {
       if (!pode(l.id)) continue;
       const v = vendas.find(x => x.id === `${l.id}_${mes}`), m = metas.find(x => x.id === `${l.id}_${mes}`), b = bases.find(x => x.id === `${l.id}_${mes}`);
@@ -410,9 +411,12 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
       // ritmo: o que a meta diária pedia até o último dia com venda (as metas diárias repartem a meta do mês, mesmo quando a planilha soma outro valor)
       const md = (m && m.data.metaDias) || {}, smd = Object.values(md).reduce((t, x) => t + (+x || 0), 0), f = smd > 0 && meta ? meta / smd : 1;
       const esperado = m && ult ? Object.entries(md).filter(([d]) => d <= ult).reduce((t, [, x]) => t + (+x || 0), 0) * f : 0;
+      // hoje ainda está aberto: 2025 conta só até a hora da última leitura da Omie, como nas telas do portal
+      const h = horas.find(x => x.id === l.id), at = +v.data.atualizadoEm || 0, aberto = ult && `${mes}-${ult}` === hoje && h && h.data.dia === hoje && at && diaSP(at) === hoje;
+      const p = aberto ? parte(h.data, minSP(at)) : null, fr = p == null ? 1 : p;
       // 2025 nos mesmos dias (planilha META): base do crescimento
-      const v25 = b && ult ? Object.entries(b.data.dias || {}).filter(([d]) => d <= ult && ((v.data.dias[d] || {}).v || 0) > 0).reduce((t, [, x]) => t + (+x.v25 || 0), 0) : 0;
-      linhas.push({ id: l.id, nome: l.data.nome || l.id, vendido, meta, esperado, v25, ultimoDia: ult ? { dia: `${mes}-${ult}`, v: v.data.dias[ult].v || 0, meta: m ? (+md[ult] || 0) * f : 0 } : null, gerentes: gerDe(l.id) });
+      const v25 = b && ult ? Object.entries(b.data.dias || {}).filter(([d]) => d <= ult && ((v.data.dias[d] || {}).v || 0) > 0).reduce((t, [d, x]) => t + (+x.v25 || 0) * (d === ult ? fr : 1), 0) : 0;
+      linhas.push({ id: l.id, nome: l.data.nome || l.id, vendido, meta, esperado, v25, ultimoDia: ult ? { ...(p == null ? {} : { ate: at }), dia: `${mes}-${ult}`, v: v.data.dias[ult].v || 0, meta: m ? (+md[ult] || 0) * f : 0 } : null, gerentes: gerDe(l.id) });
     }
     return { mes, linhas };
   }
@@ -458,9 +462,10 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
     const pc = x => (x >= 0 ? '+' : '−') + Math.abs(x * 100).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%';
     const v = linhas.reduce((t, l) => t + l.vendido, 0), v25 = linhas.reduce((t, l) => t + (l.v25 || 0), 0);
     const ult = linhas.map(l => l.ultimoDia && l.ultimoDia.dia).filter(Boolean).sort().pop();
+    const at = Math.max(0, ...linhas.map(l => (l.ultimoDia && l.ultimoDia.dia === ult && l.ultimoDia.ate) || 0)), hm = at ? new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }).format(at) : '';
     if (!linhas.length) return 'Sem vendas do mês no painel.';
     const cr = linhas.filter(l => l.v25).map(l => ({ nome: l.nome, g: l.vendido / l.v25 - 1 })).sort((a, b) => b.g - a.g);
-    return `Grupo R$ ${Math.round(v).toLocaleString('pt-BR')} no mês${v25 ? ` · ${pc(v / v25 - 1)} sobre 2025` : ''}${ult ? ` · vendas até ${ult.slice(8)}/${ult.slice(5, 7)}` : ''}.`
+    return `Grupo R$ ${Math.round(v).toLocaleString('pt-BR')} no mês${v25 ? ` · ${pc(v / v25 - 1)} sobre 2025` : ''}${ult ? ` · vendas até ${ult.slice(8)}/${ult.slice(5, 7)}${hm ? `, ${hm}` : ''}` : ''}.`
       + (cr.length > 1 ? ` Melhor: ${cr[0].nome} ${pc(cr[0].g)}. Pior: ${cr[cr.length - 1].nome} ${pc(cr[cr.length - 1].g)}.` : '');
   }
   async function avisaVendas(b = {}) {

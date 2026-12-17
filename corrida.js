@@ -72,3 +72,4 @@ module.exports = function criaCorrida({ dpool, pool, leCol, avisos, acesso, hoje
   return { confere, ordem };
 };
 module.exports.classifica = classifica;
+Object.assign(module.exports, { parte, minSP, diaSP });
