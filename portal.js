@@ -1,4 +1,4 @@
-// Módulos do Portal do Gerente (vendas, metas, produto, equipe de vendas, comunicados) dentro da Gestão DARMAND.
+// Módulos do Portal do Gerente (vendas, metas, produto, equipe de vendas, comunicados) dentro do DARMAND OS.
 // - Dados: tabela docs (coleção + id + JSON), no mesmo formato do portal antigo. A tarefa diária grava por /api/ingest (token INGEST_TOKEN).
 //   Mudança do portal antigo: com o INGEST_TOKEN igual ao do portal, na primeira subida tudo é copiado de lá para o banco próprio (uma vez só).
 // - Página: portal/painel-lojas.html, aberta dentro da Gestão (em /painel); public/portal-shim.js liga a página às rotas /papi.

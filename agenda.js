@@ -92,7 +92,7 @@ module.exports = function criaAgenda({ pool, clientId, clientSecret, segredo, do
       `Início: ${br(fmt(t.inicio))} · Prazo: ${br(fmt(t.prazo))}`,
       t.descricao ? '\n' + String(t.descricao).slice(0, 2000) : null,
       appUrl ? `\nAbrir no sistema: ${appUrl}` : null,
-      '\n(Evento criado pelo sistema de Tarefas DARMAND. Para mudar datas ou situação, altere pelo sistema.)',
+      '\n(Evento criado pelo DARMAND OS. Para mudar datas ou situação, altere pelo sistema.)',
     ].filter(Boolean);
     const e = {
       summary: (feita ? '✅ ' : '📌 ') + t.titulo,
@@ -103,7 +103,7 @@ module.exports = function criaAgenda({ pool, clientId, clientSecret, segredo, do
     };
     const cor = feita ? '8' : t.prioridade === 4 ? '11' : t.prioridade === 3 ? '6' : null; // grafite, vermelho, laranja
     if (cor) e.colorId = cor;
-    if (appUrl && /^https?:\/\//.test(appUrl)) e.source = { title: 'Tarefas DARMAND', url: appUrl };
+    if (appUrl && /^https?:\/\//.test(appUrl)) e.source = { title: 'DARMAND OS', url: appUrl };
     return e;
   }
 
@@ -189,7 +189,7 @@ module.exports = function criaAgenda({ pool, clientId, clientSecret, segredo, do
       attendees: r.convidados.map(e => ({ email: e })),
       reminders: { useDefault: true },
     };
-    if (r.descricao) corpo.description = r.descricao + (appUrl ? `\n\n(Criada pelo sistema de Tarefas DARMAND: ${appUrl})` : '');
+    if (r.descricao) corpo.description = r.descricao + (appUrl ? `\n\n(Criada pelo DARMAND OS: ${appUrl})` : '');
     if (r.local) corpo.location = r.local;
     if (r.meet) corpo.conferenceData = { createRequest: { requestId: crypto.randomUUID(), conferenceSolutionKey: { type: 'hangoutsMeet' } } };
     const q = `conferenceDataVersion=1&sendUpdates=${r.convidados.length ? 'all' : 'none'}`;

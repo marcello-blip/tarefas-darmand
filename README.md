@@ -1,4 +1,4 @@
-# Tarefas e Prazos · DARMAND
+# DARMAND OS
 
 Gestão de tarefas, controle de equipe e prazos, no Railway. É um sistema **separado** do Portal do Gerente: tem pasta, repositório, serviço e banco próprios.
 
@@ -95,7 +95,7 @@ Para conferir qual versão está no ar: `GET /healthz`.
 | `agenda.js` | Google Agenda: conexão de cada pessoa e sincronização das tarefas com a agenda principal |
 | `ia.js` | Narrar: instruções e formato da resposta da IA (modelo `claude-opus-5-5`) |
 | `public/app.html` | a tela do sistema |
-| `public/login.html` | tela de entrada |
+| `public/login.html` | tela de entrada (quem já entrou volta sozinho pela conta Google; o login dura 90 dias e se renova a cada dia de uso) |
 | `public/marca/` | logo e ícones DARMAND |
 | `ferramentas/dev.js` | modo de teste no computador |
 

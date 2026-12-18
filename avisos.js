@@ -179,7 +179,7 @@ module.exports = function criaAvisos({ app, express, pool, auth, agenda, appUrl,
     res.json({ prefs: lePrefs({ prefs: JSON.stringify(o) }) });
   });
   app.post('/api/push/teste', auth, async (req, res) => {
-    const r = await manda(req.email, { titulo: 'Funcionou! 🔔', corpo: 'É assim que os avisos da Gestão DARMAND vão chegar neste aparelho.', url: '/', tag: 'teste' });
+    const r = await manda(req.email, { titulo: 'Funcionou! 🔔', corpo: 'É assim que os avisos do DARMAND OS vão chegar neste aparelho.', url: '/', tag: 'teste' });
     if (!r.aparelhos) return res.status(400).json({ erro: 'Nenhum aparelho seu está com as notificações ativadas.' });
     if (!r.ok) return res.status(502).json({ erro: 'O aviso não saiu. Desative e ative de novo as notificações neste aparelho.' });
     res.json(r);

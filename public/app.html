@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Gestão DARMAND</title>
+<title>DARMAND OS</title>
 <link rel="icon" type="image/png" href="/marca/icone-64.png">
 <link rel="apple-touch-icon" href="/marca/icone-180.png">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="DARMAND">
+<meta name="apple-mobile-web-app-title" content="DARMAND OS">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#9d162e">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1146,7 +1146,7 @@ function desenhaCasca() {
   const aprovar = S.tarefas.filter(t => t.status === 'aguardando' && podeAprovar(t) && t.responsavel !== S.me.email).length;
   const selo = id => { const n = id === 'pessoas' ? naoLidos : id === 'tarefas' ? aprovar : 0; return n ? `<span class="bdg" title="${id === 'pessoas' ? 'comunicados sem ciente' : 'tarefas para aprovar'}">${n}</span>` : ''; };
   const bt = x => `<button class="mod ${x.id === m.id ? 'ativo' : ''}" data-mod="${x.id}" ${x.id === m.id ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${ICO[x.id]}</svg>${x.nome}${selo(x.id)}</button>`;
-  $('#rail').innerHTML = '<div class="marca" title="Gestão DARMAND"><i></i></div>' + ms.filter(x => !x.fim).map(bt).join('') + '<div class="esp"></div>' + ms.filter(x => x.fim).map(bt).join('');
+  $('#rail').innerHTML = '<div class="marca" title="DARMAND OS"><i></i></div>' + ms.filter(x => !x.fim).map(bt).join('') + '<div class="esp"></div>' + ms.filter(x => x.fim).map(bt).join('');
   // celular: 4 módulos na barra de baixo e o resto em "Mais"
   const ordemCel = celBarra(ms), resto = ms.filter(x => !ordemCel.includes(x.id));
   $('#barra').style.gridTemplateColumns = `repeat(${ordemCel.length + (resto.length ? 1 : 0)}, minmax(0, 1fr))`;
@@ -1162,7 +1162,7 @@ function desenhaCasca() {
     lb.innerHTML = p.lojas.length ? `Loja <select id="selLoja" aria-label="Loja">${p.lojas.map(l => `<option value="${esc(l.id)}" ${l.id === p.loja ? 'selected' : ''}>${esc(l.nome)}</option>`).join('')}</select>` : `Loja <b>${esc(p.lojaNome)}</b>`;
   } else lb.classList.add('oculto');
   $('#btnEu').innerHTML = avatar(S.me.email);
-  document.title = m.nome + ' · Gestão DARMAND';
+  document.title = m.nome + ' · DARMAND OS';
 }
 // módulos do portal: a página antiga abre num quadro, já na tela pedida
 function mostraPortal() {
@@ -2776,7 +2776,7 @@ $('#btnEu').onclick = e => { e.stopPropagation(); const p = $('#popEu'), ag = S.
   p.innerHTML = `<div>${esc(S.me.nome)}<br>${esc(S.me.email)}${S.me.gestor ? '<br><b>Gestor</b>' : ''}</div>${temaHtml}<button id="avisosBt">🔔 Avisos e aplicativo no celular</button><hr style="border:0;border-top:1px solid var(--line);margin:4px 0">${agHtml}<button id="sair">Sair</button>`;
   $('#avisosBt').onclick = () => { p.classList.add('oculto'); janelaAvisos(); };
   p.querySelectorAll('[data-tema-op]').forEach(b => b.onclick = ev => { ev.stopPropagation(); aplicaTema(b.dataset.temaOp); salvaPref('tema', b.dataset.temaOp); p.querySelectorAll('[data-tema-op]').forEach(x => x.classList.toggle('ativo', x === b)); });
-  p.classList.toggle('oculto'); $('#sair').onclick = async () => { await fetch('/api/logout', { method: 'POST' }); location.href = '/login'; };
+  p.classList.toggle('oculto'); $('#sair').onclick = async () => { await fetch('/api/logout', { method: 'POST' }); location.href = '/login?saiu=1'; };
   const con = $('#agCon'); if (con) con.onclick = () => { location.href = '/api/google/conectar'; };
   const sinc = $('#agSinc'); if (sinc) sinc.onclick = async () => { sinc.disabled = true; sinc.textContent = 'Sincronizando…'; try { const r = await api('POST', '/api/google/sincronizar'); toast(`Agenda atualizada (${r.tarefas} ${r.tarefas === 1 ? 'tarefa conferida' : 'tarefas conferidas'}).`); await recarrega(); } catch (er) { toast(er.message, true); } p.classList.add('oculto'); };
   const desc = $('#agDesc'); if (desc) desc.onclick = async () => {

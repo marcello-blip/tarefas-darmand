@@ -1,4 +1,4 @@
-// Gestão de Tarefas DARMAND — servidor para o Railway
+// DARMAND OS (tarefas, prazos e o portal das lojas) — servidor para o Railway
 // - Login com Google (Google Identity Services): só contas do Google Workspace do domínio permitido.
 //   Gestores fixos vêm de ADMIN_EMAILS; outros podem ser promovidos na tela Equipe.
 // - Banco: Postgres, com tabelas próprias (pessoas, projetos, tarefas, comentarios). Não usa o banco do Portal do Gerente.
@@ -18,7 +18,7 @@ const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || '';
 const ALLOWED_DOMAIN = (process.env.ALLOWED_DOMAIN || 'darmand.com.br').toLowerCase();
 const ADMIN_EMAILS = (process.env.ADMIN_EMAILS || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
 const SESSION_SECRET = process.env.SESSION_SECRET || '';
-const SESSION_DAYS = 14;
+const SESSION_DAYS = 90; // quem usa não sai: a cada dia de uso a validade volta para 90 dias
 const NO_RAILWAY = !!(process.env.RAILWAY_ENVIRONMENT || process.env.RAILWAY_PROJECT_ID);
 // modo de teste no computador: banco em memória e entrada sem Google. Nunca liga dentro do Railway.
 const DEV = process.env.DEV_LOGIN === '1' && !NO_RAILWAY;
@@ -237,9 +237,10 @@ async function abreSessao(req, res, email, nome, foto) {
   if (r.rows[0] && !r.rows[0].ativo && !isAdminFixo(email)) return false;
   if (r.rows[0]) await pool.query('UPDATE pessoas SET nome=$2, foto=$3, ultimo_acesso=now() WHERE email=$1', [email, nome || email, foto || '']);
   else await pool.query('INSERT INTO pessoas (email, nome, foto, papel, ultimo_acesso) VALUES ($1,$2,$3,$4,now())', [email, nome || email, foto || '', isAdminFixo(email) ? 'gestor' : 'membro']);
-  res.cookie('sessao', assina({ email, exp: Date.now() + SESSION_DAYS * 864e5 }), { httpOnly: true, secure: req.secure, sameSite: 'lax', maxAge: SESSION_DAYS * 864e5 });
+  poeSessao(req, res, email);
   return true;
 }
+function poeSessao(req, res, email) { res.cookie('sessao', assina({ email, exp: Date.now() + SESSION_DAYS * 864e5 }), { httpOnly: true, secure: req.secure, sameSite: 'lax', maxAge: SESSION_DAYS * 864e5 }); }
 app.get('/login', (req, res) => {
   const html = fs.readFileSync(path.join(__dirname, 'public', 'login.html'), 'utf8')
     .replace('__GOOGLE_CLIENT_ID__', GOOGLE_CLIENT_ID).replaceAll('__DOMINIO__', ALLOWED_DOMAIN).replace('__DEV__', DEV ? '1' : '');
@@ -279,6 +280,8 @@ async function auth(req, res, next) {
   const p = r.rows[0];
   if (!p || (!p.ativo && !isAdminFixo(p.email))) { res.clearCookie('sessao'); return nega(); }
   req.email = p.email; req.pessoa = p; req.gestor = isAdminFixo(p.email) || p.papel === 'gestor';
+  // renova a validade (no máximo uma vez por dia): quem usa o sistema continua conectado, também no celular
+  if (s.exp - Date.now() < (SESSION_DAYS - 1) * 864e5) poeSessao(req, res, s.email);
   next();
 }
 const soGestor = (req, res, next) => req.gestor ? next() : res.status(403).json({ erro: 'Só gestores podem fazer isso.' });

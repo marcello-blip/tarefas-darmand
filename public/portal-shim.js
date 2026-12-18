@@ -1,4 +1,4 @@
-// Camada de compatibilidade (Gestão DARMAND, rotas /papi): a página do portal foi escrita para o banco do artifact (window.claude.use('db'|'user')).
+// Camada de compatibilidade (DARMAND OS, rotas /papi): a página do portal foi escrita para o banco do artifact (window.claude.use('db'|'user')).
 // Aqui a mesma interface fala com a API do servidor (Postgres + login Google).
 (function () {
   const api = async (url, opt) => {
@@ -67,5 +67,5 @@
   };
   window.claude = { use: async n => n === 'db' ? db : n === 'user' ? user : null };
   window.portalApi = api; window.portalRecarrega = c => carrega(c); window.portalConfere = confere;
-  window.portalSair = async () => { try { await fetch('/api/logout', { method: 'POST' }) } catch (e) {} location.href = '/login' };
+  window.portalSair = async () => { try { await fetch('/api/logout', { method: 'POST' }) } catch (e) {} (window.top || window).location.href = '/login?saiu=1' };
 })();

@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Tarefas DARMAND · Entrar</title>
+<title>DARMAND OS · Entrar</title>
 <link rel="icon" type="image/png" href="/marca/icone-64.png">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="DARMAND">
+<meta name="apple-mobile-web-app-title" content="DARMAND OS">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="apple-touch-icon" href="/marca/icone-180.png">
 <meta name="theme-color" content="#9d162e">
@@ -56,7 +56,7 @@ body::before{content:'';position:fixed;inset:-10%;z-index:-1;pointer-events:none
 <body>
 <main class="card">
   <div class="marca"><img class="logo-claro" src="/marca/logo-cor.png" alt="DARMAND Moda Masculina" width="457" height="205"><img class="logo-escuro" src="/marca/logo-branco.png" alt="DARMAND Moda Masculina" width="457" height="205"></div>
-  <h1>Tarefas e Prazos</h1>
+  <h1>DARMAND OS</h1>
   <p>Entre com a sua conta Google da empresa (@__DOMINIO__).</p>
   <div id="g"></div>
   <div id="erro" role="alert"></div>
@@ -77,8 +77,11 @@ async function entrar(r){
   catch(err){e.textContent='Sem conexão com o servidor.'}}
 window.onload=()=>{
   if(!window.google){if(!DEV)document.getElementById('erro').textContent='Não foi possível carregar o login do Google.';return}
-  google.accounts.id.initialize({client_id:'__GOOGLE_CLIENT_ID__',callback:entrar,hd:'__DOMINIO__',ux_mode:'popup'});
+  // quem já entrou antes volta sozinho (o Google lembra a conta), menos logo depois de clicar em Sair
+  const saiu=new URLSearchParams(location.search).has('saiu');
+  google.accounts.id.initialize({client_id:'__GOOGLE_CLIENT_ID__',callback:entrar,hd:'__DOMINIO__',ux_mode:'popup',auto_select:!saiu,itp_support:true,use_fedcm_for_prompt:true});
   google.accounts.id.renderButton(document.getElementById('g'),{theme:'outline',size:'large',text:'signin_with',shape:'pill',locale:'pt-BR'});
+  if(saiu)google.accounts.id.disableAutoSelect();else google.accounts.id.prompt();
 };
 </script>
 </body>

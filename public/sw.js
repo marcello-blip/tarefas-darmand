@@ -1,4 +1,4 @@
-// Receptor das notificações da Gestão DARMAND (roda em segundo plano no navegador ou no aplicativo instalado).
+// Receptor das notificações do DARMAND OS (roda em segundo plano no navegador ou no aplicativo instalado).
 // Só cuida de avisos: não guarda páginas nem dados.
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
@@ -6,7 +6,7 @@ self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { corpo: e.data ? e.data.text() : '' }; }
-  e.waitUntil(self.registration.showNotification(d.titulo || 'Gestão DARMAND', {
+  e.waitUntil(self.registration.showNotification(d.titulo || 'DARMAND OS', {
     body: d.corpo || '', icon: '/marca/icone-192.png', badge: '/marca/icone-64.png',
     tag: d.tag || undefined, renotify: !!d.tag, data: { url: d.url || '/' },
   }));
