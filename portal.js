@@ -30,7 +30,7 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
     // tarefa que nasceu de um comunicado: origem = 'recado:<id do comunicado>'
     try { await pool.query('ALTER TABLE tarefas ADD COLUMN IF NOT EXISTS origem text'); } catch (e) { if (process.env.DATABASE_URL !== 'memoria') throw e; }
     // níveis de acesso: nível, módulos marcados (vazio = padrão do nível) e "todas as lojas" para quem só consulta
-    for (const c of ['nivel', 'acesso_modulos', 'acesso_lojas']) { try { await pool.query(`ALTER TABLE pessoas ADD COLUMN IF NOT EXISTS ${c} text`); } catch (e) { if (process.env.DATABASE_URL !== 'memoria') throw e; } }
+    for (const c of ['nivel', 'acesso_modulos', 'acesso_lojas', 'acesso_ecom']) { try { await pool.query(`ALTER TABLE pessoas ADD COLUMN IF NOT EXISTS ${c} text`); } catch (e) { if (process.env.DATABASE_URL !== 'memoria') throw e; } }
     await sync.init(); sync.agenda(); // vendas direto da Omie (só roda com as chaves cadastradas e a agenda ligada)
   }
 
@@ -108,7 +108,10 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
     const diretoria = nivel === 'admin' || nivel === 'diretoria';
     // telas da página do portal que a pessoa pode abrir ("time" = contexto dos vendedores: só diretoria e o gerente da loja)
     const vistas = modulos.flatMap(m => VISTAS[m]).concat(modulos.includes('pessoas') && (diretoria || nivel === 'gerente') ? ['time'] : []);
-    return { nivel, admin: nivel === 'admin', diretoria, modulos, lojas, vistas };
+    // e-commerce: só o administrador geral e quem ele aprovou (acesso_ecom = 'ok'); 'pedido|<quando>' e 'recusado|<quando>' guardam o pedido
+    const [ecom, ecomEm] = nivel === 'admin' ? ['ok', null] : String(p.acesso_ecom || '').split('|');
+    const ecomOk = nivel === 'admin' || (ecom === 'ok' && modulos.includes('vendas'));
+    return { nivel, admin: nivel === 'admin', diretoria, modulos, lojas, vistas, ecom: ecom || null, ecomEm: +ecomEm || null, ecomOk };
   }
   async function acesso(p) {
     if (typeof p === 'string') p = (await pool.query('SELECT * FROM pessoas WHERE email=$1', [p])).rows[0] || { email: p };
@@ -186,13 +189,27 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
 
   // ---------- API usada pela página (pelo shim) ----------
   app.get('/papi/me', pauth, (req, res) => res.json({ id: req.email, email: req.email, admin: req.admin, vinculo: req.vinc, nivel: req.acesso.nivel }));
-  app.get('/papi/me/perfil', pauth, async (req, res) => res.json({ id: req.email, name: req.pessoa.nome || req.email, avatarUrl: req.pessoa.foto || '', canEdit: req.admin, verTodas: req.lojas === 'todas', lojas: req.lojas, vistas: req.acesso.vistas, nivel: req.acesso.nivel }));
+  app.get('/papi/me/perfil', pauth, async (req, res) => res.json({ id: req.email, name: req.pessoa.nome || req.email, avatarUrl: req.pessoa.foto || '', canEdit: req.admin, verTodas: req.lojas === 'todas', lojas: req.lojas, vistas: req.acesso.vistas, nivel: req.acesso.nivel, ecom: req.acesso.ecom, ecomEm: req.acesso.ecomEm, ecomOk: req.acesso.ecomOk }));
+  // pedido para ver o e-commerce: fica guardado e avisa os administradores no celular (uma vez por dia por pessoa)
+  app.post('/papi/ecom/pedido', pauth, async (req, res) => {
+    const a = req.acesso; if (a.ecomOk) return res.json({ ecom: 'ok' });
+    if (!a.modulos.includes('vendas')) return res.status(403).json({ erro: 'sem permissão' });
+    const novo = !(a.ecom === 'pedido' && a.ecomEm && Date.now() - a.ecomEm < 864e5);
+    if (novo) await pool.query('UPDATE pessoas SET acesso_ecom=$2 WHERE email=$1', [req.email, 'pedido|' + Date.now()]);
+    if (novo && avisos) {
+      const nome = req.pessoa.nome || req.email, adms = (await pool.query('SELECT email, nivel FROM pessoas WHERE ativo = true')).rows.filter(p => isAdmin(p.email) || p.nivel === 'admin');
+      for (const p of adms) await avisos.avisa(p.email, 'pedidos', { titulo: 'Pedido de acesso ao e-commerce', corpo: `${nome} pediu para ver o E-commerce. Aprove ou recuse em Admin → Pessoas e acessos.`, url: '/', tag: 'ecom-' + req.email });
+    }
+    res.json({ ecom: 'pedido' });
+  });
   // leitura: a diretoria lê tudo; quem tem loja lê os totais de todas (comparação) e o detalhe só da sua; os demais, nada
   app.get('/papi/col/:col', pauth, async (req, res) => {
     const col = req.params.col; if (!COLS.has(col)) return res.status(404).json({ erro: 'coleção' });
     if (!req.admin && !req.vinc && col !== 'gerentes') return res.json({ docs: [], versao: 0 });
     // receita da fábrica (venda PJ, fora das lojas): só diretoria e administrador; gerente nem recebe
     if (col === 'fabrica' && !req.admin) return res.json({ docs: [], versao: 0 });
+    // e-commerce (Nuvemshop e NF-e do site): só quem o administrador aprovou
+    if ((col === 'ecommerce' || col === 'nuvem') && !req.acesso.ecomOk) return res.json({ docs: [], versao: 0 });
     if (col === 'comissao' && !req.modulos.includes('comissao')) return res.json({ docs: [], versao: 0 });
     const so = soComissao(req); if (so && !CORTE_COM[col] && col !== 'gerentes') return res.json({ docs: [], versao: 0 });
     const restrito = !req.admin && req.lojas !== 'todas', minha = id => req.lojas !== 'todas' && req.lojas.includes(String(id).split('_')[0]);
@@ -369,8 +386,17 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
       pessoas: ps.rows.map(p => {
         const v = vinc.get(p.email) || null, a = calcula(p, v);
         return { email: p.email, nome: p.nome, foto: p.foto || '', cargo: p.cargo || '', area: p.area || '', ativo: p.ativo, fixo: isAdmin(p.email), gestor: isAdmin(p.email) || p.papel === 'gestor',
-          ultimoAcesso: p.ultimo_acesso ? new Date(p.ultimo_acesso).getTime() : null, avisos: comAviso.get(p.email) || 0, nivel: a.nivel, modulos: a.modulos, loja: a.lojas === 'todas' ? 'todas' : (a.lojas[0] || null), lojas: a.lojas === 'todas' ? 'todas' : a.lojas };
+          ultimoAcesso: p.ultimo_acesso ? new Date(p.ultimo_acesso).getTime() : null, avisos: comAviso.get(p.email) || 0, ecom: a.ecom, ecomEm: a.ecomEm, nivel: a.nivel, modulos: a.modulos, loja: a.lojas === 'todas' ? 'todas' : (a.lojas[0] || null), lojas: a.lojas === 'todas' ? 'todas' : a.lojas };
       }) });
+  });
+  // aprova ou recusa o e-commerce de uma pessoa (ok = true: vê; false: não vê; se havia pedido, fica "recusado")
+  app.put('/api/acessos/:email/ecom', pauth, soGeral, express.json({ limit: '1kb' }), async (req, res) => {
+    const email = String(req.params.email).toLowerCase(), p = (await pool.query('SELECT * FROM pessoas WHERE email=$1', [email])).rows[0];
+    if (!p) return res.status(404).json({ erro: 'Pessoa não encontrada.' });
+    if (isAdmin(email)) return res.status(400).json({ erro: 'O administrador fixo sempre vê o e-commerce.' });
+    const ok = !!(req.body && req.body.ok), antes = String(p.acesso_ecom || '').split('|')[0];
+    await pool.query('UPDATE pessoas SET acesso_ecom=$2 WHERE email=$1', [email, ok ? 'ok' : antes === 'pedido' ? 'recusado|' + Date.now() : null]);
+    res.json({ ok: true });
   });
   app.put('/api/acessos/:email', pauth, soGeral, express.json({ limit: '10kb' }), async (req, res) => {
     const email = String(req.params.email).toLowerCase(), b = req.body || {}, erro = m => res.status(400).json({ erro: m });
