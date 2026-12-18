@@ -131,7 +131,7 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
     vendas: d => ({ loja: d.loja, mes: d.mes, atualizadoEm: d.atualizadoEm, dias: Object.fromEntries(Object.entries(d.dias || {}).map(([k, x]) => [k, { v: x.v }])) }),
     base: d => ({ loja: d.loja, mes: d.mes, dias: {} }),
     analise: d => ({ loja: d.loja, mes: d.mes, resumida: true, vendedores: d.vendedores || {}, dias: Object.fromEntries(Object.entries(d.dias || {}).map(([k, x]) => [k, { vend: Object.fromEntries(Object.entries(x.vend || {}).map(([i, w]) => [i, [w[0]]])) }])) }),
-    comissao: d => ({ loja: d.loja, pessoas: d.pessoas })
+    comissao: d => ({ loja: d.loja, pessoas: d.pessoas, divisor: d.divisor })
   };
   const soGeral = (req, res, next) => req.geral ? next() : res.status(403).json({ erro: 'Só o administrador geral pode fazer isso.' });
   // outras lojas: da análise fica só o que a comparação entre lojas usa (venda e vendedores por dia), sem produtos, pagamentos e horários
@@ -250,9 +250,9 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
     for (const [k, x] of ent) {
       if (!/^[\w-]{1,40}$/.test(k) || !x || !CM_FUNCOES.includes(x.f)) return res.status(400).json({ erro: 'função inválida' });
       const p = { f: x.f }, nome = String(x.nome || '').trim().slice(0, 60), de = data(x.de), ate = data(x.ate), faltas = [...new Set((Array.isArray(x.faltas) ? x.faltas : []).map(data).filter(Boolean))].sort().slice(-800);
-      if (nome) p.nome = nome; if (de) p.de = de; if (ate) p.ate = ate; if (faltas.length) p.faltas = faltas; pessoas[k] = p;
+      if (nome) p.nome = nome; if (de) p.de = de; if (ate) p.ate = ate; if (faltas.length) p.faltas = faltas; if (typeof x.folha === 'boolean') p.folha = x.folha; pessoas[k] = p;
     }
-    await grava('comissao', id, { loja: id, pessoas, atualizadoEm: Date.now(), por: req.email });
+    const dv = Math.round(+(req.body && req.body.divisor)); await grava('comissao', id, { loja: id, pessoas, ...(dv >= 1 && dv <= 50 ? { divisor: dv } : {}), atualizadoEm: Date.now(), por: req.email });
     res.json({ ok: true });
   });
   // Contexto de um vendedor (id = <loja>|<código do vendedor>). Só a diretoria e o gerente da própria loja leem e escrevem.
