@@ -1,4 +1,4 @@
-// RH e DP (feito a partir do protótipo "Registro de equipes"): cadastro da fábrica por times, ocorrências do setor e de RH,
+// Pessoas (RH e DP; feito a partir do protótipo "Registro de equipes"): cadastro global por times (fábrica por setor; nas lojas, a loja é o setor), ocorrências do setor e de RH,
 // treinamentos com prazo, movimentações entre times, avisos rápidos, PDI (plano de desenvolvimento individual) e PDL (de liderança).
 // Quem vê:
 //  - administradores: sempre o RH completo;
@@ -48,6 +48,8 @@ module.exports = function criaRH({ app, express, pool, auth, portal, dominio }) 
       planos: rh ? planos : planos.filter(p => p.tipo !== 'pdl' && ids.has(p.funcId)),
       lideres: Object.fromEntries((rh ? ac : ac.filter(x => x.id === req.email)).map(x => [x.id, { papel: x.papel === 'rh' ? 'rh' : 'lider', timeIds: x.timeIds || [] }]))
     };
+    // lojas (para os times de loja: a loja é o setor)
+    out.lojas = (await pool.query("SELECT id, data FROM docs WHERE col='lojas'")).rows.map(r => ({ id: r.id, nome: (r.data && r.data.nome) || r.id, ordem: (r.data && r.data.ordem) || 99 })).sort((a, b) => a.ordem - b.ordem).map(({ id, nome }) => ({ id, nome }));
     if (rh) out.rh = oc;
     else out.sinais = oc.filter(c => ids.has(c.funcId) && (SINAL.includes(c.tipo) || c.afastFim))
       .map(c => ({ id: c.id, funcId: c.funcId, tipo: c.tipo, rotulo: c.tipo === 'Atestado médico' ? 'Afastado' : c.tipo, data: c.data, dias: c.afastDias || 0, inicio: c.afastInicio || '', fim: c.afastFim || '', criadoEm: c.criadoEm }));

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>RH e DP · DARMAND OS</title>
+<title>Pessoas · DARMAND OS</title>
 <script>
 /* tema: o mesmo do DARMAND OS (claro ou escuro), acompanhando a troca feita lá */
 (function(){
@@ -12,7 +12,7 @@
 })();
 </script>
 <style>
-/* RH e DP: nasceu do protótipo "Registro de equipes" (etiqueta de corte de ateliê), agora com as cores do DARMAND OS.
+/* Pessoas (RH e DP da fábrica e das lojas): nasceu do protótipo "Registro de equipes" (etiqueta de corte de ateliê), agora com as cores do DARMAND OS.
    --denim = cor de ação (vinho da marca); --chalk = amarelo do que pede atenção; --mov = azul das movimentações. */
 :root{--bg:#f5f4f2;--card:#fff;--ink:#1d1d1b;--mute:#76757a;--line:#e7e5e2;--denim:#9d162e;--denim-ink:#fff;--chalk:#F2C14E;--chalk-ink:#4A3600;--ok:#2f855a;--warn:#b7791f;--bad:#c0392b;--soft:#f6e8eb;--mov:#2b6cb0;--display:Inter,system-ui,sans-serif;--body:Inter,system-ui,sans-serif;color-scheme:light}
 :root[data-tema="escuro"]{--bg:#141414;--card:#1f1f1f;--ink:#f1f0ee;--mute:#a3a2a6;--line:#333;--denim:#d0425c;--denim-ink:#fff;--chalk:#E9B949;--chalk-ink:#2A1F00;--ok:#5cc28a;--warn:#e0a84a;--bad:#ef6b5e;--soft:#3a1c22;--mov:#6aa5e8;color-scheme:dark}
@@ -180,7 +180,7 @@ const REGRAS=[
 ];
 
 /* ---------- estado ---------- */
-const S={funcs:[],times:[],lideres:{},conv:[],rh:[],sinais:[],trein:[],movs:[],avis:[],planos:[],names:{},ready:{},tab:'inicio',periodo:30,view:null};
+const S={area:'tudo',lojas:[],funcs:[],times:[],lideres:{},conv:[],rh:[],sinais:[],trein:[],movs:[],avis:[],planos:[],names:{},ready:{},tab:'inicio',periodo:30,view:null};
 const me={id:null,admin:false,adminGeral:false};
 /* ---------- dados: servidor do DARMAND OS (o servidor só entrega o que a pessoa pode ver) ---------- */
 async function api(url,opt){
@@ -193,7 +193,7 @@ async function carregar(){
   const d=await api('/rapi/dados');
   me.id=d.me.id;me.admin=d.me.papel==='rh';me.adminGeral=!!d.me.admin;
   for(const k of ['funcs','times','conv','trein','movs','avis','planos'])S[k]=d[k]||[];
-  S.rh=d.rh||[];S.sinais=d.sinais||[];S.lideres=d.lideres||{};Object.assign(S.names,d.nomes||{});
+  S.rh=d.rh||[];S.sinais=d.sinais||[];S.lideres=d.lideres||{};S.lojas=d.lojas||[];Object.assign(S.names,d.nomes||{});
   if(!S.booted){S.booted=true;render()}else refresh();
 }
 const caminho=p=>{const i=p.indexOf('/');return '/rapi/doc/'+p.slice(0,i)+'/'+encodeURIComponent(p.slice(i+1))};
@@ -203,7 +203,10 @@ const timeById=id=>S.times.find(t=>t.id===id);
 const timeNome=id=>{const t=timeById(id);return t?t.nome+(t.setor?' · '+t.setor:''):'Sem time'};
 const funcById=id=>S.funcs.find(f=>f.id===id);
 const nomeAutor=id=>S.names[id]||'Liderança';
-function meusTimes(){if(me.admin)return new Set(S.times.map(t=>t.id));const l=S.lideres[me.id];return new Set((l&&l.timeIds)||[])}
+/* área do time: fábrica (dividida por setor) ou loja (o setor é a própria loja). O filtro de área (Fábrica e lojas / Fábrica / Lojas) vale para todas as telas */
+const areaDe=t=>t&&t.area==='loja'?'loja':'fabrica';
+function meusTimesTodos(){if(me.admin)return S.times.map(t=>t.id);const l=S.lideres[me.id];return (l&&l.timeIds)||[]}
+function meusTimes(){return new Set(meusTimesTodos().filter(id=>S.area==='tudo'||areaDe(timeById(id))===S.area))}
 function funcsVisiveis(){const m=meusTimes();return S.funcs.filter(f=>m.has(f.timeId))}
 function idsVisiveis(){return new Set(funcsVisiveis().map(f=>f.id))}
 function avisosVisiveis(){const m=meusTimes();return S.avis.filter(a=>me.admin||a.timeId==='todos'||m.has(a.timeId))}
@@ -591,6 +594,8 @@ const COMP_PDL=['Comunicação com a equipe','Dar e receber feedback','Gestão d
 const TIPOS_ACAO=['Prática no dia a dia','Treinamento ou curso','Acompanhamento com o líder','Mentoria','Leitura ou vídeo','Projeto ou desafio','Outro'];
 const PLANO_NOME={pdi:'PDI',pdl:'PDL'};
 const PLANO_LONGO={pdi:'Plano de desenvolvimento individual',pdl:'Plano de desenvolvimento de liderança'};
+const SIT_META={aberta:['','Em aberto'],atingida:['ok','Atingida'],parcial:['chalk','Atingida em parte'],nao:['bad','Não atingida']};
+const metasTxt=p=>{const m=p.metas||[];return m.length?m.filter(x=>x.situacao==='atingida').length+' de '+m.length+(m.length>1?' metas atingidas':' meta atingida'):''};
 const RESULTADOS=['Objetivo alcançado','Alcançado em parte','Não alcançado','Plano cancelado'];
 const planoById=id=>S.planos.find(p=>p.id===id);
 const planoAberto=p=>p.status!=='concluido'&&p.status!=='cancelado';
@@ -612,6 +617,7 @@ function cartaoPlano(p){
     h('div',{class:'row'},h('span',{class:'tag'+(p.tipo==='pdl'?' chalk':'')},PLANO_NOME[p.tipo]||'PDI'),h('span',{class:'t',text:p.funcNome||(f&&f.nome)||''})),
     p.objetivo?h('div',{class:'s',text:p.objetivo}):null,
     barraProg(p),
+    metasTxt(p)?h('div',{class:'note',style:'margin-top:4px'},metasTxt(p)):null,
     h('div',{class:'row',style:'margin-top:6px'},h('span',{class:'tag '+s.cls},s.txt),p.fim&&planoAberto(p)?h('span',{class:'note'},'Revisão '+fmt(p.fim)):null)));
 }
 function compBarras(cs){
@@ -627,6 +633,7 @@ function textoPlano(p){
   if(p.desenvolver)L.push('Precisa desenvolver: '+p.desenvolver);
   const cs=(p.competencias||[]).filter(c=>c.atual||c.meta);
   if(cs.length){L.push('','COMPETÊNCIAS (hoje → meta)');cs.forEach(c=>L.push('- '+c.nome+': '+(c.atual||'-')+' → '+(c.meta||'-')))}
+  if((p.metas||[]).length){L.push('','METAS INDIVIDUAIS');p.metas.forEach(m=>L.push('- '+m.texto+(m.alvo?' · alvo '+m.alvo:'')+(m.prazo?' · até '+fmt(m.prazo):'')+' · '+(SIT_META[m.situacao]||SIT_META.aberta)[1]+(m.realizado?' · realizado: '+m.realizado:'')))}
   L.push('','AÇÕES');
   (p.acoes||[]).forEach(a=>L.push((a.feito?'[feita] ':'[ ] ')+a.texto+(a.tipo?' · '+a.tipo:'')+(a.prazo?' · até '+fmt(a.prazo):'')+(a.resp?' · com '+a.resp:'')));
   if(!(p.acoes||[]).length)L.push('Nenhuma ação.');
@@ -641,6 +648,7 @@ function formPlano(p,o){
   const form=h('form',{novalidate:true});
   const obj=h('textarea',{id:'pl-obj',class:'fld',placeholder:tipo==='pdl'?'Ex.: Conduzir o time com mais feedback e menos retrabalho':'Ex.: Chegar a costureira qualificada até junho'});obj.value=p.objetivo||'';
   const fortes=h('textarea',{id:'pl-fortes',class:'fld',placeholder:'Opcional'});fortes.value=p.fortes||'';
+  /* metas individuais entram depois, no próprio plano */
   const desenv=h('textarea',{id:'pl-desenv',class:'fld',placeholder:'O que a pessoa precisa melhorar'});desenv.value=p.desenvolver||'';
   const ini=h('input',{id:'pl-ini',class:'fld',type:'date',value:p.inicio||hoje()});
   const fim=h('input',{id:'pl-fim',class:'fld',type:'date',value:p.fim||addDias(hoje(),90)});
@@ -652,7 +660,7 @@ function formPlano(p,o){
   const erro=h('div',{class:'err',role:'alert'});
   form.append(cartaoFunc(f),campo('Objetivo do plano',obj),campo('Pontos fortes',fortes),campo('O que precisa desenvolver',desenv),blocoC,
     h('div',{class:'grade2'},campo('Início',ini),campo('Revisão (fim do plano)',fim)),
-    novo?h('div',{class:'note'},'Depois de criar, você inclui as ações com prazo e vai registrando os acompanhamentos.'):null,
+    novo?h('div',{class:'note'},'Depois de criar, você inclui as metas individuais e as ações com prazo, e vai registrando os acompanhamentos.'):null,
     erro,h('button',{class:'btn',type:'submit',id:'pl-salvar'},novo?'Criar '+PLANO_NOME[tipo]:'Salvar alterações'));
   const rec=abrirFolha((novo?'Novo ':'Editar ')+PLANO_NOME[tipo],form);
   form.addEventListener('submit',async e=>{
@@ -682,7 +690,7 @@ function formConcluirPlano(p){
   });
 }
 function abrirPlano(id){
-  const topo=h('div',{class:'col'}),secA=h('div',{class:'col'}),secC=h('div',{class:'col'}),rodape=h('div',{class:'row'});
+  const topo=h('div',{class:'col'}),secM=h('div',{class:'col'}),secA=h('div',{class:'col'}),secC=h('div',{class:'col'}),rodape=h('div',{class:'row'});
   /* campos de digitação ficam fora do redesenho: o que está sendo escrito não se perde quando a tela atualiza */
   const aTxt=h('input',{id:'pa-txt',class:'fld',placeholder:'Ex.: Acompanhar a costura de gola com a Ana por 2 semanas'});
   const aTipo=selectEl('pa-tipo',TIPOS_ACAO.map(t=>[t,t]),TIPOS_ACAO[0]);
@@ -690,6 +698,18 @@ function abrirPlano(id){
   const aResp=h('input',{id:'pa-resp',class:'fld',placeholder:'Opcional'});
   const aErro=h('div',{class:'err',role:'alert'});
   const aBtn=h('button',{class:'btn sm',type:'button'},'Adicionar ação');
+  const mTxt=h('input',{id:'pm-txt',class:'fld',placeholder:'Ex.: Vender R$ 80 mil no mês; 95% das peças sem retrabalho'});
+  const mAlvo=h('input',{id:'pm-alvo',class:'fld',placeholder:'Ex.: R$ 80.000, 95%, zero faltas'});
+  const mPrazo=h('input',{id:'pm-prazo',class:'fld',type:'date'});
+  const mErro=h('div',{class:'err',role:'alert'});
+  const mBtn=h('button',{class:'btn sm',type:'button'},'Adicionar meta');
+  mBtn.addEventListener('click',async()=>{
+    const p=planoById(id);if(!p)return;
+    if(!mTxt.value.trim()){mErro.textContent='Escreva a meta.';return}
+    mErro.textContent='';mBtn.disabled=true;
+    const ok=await gravar(()=>updDoc('planos/'+id,{metas:[...(p.metas||[]),{id:uid(),texto:mTxt.value.trim(),alvo:mAlvo.value.trim(),prazo:mPrazo.value,situacao:'aberta',realizado:''}]}),'Meta incluída');
+    mBtn.disabled=false;if(ok){mTxt.value='';mAlvo.value='';mPrazo.value=''}
+  });
   const cTxt=h('textarea',{id:'pc-txt',class:'fld',placeholder:'Como está indo, o que foi conversado, próximos passos'});
   const cBtn=h('button',{class:'btn sm',type:'button'},'Registrar acompanhamento');
   const podeEd=p=>!!p&&(me.admin||p.tipo==='pdi');
@@ -709,7 +729,7 @@ function abrirPlano(id){
   });
   const pinta=()=>{
     const p=planoById(id);
-    if(!p){rc(topo,h('div',{class:'empty'},'Plano não encontrado.'));rc(secA,);rc(secC,);rc(rodape,);return}
+    if(!p){rc(topo,h('div',{class:'empty'},'Plano não encontrado.'));rc(secA,);rc(secM,);rc(secC,);rc(rodape,);return}
     const s=planoSit(p),f=funcById(p.funcId),aberto=planoAberto(p),ed=podeEd(p)&&aberto;
     rc(topo,h('div',{class:'card col'},
       h('div',{class:'row'},h('span',{class:'tag'+(p.tipo==='pdl'?' chalk':'')},PLANO_NOME[p.tipo]),h('b',{text:p.funcNome||(f&&f.nome)||''}),h('span',{class:'tag '+s.cls},s.txt)),
@@ -720,6 +740,21 @@ function abrirPlano(id){
       p.desenvolver?h('p',{style:'margin:0'},h('span',{class:'note'},'Precisa desenvolver: '),p.desenvolver):null,
       p.resultado?h('p',{style:'margin:0'},h('span',{class:'note'},'Resultado: '),p.resultado+(p.obsFinal?'. '+p.obsFinal:'')):null),
       ...(p.tipo==='pdl'?[h('div',{class:'card'},h('h3',{class:'h3',style:'margin-bottom:6px'},'Competências de liderança'),compBarras(p.competencias))]:[]));
+    const metas=p.metas||[];
+    rc(secM,h('h3',{class:'h3'},'Metas individuais'),
+      metas.length?h('div',{class:'list'},metas.map(mt=>{
+        const sit=SIT_META[mt.situacao]||SIT_META.aberta,venc=(mt.situacao||'aberta')==='aberta'&&mt.prazo&&mt.prazo<hoje();
+        const sel=selectEl('pm-sit-'+mt.id,Object.entries(SIT_META).map(([k,v])=>[k,v[1]]),mt.situacao||'aberta');sel.disabled=!ed;
+        const real=h('input',{id:'pm-real-'+mt.id,class:'fld',placeholder:'O que foi feito até agora',value:mt.realizado||''});real.disabled=!ed;
+        const salvaM=(patch,msg)=>gravar(()=>updDoc('planos/'+id,{metas:(planoById(id).metas||[]).map(x=>x.id===mt.id?Object.assign({},x,patch):x)}),msg);
+        sel.addEventListener('change',()=>salvaM({situacao:sel.value},'Meta atualizada'));
+        real.addEventListener('change',()=>salvaM({realizado:real.value.trim()},'Realizado salvo'));
+        let del=null;if(ed&&me.admin){del=h('button',{class:'btn warn sm',type:'button'},'Excluir meta');armarExcluir(del,()=>gravar(()=>updDoc('planos/'+id,{metas:(planoById(id).metas||[]).filter(x=>x.id!==mt.id)}),'Meta excluída'))}
+        return h('div',{class:'card col',style:'gap:8px'},h('div',{class:'row'},h('b',{class:'grow',text:mt.texto}),h('span',{class:'tag '+sit[0]},sit[1]),venc?h('span',{class:'tag bad'},'Prazo vencido'):null),
+          mt.alvo||mt.prazo?h('div',{class:'note'},[mt.alvo?'Alvo: '+mt.alvo:'',mt.prazo?'até '+fmt(mt.prazo):''].filter(Boolean).join(' · ')):null,
+          h('div',{class:'grade2'},campo('Realizado',real),campo('Situação',sel)),del?h('div',{},del):null);
+      })):h('div',{class:'empty'},'Nenhuma meta individual ainda. Ex.: venda do mês para o gerente, peças sem retrabalho para a costura, zero faltas no trimestre.'),
+      ed?h('div',{class:'card col'},campo('Nova meta',mTxt),h('div',{class:'grade2'},campo('Alvo',mAlvo),campo('Até quando',mPrazo)),mErro,h('div',{},mBtn)):null);
     const lista=(p.acoes||[]).slice().sort((a,b)=>(a.feito?1:0)-(b.feito?1:0)||String(a.prazo||'9999').localeCompare(String(b.prazo||'9999')));
     rc(secA,h('h3',{class:'h3'},'Ações'),
       lista.length?h('div',{class:'list'},lista.map(a=>{
@@ -744,7 +779,7 @@ function abrirPlano(id){
       h('button',{class:'btn sec2',on:{click:()=>copiar(textoPlano(planoById(id)))}},'Copiar plano'),exc);
   };
   const p0=planoById(id);
-  const rec=abrirFolha(p0?PLANO_NOME[p0.tipo]+' · '+(p0.funcNome||''):'Plano',[topo,secA,secC,rodape],{onClose:()=>{if(S.planoRef===pinta)S.planoRef=null}});
+  const rec=abrirFolha(p0?PLANO_NOME[p0.tipo]+' · '+(p0.funcNome||''):'Plano',[topo,secM,secA,secC,rodape],{onClose:()=>{if(S.planoRef===pinta)S.planoRef=null}});
   S.planoRef=pinta;pinta();
 }
 
@@ -761,12 +796,12 @@ function viewPlanos(){
     rc(chipsS,...[['andamento','Em andamento'],['encerrado','Encerrados'],['todos','Todos']].map(([v,t])=>chip(v,t,stF,()=>{stF=v;pintaChips();pinta()})));
   };
   const pinta=()=>{
-    const q=norm(busca.value);
-    const ativos=S.planos.filter(planoAberto);
+    const q=norm(busca.value),idsV=idsVisiveis(),base=S.area==='tudo'?S.planos:S.planos.filter(p=>idsV.has(p.funcId));
+    const ativos=base.filter(planoAberto);
     const acoes=ativos.flatMap(p=>p.acoes||[]),feitas=acoes.filter(a=>a.feito).length,atras=acoes.filter(a=>!a.feito&&a.prazo&&a.prazo<hoje()).length;
     rc(tiles,tile(ativos.filter(p=>p.tipo==='pdi').length,'PDI em andamento'),me.admin?tile(ativos.filter(p=>p.tipo==='pdl').length,'PDL em andamento'):null,
       tile(acoes.length?Math.round(feitas/acoes.length*100)+'%':'–','das ações já feitas'),tile(atras,'ações atrasadas'),tile(ativos.filter(p=>p.fim&&p.fim<hoje()).length,'revisões vencidas'));
-    const fs=S.planos.filter(p=>(tipoF==='todos'||p.tipo===tipoF)&&(stF==='todos'||(stF==='andamento'?planoAberto(p):!planoAberto(p)))&&(!q||norm(p.funcNome).includes(q)));
+    const fs=base.filter(p=>(tipoF==='todos'||p.tipo===tipoF)&&(stF==='todos'||(stF==='andamento'?planoAberto(p):!planoAberto(p)))&&(!q||norm(p.funcNome).includes(q)));
     const peso=p=>{const c=planoSit(p).cls;return c==='bad'?0:c==='chalk'?1:2};
     fs.sort((a,b)=>peso(a)-peso(b)||String(a.fim||'').localeCompare(String(b.fim||''))||norm(a.funcNome).localeCompare(norm(b.funcNome)));
     rc(lista,...(fs.length?fs.map(cartaoPlano):[h('div',{class:'empty'},S.planos.length?'Nenhum plano neste filtro.':'Nenhum plano ainda. Comece pelo botão Novo PDI ou pela ficha do funcionário.')]));
@@ -807,6 +842,7 @@ function viewInicio(){
     const rv=me.admin?S.rh.filter(c=>ids.has(c.funcId)&&c.data>=ini):[];
     const mv=S.movs.filter(x=>(ids.has(x.funcId)||m.has(x.deTime)||m.has(x.paraTime))&&x.data>=ini);
     const av=avisosVisiveis().filter(a=>a.status!=='resolvido');
+    const porSetor=Object.values(fs.reduce((o,f)=>{const t=timeById(f.timeId),k=t?(areaDe(t)==='loja'?'Loja ':'Fábrica · ')+(t.setor||'sem setor'):'Sem time';(o[k]=o[k]||{l:k,n:0}).n++;return o},{})).sort((a,b)=>b.n-a.n);
     const porTime=[...m].map(id=>({l:(timeById(id)||{}).nome||'Sem time',s:(timeById(id)||{}).setor||'',n:fs.filter(f=>f.timeId===id).length})).sort((a,b)=>b.n-a.n);
     const semTime=fs.filter(f=>!f.timeId||!timeById(f.timeId)).length;
     if(me.admin&&semTime)porTime.push({l:'Sem time',s:'',n:semTime});
@@ -835,6 +871,7 @@ function viewInicio(){
         me.admin?h('div',{class:'tile'},h('b',{text:desl}),h('span',{},'desligamentos no período')):null),
       h('section',{class:'sec'},h('h2',{},'Treinamentos em andamento'),trs.length?h('div',{class:'list'},trs.map(t=>{const st=treinoSituacao(t);return h('button',{class:'item',on:{click:()=>abrirFicha(t.funcId)}},h('span',{class:'stripe '+(st.cls||'mov')}),h('div',{class:'main'},h('div',{class:'t',text:t.funcNome}),h('div',{class:'s',text:(t.funcaoNova?'Para '+t.funcaoNova+' · ':'')+t.dias+' dias, até '+fmt(t.fim)}),h('div',{class:'row',style:'margin-top:6px'},h('span',{class:'tag '+st.cls},st.txt))))})):h('div',{class:'empty'},'Ninguém em treinamento agora.')),
       h('section',{class:'sec'},h('h2',{},'Afastados agora e próximos'),afs.length?h('div',{class:'list'},afs.map(a=>{const nm=(funcById(a.funcId)||{}).nome||'';const agora=a.inicio<=hoje();return h('button',{class:'item',on:{click:()=>abrirFicha(a.funcId)}},h('span',{class:'stripe '+(agora?'bad':'chalk')}),h('div',{class:'main'},h('div',{class:'t',text:nm}),h('div',{class:'s',text:a.rotulo+' '+periodoTxt(a)}),h('div',{class:'row',style:'margin-top:6px'},h('span',{class:'tag '+(agora?'bad':'chalk')},agora?'Afastado agora':'Começa em '+fmt(a.inicio).slice(0,5)))))})):h('div',{class:'empty'},'Ninguém afastado agora nem nos próximos dias.')),
+      h('section',{class:'sec'},h('h2',{},'Pessoas por setor',h('small',{},'na fábrica, o setor; nas lojas, a loja')),h('div',{class:'card'},barras(porSetor))),
       h('section',{class:'sec'},h('h2',{},'Pessoas por time'),h('div',{class:'card'},barras(porTime))),
       ...(me.admin?[h('section',{class:'sec'},h('h2',{},'Faltas, atrasos e atestados',h('small',{},'últimos 6 meses, registros de RH')),h('div',{class:'card'},barras(ausMes))),
         h('section',{class:'sec'},h('h2',{},'Ocorrências de RH por time',h('small',{},'no período')),h('div',{class:'card'},barras(rhTime)))]:[]),
@@ -914,7 +951,7 @@ function exportarConversas(){
   todas.forEach(c=>{const f=funcById(c.funcId);l.push([c._g,fmt(c.data),c.funcNome,f?f.matricula:'',timeNome(c.timeId),c.tipo,c.descricao,c.providencia||'',(c.docs||[]).join(', '),c.orientacao||'',c.manifestacao||'',(c.medidas||[]).join(', '),c.obs||'',nomeAutor(c.autorId)])});
   baixar('ocorrencias-'+hoje()+'.csv',csv(l));
 }
-const CAB={nome:['nome','colaborador','funcionario','nome completo'],matricula:['matricula','codigo','re','chapa'],funcao:['funcao','cargo'],setor:['setor','departamento'],time:['time','equipe','turma','celula'],admissao:['admissao','data de admissao','data admissao']};
+const CAB={nome:['nome','colaborador','funcionario','nome completo'],matricula:['matricula','codigo','re','chapa'],funcao:['funcao','cargo'],setor:['setor','departamento'],time:['time','equipe','turma','celula'],loja:['loja','unidade','filial'],admissao:['admissao','data de admissao','data admissao']};
 function acharCol(cols,alvo){return cols.find(c=>CAB[alvo].includes(norm(c)))}
 function dataIso(v){
   if(v==null||v==='')return '';
@@ -980,7 +1017,7 @@ function importarPlanilha(){
   const corpo=h('div',{style:'display:flex;flex-direction:column;gap:12px'});
   const arq=h('input',{type:'file',id:'imp-arq',class:'fld',accept:'.xlsx,.csv'});
   const res=h('div'),btn=h('button',{class:'btn',id:'imp-ok',disabled:true},'Importar');
-  corpo.append(h('p',{class:'note',style:'margin:0'},'A primeira linha precisa ter os títulos das colunas. Reconheço: Nome, Matrícula, Função (ou Cargo), Setor, Time (ou Equipe) e Admissão. Quem já tem a mesma matrícula é atualizado, sem duplicar.'),arq,res,btn);
+  corpo.append(h('p',{class:'note',style:'margin:0'},'A primeira linha precisa ter os títulos das colunas. Reconheço: Nome, Matrícula, Função (ou Cargo), Setor, Time (ou Equipe), Loja e Admissão. Quem tem Loja entra no time da loja (a loja é o setor); quem não tem fica na fábrica, no setor da planilha. Quem já tem a mesma matrícula é atualizado, sem duplicar.'),arq,res,btn);
   const rec=abrirFolha('Importar planilha',corpo);
   let linhas=[];
   arq.addEventListener('change',async()=>{
@@ -992,7 +1029,8 @@ function importarPlanilha(){
       const cols=Object.keys(js[0]);
       const c={};for(const k in CAB)c[k]=acharCol(cols,k);
       if(!c.nome){res.replaceChildren(h('div',{class:'err'},'Não achei a coluna Nome. Colunas encontradas: '+cols.join(', ')));return}
-      linhas=js.map(r=>({nome:String(r[c.nome]||'').trim(),matricula:c.matricula?String(r[c.matricula]||'').trim():'',funcao:c.funcao?String(r[c.funcao]||'').trim():'',setor:c.setor?String(r[c.setor]||'').trim():'',time:c.time?String(r[c.time]||'').trim():'',admissao:c.admissao?dataIso(r[c.admissao]):''})).filter(r=>r.nome);
+      linhas=js.map(r=>({nome:String(r[c.nome]||'').trim(),matricula:c.matricula?String(r[c.matricula]||'').trim():'',funcao:c.funcao?String(r[c.funcao]||'').trim():'',setor:c.setor?String(r[c.setor]||'').trim():'',time:c.time?String(r[c.time]||'').trim():'',admissao:c.admissao?dataIso(r[c.admissao]):'',loja:c.loja?String(r[c.loja]||'').trim():''})).filter(r=>r.nome);
+      linhas.forEach(r=>{const l=r.loja&&S.lojas.find(x=>norm(x.nome)===norm(r.loja)||norm(x.id)===norm(r.loja));if(l){r.setor=l.nome;r.lojaId=l.id;if(!r.time)r.time='Equipe'}});
       const combos=new Set(linhas.map(r=>(r.setor||'')+'|'+(r.time||'')));
       const novosTimes=[...combos].filter(k=>{const[s,t]=k.split('|');return !S.times.some(x=>norm(x.nome)===norm(t||'Sem time')&&norm(x.setor||'')===norm(s))}).length;
       res.replaceChildren(h('div',{class:'card'},h('b',{},linhas.length+' funcionários encontrados'),h('div',{class:'note'},'Times novos a criar: '+novosTimes+'. Colunas não reconhecidas serão ignoradas.'),h('div',{class:'note'},'Reconhecidas: '+Object.keys(CAB).filter(k=>c[k]).map(k=>c[k]).join(', '))));
@@ -1006,7 +1044,7 @@ function importarPlanilha(){
     const ops=[];
     for(const r of linhas){
       const tn=r.time||'Sem time',k=norm(r.setor)+'|'+norm(tn);
-      if(!cache[k]){const id=slug((r.setor?r.setor+'-':'')+tn);ops.push({op:'set',col:'times',id,data:{nome:tn,setor:r.setor,criadoEm:Date.now()}});cache[k]=id}
+      if(!cache[k]){const id=(r.lojaId?'loja-':'')+slug((r.setor?r.setor+'-':'')+tn);ops.push({op:'set',col:'times',id,data:Object.assign({nome:tn,setor:r.setor,criadoEm:Date.now()},r.lojaId?{area:'loja',loja:r.lojaId}:{area:'fabrica'})});cache[k]=id}
       const dados={nome:r.nome,matricula:r.matricula,funcao:r.funcao,timeId:cache[k],admissao:r.admissao,status:'ativo'};
       const ex=r.matricula?porMat[norm(r.matricula)]:null;
       if(ex)ops.push({op:'update',col:'funcionarios',id:ex,data:dados});else{const id=uid();ops.push({op:'set',col:'funcionarios',id,data:Object.assign(dados,{criadoEm:Date.now()})});if(r.matricula)porMat[norm(r.matricula)]=id}
@@ -1037,29 +1075,54 @@ function vincularLider(atual){
     try{const r=await api('/rapi/pessoas?q='+encodeURIComponent(busca.value.trim()));hits.replaceChildren(...((r||[]).slice(0,8).map(x=>h('button',{class:'item',on:{click:()=>{escolhido=x;S.names[x.id]=String(x.name||x.id).replace(/ \(.*\)$/,'');nomeEsc.textContent=x.name||x.id;hits.replaceChildren();ok()}}},h('div',{class:'main'},h('div',{class:'t',text:x.name||x.id}))))))}catch(e){hits.replaceChildren(h('div',{class:'err'},'Busca indisponível.'))}
   },250)});
   salvar.addEventListener('click',async()=>{salvar.disabled=true;const r=await gravar(()=>setDoc('lideres/'+escolhido.id,{papel,timeIds:papel==='rh'?[]:[...sel]}),'Acesso salvo');if(r)rec.fechar();else ok()});
-  corpo.append(h('p',{class:'note',style:'margin:0'},'A pessoa entra no DARMAND OS com a conta Google da empresa (@darmand.com.br) e passa a ver o módulo RH e DP. Dá para liberar antes do primeiro acesso, digitando o e-mail completo.'),
+  corpo.append(h('p',{class:'note',style:'margin:0'},'A pessoa entra no DARMAND OS com a conta Google da empresa (@darmand.com.br) e passa a ver o módulo Pessoas. Dá para liberar antes do primeiro acesso, digitando o e-mail completo.'),
     atual?null:busca,hits,nomeEsc,h('div',{class:'note'},'Acesso'),psel,blocoTimes,salvar);
   const rec=abrirFolha(atual?'Editar acesso':'Dar acesso ao RH',corpo);pintaTimes();pintaPapel();ok();
 }
 function formTime(){
   const form=h('form',{novalidate:true});
-  const setor=h('input',{id:'tm-setor',class:'fld',placeholder:'Ex.: Produção',list:'setores'});
-  const dl=h('datalist',{id:'setores'},[...new Set(S.times.map(t=>t.setor).filter(Boolean))].map(s=>h('option',{value:s})));
-  const nome=h('input',{id:'tm-nome',class:'fld',placeholder:'Ex.: MLH 1'});
+  let area='fabrica';
+  const chips=h('div',{class:'chips',role:'group','aria-label':'Onde fica o time'});
+  const setor=h('input',{id:'tm-setor',class:'fld',placeholder:'Ex.: Produção, Corte, Acabamento',list:'setores'});
+  const dl=h('datalist',{id:'setores'},[...new Set(S.times.filter(t=>areaDe(t)==='fabrica').map(t=>t.setor).filter(Boolean))].map(x=>h('option',{value:x})));
+  const loja=selectEl('tm-loja',[['','Escolha a loja…'],...S.lojas.map(l=>[l.id,l.nome])],'');
+  const nome=h('input',{id:'tm-nome',class:'fld'});
+  const cSetor=campo('Setor da fábrica',setor),cLoja=campo('Loja (a loja é o setor)',loja);
   const erro=h('div',{class:'err',role:'alert'});
-  form.append(campo('Setor',setor),dl,campo('Nome do time',nome),erro,h('button',{class:'btn',type:'submit',id:'tm-salvar'},'Criar time'));
-  const rec=abrirFolha('Novo time',form);
-  form.addEventListener('submit',async e=>{e.preventDefault();if(!nome.value.trim()){erro.textContent='Informe o nome do time.';return}const ok=await gravar(()=>setDoc('times/'+slug(setor.value+'-'+nome.value),{nome:nome.value.trim(),setor:setor.value.trim(),criadoEm:Date.now()}),'Time criado');if(ok)rec.fechar()});
+  const pinta=()=>{
+    chips.replaceChildren(...[['fabrica','Fábrica'],['loja','Loja']].map(([v,t])=>h('button',{type:'button',class:'chip','aria-pressed':String(area===v),on:{click:()=>{area=v;pinta()}}},t)));
+    cSetor.style.display=area==='fabrica'?'':'none';cLoja.style.display=area==='loja'?'':'none';
+    nome.placeholder=area==='loja'?'Ex.: Equipe, Vendas, Caixa (vazio = Equipe)':'Ex.: MLH 1';
+  };
+  form.append(h('div',{class:'note'},'Onde fica o time'),chips,cSetor,dl,cLoja,campo('Nome do time',nome),erro,h('button',{class:'btn',type:'submit',id:'tm-salvar'},'Criar time'));
+  const rec=abrirFolha('Novo time',form);pinta();
+  form.addEventListener('submit',async e=>{
+    e.preventDefault();
+    const l=S.lojas.find(x=>x.id===loja.value),nm=nome.value.trim()||(area==='loja'?'Equipe':'');
+    if(area==='loja'&&!l){erro.textContent='Escolha a loja.';return}
+    if(!nm){erro.textContent='Informe o nome do time.';return}
+    const id=area==='loja'?'loja-'+slug(l.id+'-'+nm):slug(setor.value+'-'+nm);
+    if(S.times.some(t=>t.id===id)){erro.textContent='Esse time já existe.';return}
+    const ok=await gravar(()=>setDoc('times/'+id,area==='loja'?{nome:nm,setor:l.nome,area:'loja',loja:l.id,criadoEm:Date.now()}:{nome:nm,setor:setor.value.trim(),area:'fabrica',criadoEm:Date.now()}),'Time criado');
+    if(ok)rec.fechar();
+  });
+}
+/* um time "Equipe" para cada loja que ainda não tem time */
+async function criarTimesLojas(btn){
+  const faltam=S.lojas.filter(l=>!S.times.some(t=>areaDe(t)==='loja'&&t.loja===l.id));if(!faltam.length)return;
+  btn.disabled=true;
+  try{await api('/rapi/lote',{method:'POST',body:JSON.stringify({ops:faltam.map(l=>({op:'set',col:'times',id:'loja-'+slug(l.id+'-equipe'),data:{nome:'Equipe',setor:l.nome,area:'loja',loja:l.id,criadoEm:Date.now()}}))})});await carregar();toast(faltam.length+(faltam.length>1?' times de loja criados':' time de loja criado'))}
+  catch(e){toast(e.message);btn.disabled=false}
 }
 function viewCadastro(){
   const raiz=h('div',{style:'display:flex;flex-direction:column;gap:16px'});
   const dTimes=h('div',{class:'list'}),dLid=h('div',{class:'list'});
   const pinta=()=>{
-    dTimes.replaceChildren(...(S.times.length?S.times.slice().sort((a,b)=>(a.setor||'').localeCompare(b.setor||'','pt')||a.nome.localeCompare(b.nome,'pt',{numeric:true})).map(t=>{
+    dTimes.replaceChildren(...(S.times.length?S.times.slice().sort((a,b)=>areaDe(a).localeCompare(areaDe(b))||(a.setor||'').localeCompare(b.setor||'','pt')||a.nome.localeCompare(b.nome,'pt',{numeric:true})).map(t=>{
       const n=S.funcs.filter(f=>f.timeId===t.id&&f.status!=='inativo').length;
       const d=h('button',{class:'btn warn sm'},'Excluir');
       if(n)d.disabled=true;else armarExcluir(d,()=>gravar(()=>delDoc('times/'+t.id),'Time excluído'));
-      return h('div',{class:'item',style:'cursor:default'},h('div',{class:'main'},h('div',{class:'t',text:t.nome}),h('div',{class:'s',text:(t.setor||'Sem setor')+' · '+n+' ativos'})),d);
+      return h('div',{class:'item',style:'cursor:default'},h('div',{class:'main'},h('div',{class:'t',text:t.nome}),h('div',{class:'s',text:(areaDe(t)==='loja'?'Loja '+(t.setor||''):'Fábrica · '+(t.setor||'sem setor'))+' · '+n+' ativos'})),d);
     }):[h('div',{class:'empty'},'Nenhum time. Crie um ou importe a planilha.')]));
     const ids=Object.keys(S.lideres).sort((a,b)=>(S.names[a]||a).localeCompare(S.names[b]||b,'pt'));
     dLid.replaceChildren(...(ids.length?ids.map(id=>{
@@ -1072,7 +1135,7 @@ function viewCadastro(){
   };
   raiz.append(
     h('section',{class:'sec'},h('h2',{},'Funcionários'),h('div',{class:'row'},h('button',{class:'btn',on:{click:importarPlanilha}},'Importar planilha'),h('button',{class:'btn sec2',on:{click:()=>formFunc(null)}},'Novo funcionário'))),
-    h('section',{class:'sec'},h('h2',{},'Times'),h('div',{style:'display:flex;flex-direction:column;gap:8px'},dTimes,h('button',{class:'btn sec2',on:{click:formTime}},'Novo time'))),
+    h('section',{class:'sec'},h('h2',{},'Times'),h('div',{style:'display:flex;flex-direction:column;gap:8px'},dTimes,h('div',{class:'row'},h('button',{class:'btn sec2',on:{click:formTime}},'Novo time'),(()=>{const n=S.lojas.filter(l=>!S.times.some(t=>areaDe(t)==='loja'&&t.loja===l.id)).length;if(!n)return null;const b=h('button',{class:'btn sec2'},'Criar o time de cada loja ('+n+')');b.addEventListener('click',()=>criarTimesLojas(b));return b})()))),
     h('section',{class:'sec'},h('h2',{},'Quem acessa o RH'),h('div',{style:'display:flex;flex-direction:column;gap:8px'},dLid,h('button',{class:'btn sec2',on:{click:()=>vincularLider()}},'Dar acesso'))),
     h('section',{class:'sec'},h('h2',{},'Relatórios'),h('div',{class:'row'},h('button',{class:'btn sec2',on:{click:exportarConversas}},'Baixar todas as ocorrências (CSV)'))));
   pinta();
@@ -1082,10 +1145,16 @@ function viewCadastro(){
 /* ---------- navegação (as abas ficam no topo do DARMAND OS; aqui só a tela da aba) ---------- */
 const VIEWS={inicio:viewInicio,equipe:viewEquipe,pdi:viewPlanos,avisos:viewAvisos,cadastro:viewCadastro};
 function abaAtual(){let a=(location.hash||'#inicio').slice(1);if(!VIEWS[a]||(a==='cadastro'&&!me.admin))a='inicio';return a}
+function barraArea(){
+  const tem=new Set(meusTimesTodos().map(id=>areaDe(timeById(id))));
+  if(tem.size<2){S.area='tudo';return null}
+  if(S.tab==='cadastro')return null;
+  return h('div',{class:'chips',role:'group','aria-label':'Mostrar fábrica ou lojas'},[['tudo','Fábrica e lojas'],['fabrica','Fábrica'],['loja','Lojas']].map(([v,t])=>h('button',{class:'chip','aria-pressed':String(S.area===v),on:{click:()=>{S.area=v;render()}}},t)));
+}
 function render(){
   S.tab=abaAtual();
-  const v=VIEWS[S.tab]();
-  S.view=v;document.getElementById('main').replaceChildren(v.node);window.scrollTo(0,0);
+  const bar=barraArea(),v=VIEWS[S.tab]();
+  S.view=v;document.getElementById('main').replaceChildren(bar,v.node);window.scrollTo(0,0);
 }
 window.addEventListener('hashchange',()=>{if(S.booted){fecharTodas();render()}});
 let pendente=false;
