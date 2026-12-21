@@ -394,6 +394,7 @@ const liderDe=f=>{const l=f&&f.liderId?funcById(f.liderId):null;return l&&l.stat
 const lideradosDe=id=>S.funcs.filter(f=>f.liderId===id&&f.status!=='inativo');
 function abaixoDe(chefeId,id){let x=funcById(id),n=0;while(x&&n++<300){if(x.id===chefeId)return true;x=x.liderId?funcById(x.liderId):null}return false}
 async function definirLider(ids,lider){
+  if(lider)ids=ids.filter(id=>id!==lider.id); /* a própria liderança pode estar no grupo (o gerente da loja): ela não responde a si mesma */
   const ok=ids.filter(id=>{const f=funcById(id);return f&&(!lider||(id!==lider.id&&!abaixoDe(id,lider.id)))&&(f.liderId||'')!==(lider?lider.id:'')});
   const pulou=ids.length-ok.length;
   if(!ok.length){toast(lider&&ids.some(id=>id===lider.id||abaixoDe(id,lider.id))?'Não dá: '+curto(lider.nome)+' responde a essa pessoa.':'Nada mudou.');return false}
@@ -401,7 +402,7 @@ async function definirLider(ids,lider){
     (lider?(ok.length===1?curto(funcById(ok[0]).nome)+' agora responde a '+curto(lider.nome):ok.length+' pessoas agora respondem a '+curto(lider.nome)):(ok.length===1?'Liderança removida':'Liderança removida de '+ok.length+' pessoas'))+(pulou?' ('+pulou+' sem mudança)':''));
 }
 function escolherLider(ids,titulo){
-  escolherFuncionario(l=>definirLider(ids,l),titulo||'Quem é a liderança?',f=>!ids.includes(f.id)&&!ids.some(id=>abaixoDe(id,f.id)));
+  escolherFuncionario(l=>definirLider(ids,l),titulo||'Quem é a liderança?',f=>ids.every(id=>id===f.id||!abaixoDe(id,f.id)));
 }
 function funcsVisiveis(){return S.funcs.filter(f=>noMeuGrupo(f)&&naArea(setorById(setorDe(f))))}
 function idsVisiveis(){return new Set(funcsVisiveis().map(f=>f.id))}
@@ -1293,7 +1294,7 @@ function viewEquipe(){
   const desl=h('input',{type:'checkbox',id:'eq-desl'});
   const lista=h('div',{class:'col',style:'gap:14px'});
   const sel=new Set(),nSel=h('b');
-  const barra=h('div',{class:'selbar',hidden:true},nSel,h('button',{class:'btn sm',on:{click:()=>moverEmLote([...sel],()=>{sel.clear();pinta()})}},'Mudar de setor'),h('button',{class:'btn sm',on:{click:()=>escolherFuncionario(async l=>{if(await definirLider([...sel],l)){sel.clear();pinta()}},'Quem é a liderança dessas pessoas?',x=>!sel.has(x.id)&&![...sel].some(id=>abaixoDe(id,x.id)))}},'Definir liderança'),h('button',{class:'btn sec2 sm',on:{click:()=>{sel.clear();pinta()}}},'Limpar'));
+  const barra=h('div',{class:'selbar',hidden:true},nSel,h('button',{class:'btn sm',on:{click:()=>moverEmLote([...sel],()=>{sel.clear();pinta()})}},'Mudar de setor'),h('button',{class:'btn sm',on:{click:()=>escolherFuncionario(async l=>{if(await definirLider([...sel],l)){sel.clear();pinta()}},'Quem é a liderança dessas pessoas?',x=>[...sel].every(id=>id===x.id||!abaixoDe(id,x.id)))}},'Definir liderança'),h('button',{class:'btn sec2 sm',on:{click:()=>{sel.clear();pinta()}}},'Limpar'));
   const pintaBarra=()=>{[...sel].forEach(id=>{if(!funcById(id))sel.delete(id)});barra.hidden=!sel.size;nSel.textContent=sel.size+(sel.size===1?' pessoa selecionada':' pessoas selecionadas')};
   const pintaFiltro=()=>{const v=filtro.value;filtro.replaceChildren(h('option',{value:''},'Todos os setores'),...meusSetores().map(x=>h('option',{value:x.id},setorRot(x))),me.admin?h('option',{value:'-'},'Sem setor'):null);filtro.value=[...filtro.options].some(o=>o.value===v)?v:''};
   S.eqAbertos=S.eqAbertos||new Set();let abreTudo=false;
