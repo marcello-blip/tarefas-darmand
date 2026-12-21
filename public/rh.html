@@ -272,6 +272,19 @@ a.anexo:hover{background:var(--soft);color:var(--denim)}
 .mic-aviso{flex:1;min-width:180px}
 .atuals{margin-top:8px;border-left:3px solid var(--line);padding-left:10px;display:flex;flex-direction:column;gap:8px}
 .atual p{margin:2px 0 0}
+.tile.alerta{border-left-color:var(--bad)}
+.ibars{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+.ibar{display:grid;grid-template-columns:minmax(90px,150px) minmax(0,1fr) auto;gap:10px;align-items:center;font-size:13.5px}
+.ibar-r{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ibar-t{height:14px;background:var(--soft);border-radius:4px;overflow:hidden}
+.ibar-f{height:100%;background:var(--denim);border-radius:0 4px 4px 0}
+.ibar-v{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.icols{display:flex;align-items:flex-end;gap:10px;height:130px;margin-top:6px;border-bottom:1px solid var(--line);overflow-x:auto}
+.icol{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:44px}
+.icol .v{font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+.icol-f{width:28px;background:var(--denim);border-radius:4px 4px 0 0}
+.icol .d{font-size:11px;color:var(--mute);height:16px}
+@media(max-width:560px){.ibar{grid-template-columns:90px minmax(0,1fr) auto}}
 .diag{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
 .diag-c{border-top:4px solid var(--line)}
 .diag-c.forte{border-top-color:var(--ok)}.diag-c.fraco{border-top-color:var(--bad)}.diag-c.melhora{border-top-color:var(--chalk)}
@@ -1934,8 +1947,81 @@ function viewProntuario(){
   return {node:raiz,refresh:pinta};
 }
 
+/* ---------- aba Indicadores: faltas, atrasos, absenteísmo e pontualidade, do Pontua ----------
+   Absenteísmo = horas das faltas ÷ horas previstas na escala, no mês. Falta e atraso são o que o Pontua aponta. */
+const MESES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const mesNome=m=>{const [a,b]=String(m).split('-');return MESES[+b-1]+' de '+a};
+const mesCurto=m=>{const [a,b]=String(m).split('-');return MESES[+b-1].slice(0,3)+'/'+a.slice(2)};
+const pctAbs=(falta,carga)=>carga>0?falta/carga*100:0;
+const fmtPct=v=>(Math.round(v*10)/10).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%';
+/* barras horizontais com o valor escrito em cada uma */
+function barrasH(linhas,fmtV,titulo){
+  const max=Math.max(...linhas.map(l=>l.v),0)||1;
+  return h('div',{class:'ibars',role:'img','aria-label':titulo+': '+linhas.map(l=>l.rot+' '+fmtV(l.v)).join(', ')},linhas.map(l=>h('div',{class:'ibar'},h('span',{class:'ibar-r',text:l.rot}),h('div',{class:'ibar-t'},h('div',{class:'ibar-f',style:'width:'+Math.max(l.v>0?2:0,l.v/max*100)+'%'})),h('span',{class:'ibar-v',text:fmtV(l.v)+(l.extra?' · '+l.extra:'')}))));
+}
+/* colunas mês a mês, com o valor em cima de cada uma */
+function colunasMes(serie,titulo){
+  const vs=serie.map(s=>({m:s.mes,v:pctAbs(s.faltaMin,s.cargaMin)})),max=Math.max(...vs.map(x=>x.v),0)||1;
+  return h('div',{class:'icols',role:'img','aria-label':titulo+': '+vs.map(x=>mesCurto(x.m)+' '+fmtPct(x.v)).join(', ')},vs.map(x=>h('div',{class:'icol'},h('span',{class:'v',text:fmtPct(x.v)}),h('div',{class:'icol-f',style:'height:'+Math.max(x.v>0?3:0,Math.round(x.v/max*90))+'px'}),h('span',{class:'d',text:mesCurto(x.m)}))));
+}
+function viewIndicadores(){
+  const raiz=h('div',{class:'col',style:'gap:16px'});
+  const mesAtual=hoje().slice(0,7);
+  S.indMes=S.indMes||mesAtual;
+  const meses=[];for(let i=0;i<12;i++){const d=new Date(mesAtual+'-15T12:00:00');d.setMonth(d.getMonth()-i);meses.push(d.toLocaleDateString('sv-SE').slice(0,7))}
+  const sel=selectEl('ind-mes',meses.map(m=>[m,mesNome(m)]),S.indMes);
+  sel.addEventListener('change',()=>{S.indMes=sel.value;S.ind=null;carrega()});
+  const corpo=h('div',{class:'col',style:'gap:16px'}),aviso=h('div',{class:'note',role:'status'});
+  let verTodosF=false,verTodosA=false;
+  const carrega=async()=>{
+    if(!S.ind||S.ind.mes!==S.indMes)rc(corpo,h('div',{class:'empty'},'Carregando…'));
+    try{S.ind=await api('/rapi/frequencia?mes='+S.indMes);pinta()}catch(e){rc(corpo,h('div',{class:'empty'},e.message))}
+  };
+  const atualizar=async btn=>{
+    btn.disabled=true;aviso.textContent='Lendo o Pontua, pessoa por pessoa. Leva até um minuto…';
+    try{const r=await api('/rapi/frequencia/atualizar',{method:'POST',body:JSON.stringify({mes:S.indMes})});aviso.textContent=r.aviso||('Pronto: '+r.pessoas+(r.pessoas===1?' pessoa lida':' pessoas lidas')+(r.erros?', '+r.erros+' sem resposta do Pontua':'')+'.');S.ind=null;await carrega()}
+    catch(e){aviso.textContent=e.message}
+    btn.disabled=false;
+  };
+  const pinta=()=>{
+    const d=S.ind;if(!d)return;
+    const ids=idsVisiveis(),docs=d.docs.filter(x=>ids.has(x.funcId)&&funcById(x.funcId));
+    const st=d.status&&d.status.mes;
+    const cab=h('div',{class:'note'},st?'Dados do Pontua de '+fmt(st.ini).slice(0,5)+' a '+fmt(st.fim)+' · lidos em '+new Date(st.em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+(st.por==='automatico'?' (automático)':''):'Este mês ainda não foi lido do Pontua.');
+    if(!docs.length){rc(corpo,cab,h('div',{class:'empty'},d.configurado?(me.admin?'Sem dados deste mês ainda. Clique em Buscar no Pontua.':'Sem dados deste mês ainda. O sistema lê o Pontua todo dia de manhã.'):'O Pontua ainda não está ligado.'));return}
+    const soma=k=>docs.reduce((t,x)=>t+(+x[k]||0),0);
+    const carga=soma('cargaMin'),fMin=soma('faltaMin'),fDias=soma('faltaDias'),aMin=soma('atrasoMin'),aDias=soma('atrasoDias'),ext=soma('extraMin');
+    const comF=docs.filter(x=>x.faltaDias>0),comA=docs.filter(x=>x.atrasoDias>0);
+    const pont=docs.filter(x=>x.jornadas>0),pontM=pont.length?pont.reduce((t,x)=>t+x.pontualidade,0)/pont.length:0;
+    const tile=(n,t,cls)=>h('div',{class:'tile'+(cls?' '+cls:'')},h('b',{text:String(n)}),h('span',{},t));
+    /* por setor (na fábrica) ou loja */
+    const grupos={};for(const x of docs){const f=funcById(x.funcId),k=setorDe(f)||'';const g=grupos[k]=grupos[k]||{rot:timeNome(k),carga:0,falta:0,atraso:0,n:0,comF:0};g.carga+=x.cargaMin||0;g.falta+=x.faltaMin||0;g.atraso+=x.atrasoMin||0;g.n++;if(x.faltaDias)g.comF++}
+    const gs=Object.values(grupos).filter(g=>g.carga>0).sort((a,b)=>pctAbs(b.falta,b.carga)-pctAbs(a.falta,a.carga));
+    const serie=(d.serie||[]).filter(s=>s.cargaMin>0);
+    const linhaP=(x,txt)=>{const f=funcById(x.funcId);return h('button',{class:'item',on:{click:()=>abrirFicha(x.funcId)}},h('div',{class:'main'},h('div',{class:'row'},h('span',{class:'t',text:f.nome}),h('span',{class:'note',text:[f.funcao,localNome(f)].filter(Boolean).join(' · ')})),h('div',{class:'s',text:txt})))};
+    const fs=comF.slice().sort((a,b)=>b.faltaDias-a.faltaDias||b.faltaMin-a.faltaMin),as=comA.slice().sort((a,b)=>b.atrasoMin-a.atrasoMin);
+    const lsF=(verTodosF?fs:fs.slice(0,12)).map(x=>linhaP(x,x.faltaDias+(x.faltaDias>1?' faltas':' falta')+' ('+fmtH(x.faltaMin)+') · '+x.faltas.map(z=>fmt(z).slice(0,5)).join(', ')));
+    const lsA=(verTodosA?as:as.slice(0,12)).map(x=>linhaP(x,fmtH(x.atrasoMin)+' de atraso em '+x.atrasoDias+(x.atrasoDias>1?' dias':' dia')+' · pontualidade '+x.pontualidade+'%'));
+    rc(corpo,cab,
+      h('div',{class:'tiles'},tile(fmtPct(pctAbs(fMin,carga)),'de absenteísmo ('+fmtH(fMin)+' de falta em '+fmtH(carga)+' previstas)',pctAbs(fMin,carga)>=3?'alerta':''),
+        tile(fDias,(fDias===1?'falta':'faltas')+' · '+comF.length+(comF.length===1?' pessoa':' pessoas')),tile(fmtH(aMin),'de atraso · '+comA.length+(comA.length===1?' pessoa':' pessoas')+' · '+aDias+(aDias===1?' dia':' dias')),
+        tile(Math.round(pontM)+'%','de pontualidade média'),tile(fmtH(ext),'de horas extras'),tile(docs.length,'pessoas com ponto')),
+      h('div',{class:'pl-grade'},
+        h('div',{class:'card col'},h('h3',{class:'h3'},'Absenteísmo por setor e loja'),gs.length?barrasH(gs.map(g=>({rot:g.rot,v:pctAbs(g.falta,g.carga),extra:g.comF+' de '+g.n+' faltaram'})),fmtPct,'Absenteísmo por setor'):h('div',{class:'note'},'Sem dados.')),
+        h('div',{class:'card col'},h('h3',{class:'h3'},'Absenteísmo mês a mês'),serie.length>1?colunasMes(serie.slice(-12),'Absenteísmo mês a mês'):h('div',{class:'note'},'O gráfico aparece quando houver mais de um mês lido.'+(me.admin?' Escolha um mês anterior acima e clique em Buscar no Pontua.':'')))),
+      h('div',{class:'pl-grade'},
+        h('section',{class:'col',style:'gap:8px'},h('h3',{class:'h3'},'Quem faltou'),fs.length?h('div',{class:'list'},lsF):h('div',{class:'empty'},'Ninguém faltou neste período.'),fs.length>12&&!verTodosF?h('button',{class:'lnk',on:{click:()=>{verTodosF=true;pinta()}}},'Ver todos ('+fs.length+')'):null),
+        h('section',{class:'col',style:'gap:8px'},h('h3',{class:'h3'},'Quem atrasou'),as.length?h('div',{class:'list'},lsA):h('div',{class:'empty'},'Ninguém atrasou neste período.'),as.length>12&&!verTodosA?h('button',{class:'lnk',on:{click:()=>{verTodosA=true;pinta()}}},'Ver todos ('+as.length+')'):null)),
+      h('div',{class:'note'},'Fonte: Pontua (só onde o ponto está ativo). Falta e atraso são os que o Pontua aponta; se uma falta foi abonada lá, ela sai daqui na próxima leitura. Absenteísmo = horas das faltas ÷ horas previstas na escala.'));
+  };
+  const btn=me.admin?h('button',{class:'btn sec2',on:{click:e=>atualizar(e.currentTarget)}},'Buscar no Pontua'):null;
+  raiz.append(h('div',{class:'toolbar'},h('label',{class:'opt'},'Mês ',sel),btn),aviso,corpo);
+  carrega();
+  return {node:raiz,refresh:pinta};
+}
+
 /* ---------- navegação (as abas ficam no topo do DARMAND OS; aqui só a tela da aba) ---------- */
-const VIEWS={inicio:viewInicio,equipe:viewEquipe,prontuario:viewProntuario,organograma:viewOrg,pdi:viewPlanos,banco:viewBanco,avisos:viewAvisos,cadastro:viewCadastro,pessoa:viewPessoa,plano:viewPlano};
+const VIEWS={inicio:viewInicio,equipe:viewEquipe,prontuario:viewProntuario,indicadores:viewIndicadores,organograma:viewOrg,pdi:viewPlanos,banco:viewBanco,avisos:viewAvisos,cadastro:viewCadastro,pessoa:viewPessoa,plano:viewPlano};
 function abaAtual(){let a=(location.hash||'#inicio').slice(1);if(a.startsWith('pessoa/')){S.pessoaId=decodeURIComponent(a.slice(7));return 'pessoa'}if(a.startsWith('plano/')){S.planoId=decodeURIComponent(a.slice(6));return 'plano'}if(!VIEWS[a]||(a==='cadastro'&&!me.admin))a='inicio';return a}
 function barraArea(){
   if(S.tab==='cadastro'||S.tab==='pessoa'||S.tab==='plano')return null;

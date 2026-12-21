@@ -284,6 +284,66 @@ module.exports = function criaRH({ app, express, pool, auth, portal, dominio }) 
     sincronizando = true;
     try { res.json(await sincronizaPontua(true, req.email)); } catch (e) { res.status(502).json({ erro: e.message }); } finally { sincronizando = false; }
   });
+  // ---------- frequência (Indicadores): faltas, atrasos, horas e pontualidade, lidas do Pontua (só GET) ----------
+  // Um registro por pessoa e mês em rh_frequencia (id "AAAA-MM.<funcionário>"), só com números e as datas de falta e de atraso.
+  // O mês corrente vai até ontem (o dia de hoje ainda não fechou). Atualiza sozinho todo dia depois das 8h, junto com o cadastro.
+  const minPontua = t => { const m = /^([+-])?(\d+):(\d{2})$/.exec(String(t || '').trim()); if (!m) return 0; const v = (+m[2]) * 60 + (+m[3]); return m[1] === '-' ? -v : v; };
+  const brData = d => d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4);
+  const mesOk = m => /^\d{4}-(0[1-9]|1[0-2])$/.test(String(m || ''));
+  const diaAntes = d => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() - 1); return x.toISOString().slice(0, 10); };
+  const fimDoMes = m => { const [a, b] = m.split('-').map(Number); return new Date(Date.UTC(a, b, 0)).toISOString().slice(0, 10); };
+  let freqRodando = false;
+  async function sincronizaFrequencia(mes, quem) {
+    const ini = mes + '-01', ontem = diaAntes(diaBelem()), fim = fimDoMes(mes) < ontem ? fimDoMes(mes) : ontem;
+    if (fim < ini) return { mes, pessoas: 0, erros: 0, aviso: 'O mês ainda não tem nenhum dia fechado.' };
+    const funcs = (await leCol(COLS.funcionarios)).filter(f => f.pontuaId && (f.status !== 'inativo' || String(f.desligadoEm || '9') >= ini));
+    let pessoas = 0, erros = 0, i = 0;
+    const um = async f => {
+      try {
+        const r = await pontuaGet('/frequency/daily?collaboratorId=' + encodeURIComponent(f.pontuaId) + '&initialDate=' + brData(ini) + '&finalDate=' + brData(fim), pontuaModo || 'bearer');
+        if (r.st !== 200) { erros++; return; }
+        const o = JSON.parse(r.corpo), dias = Array.isArray(o.frequenciasDiarias) ? o.frequenciasDiarias : [];
+        const faltas = [], atrasos = []; let faltaMin = 0, atrasoMin = 0, jornadas = 0;
+        for (const d of dias) {
+          const data = String(d.data || '').slice(0, 10), carga = minPontua(d.cargaHoraria), at = minPontua(d.atrasos);
+          if (carga > 0) jornadas++;
+          if ((d.ocorrencias || []).includes('FALTA')) { faltas.push(data); faltaMin += carga; }
+          else if (at > 0) { atrasos.push([data, at]); atrasoMin += at; }
+        }
+        const doc = { funcId: f.id, funcNome: f.nome, mes, ini, fim, jornadas, cargaMin: minPontua(o.cargaHorariaTotal), trabMin: minPontua(o.horasTrabalhadasTotal),
+          faltaDias: faltas.length, faltaMin, atrasoDias: atrasos.length, atrasoMin, extraMin: minPontua(o.horasExtrasTotal && o.horasExtrasTotal.total), saldoMin: minPontua(o.saldoTotal),
+          pontualidade: parseInt(o.pontualidadeTotal, 10) || 0, faltas: faltas.sort(), atrasos: atrasos.sort((a, b) => a[0].localeCompare(b[0])), em: Date.now() };
+        await grava('rh_frequencia', mes + '.' + f.id, doc); pessoas++;
+      } catch (e) { erros++; }
+    };
+    const fila = funcs.slice();
+    await Promise.all([0, 1, 2, 3].map(async () => { while (fila.length) await um(fila.shift()); }));
+    const st = { mes, ini, fim, pessoas, erros, por: quem, em: Date.now(), dia: diaBelem() };
+    const cfg = (await le('rh_config', 'frequencia')) || {}; cfg.meses = { ...(cfg.meses || {}), [mes]: st }; cfg.ultima = st; if (quem === 'automatico') cfg.dia = diaBelem();
+    await grava('rh_config', 'frequencia', cfg);
+    console.log('pontua: frequência', mes, 'lida', JSON.stringify({ pessoas, erros, de: ini, ate: fim }));
+    return st;
+  }
+  // o que a pessoa pode ver: o RH, todos; a liderança, os do grupo dela. Junto vem a série mês a mês (para o gráfico).
+  app.get('/rapi/frequencia', rauth, async (req, res) => {
+    const mes = mesOk(req.query.mes) ? String(req.query.mes) : diaBelem().slice(0, 7);
+    const [funcs, times, tudo, cfg] = await Promise.all([leCol(COLS.funcionarios), leCol(COLS.times), leCol('rh_frequencia'), le('rh_config', 'frequencia')]);
+    const meus = new Set(req.rh.timeIds), tSet = Object.fromEntries(times.map(x => [x.id, String(x.setorId || '')]));
+    const ve = new Set(funcs.filter(f => req.ehRH || meus.has(String(f.timeId || '')) || meus.has(String(f.setorId || tSet[f.timeId] || ''))).map(f => f.id));
+    const meusDocs = tudo.filter(d => ve.has(d.funcId));
+    const serie = {};
+    for (const d of meusDocs) { const s = serie[d.mes] = serie[d.mes] || { mes: d.mes, cargaMin: 0, faltaMin: 0, faltaDias: 0, atrasoMin: 0, atrasoDias: 0, pessoas: 0, ids: [] }; s.cargaMin += d.cargaMin || 0; s.faltaMin += d.faltaMin || 0; s.faltaDias += d.faltaDias || 0; s.atrasoMin += d.atrasoMin || 0; s.atrasoDias += d.atrasoDias || 0; s.pessoas++; }
+    res.set('Cache-Control', 'no-store').json({ mes, docs: meusDocs.filter(d => d.mes === mes), serie: Object.values(serie).map(({ ids, ...s }) => s).sort((a, b) => a.mes.localeCompare(b.mes)),
+      status: cfg ? { ultima: cfg.ultima || null, mes: (cfg.meses || {})[mes] || null } : null, configurado: !!pontuaTok().tok, rodando: freqRodando });
+  });
+  app.post('/rapi/frequencia/atualizar', rauth, express.json(), async (req, res) => {
+    if (!req.ehRH) return res.status(403).json({ erro: 'Só o RH atualiza.' });
+    const mes = String((req.body && req.body.mes) || ''); if (!mesOk(mes)) return res.status(400).json({ erro: 'Mês inválido.' });
+    if (!pontuaTok().tok) return res.status(503).json({ erro: 'O Pontua não está ligado (falta o token no Railway).' });
+    if (freqRodando) return res.status(409).json({ erro: 'Já está lendo o Pontua. Tente de novo em um minuto.' });
+    freqRodando = true;
+    try { res.json(await sincronizaFrequencia(mes, req.email)); } catch (e) { res.status(502).json({ erro: e.message }); } finally { freqRodando = false; }
+  });
   // todo dia, a partir das 8h de Belém, uma vez por dia (só quando o token existe)
   setInterval(async () => {
     try {
@@ -292,6 +352,19 @@ module.exports = function criaRH({ app, express, pool, auth, portal, dominio }) 
       sincronizando = true; const r = await sincronizaPontua(true, 'automatico');
       console.log('pontua: cadastro atualizado', JSON.stringify({ novos: r.novos, atualizados: r.atualizados, desligados: r.desligados }));
     } catch (e) { console.error('pontua: falha na atualização automática:', e.message); } finally { sincronizando = false; }
+  }, 20 * 60 * 1000).unref();
+  // frequência do mês (e a do mês anterior nos 5 primeiros dias, para fechar): depois que o cadastro do dia foi lido
+  setInterval(async () => {
+    try {
+      if (freqRodando || sincronizando || !pontuaTok().tok || new Date(Date.now() - 3 * 3600e3).getUTCHours() < 8) return;
+      const c = await le('rh_config', 'frequencia'); if (c && c.dia === diaBelem()) return;
+      const u = await le('rh_config', 'pontua'); if (!u || u.dia !== diaBelem()) return;
+      freqRodando = true;
+      const hoje = diaBelem(), mes = hoje.slice(0, 7), [a, b] = mes.split('-').map(Number);
+      if (+hoje.slice(8) <= 5) await sincronizaFrequencia(b === 1 ? (a - 1) + '-12' : a + '-' + String(b - 1).padStart(2, '0'), 'automatico');
+      await sincronizaFrequencia(mes, 'automatico');
+      const c2 = (await le('rh_config', 'frequencia')) || {}; c2.dia = diaBelem(); await grava('rh_config', 'frequencia', c2);
+    } catch (e) { console.error('pontua: falha na leitura da frequência:', e.message); } finally { freqRodando = false; }
   }, 20 * 60 * 1000).unref();
   return { papel };
 };
