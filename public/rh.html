@@ -261,6 +261,26 @@ a.anexo:hover{background:var(--soft);color:var(--denim)}
 .acao .t{font-weight:600;overflow-wrap:anywhere}
 .acao .s{font-size:13px;color:var(--mute)}
 .acao.feita .t{text-decoration:line-through;color:var(--mute)}
+.seg.sm button{padding:4px 10px;font-size:12.5px}
+.diag{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.diag-c{border-top:4px solid var(--line)}
+.diag-c.forte{border-top-color:var(--ok)}.diag-c.fraco{border-top-color:var(--bad)}.diag-c.melhora{border-top-color:var(--chalk)}
+.diag-l{margin:6px 0 0;padding-left:18px;font-size:14px;display:flex;flex-direction:column;gap:3px}
+.mel-lin{display:grid;grid-template-columns:minmax(0,1fr) 72px 72px 36px;gap:8px;align-items:center}
+.mel-lin.cab{margin-bottom:-2px}
+.mel-lin .fld{min-height:38px}
+.nota-lin{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:10px;align-items:center;font-size:14px}
+.prog-f.evo-p{background:var(--denim)}
+.evo-cab{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;margin-bottom:6px}
+.evo-g{position:relative;display:flex;align-items:flex-end;gap:12px;height:108px;padding:0 54px 0 4px;border-bottom:1px solid var(--line)}
+.evo-b{display:flex;flex-direction:column;align-items:center;gap:2px;width:40px}
+.evo-b .v{font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums}
+.evo-f{width:26px;background:var(--denim);border-radius:4px 4px 0 0}
+.evo-f.ini{background:var(--mute);opacity:.45}
+.evo-b .d{font-size:11px;color:var(--mute);height:16px;white-space:nowrap}
+.evo-meta{position:absolute;left:0;right:0;border-top:2px dashed var(--chalk);pointer-events:none}
+.evo-meta span{position:absolute;right:0;top:-10px;font-size:11px;font-weight:600;color:var(--chalk-ink);background:var(--chalk);padding:1px 5px;border-radius:4px}
+@media(max-width:560px){.mel-lin{grid-template-columns:minmax(0,1fr) 60px 60px 32px}.nota-lin{grid-template-columns:1fr}}
 .comp-grade{display:grid;grid-template-columns:minmax(0,1fr) 70px 70px;gap:6px 8px;align-items:center;font-size:14px}
 .comp-grade .fld{min-height:36px;padding:6px 8px}
 .comp{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;font-size:13px;padding:4px 0}
@@ -973,26 +993,54 @@ const metasTxt=p=>{const m=p.metas||[];return m.length?m.filter(x=>x.situacao===
 const RESULTADOS=['Objetivo alcançado','Alcançado em parte','Não alcançado','Plano cancelado'];
 const planoById=id=>S.planos.find(p=>p.id===id);
 const planoAberto=p=>p.status!=='concluido'&&p.status!=='cancelado';
-function planoProg(p){const a=p.acoes||[],f=a.filter(x=>x.feito).length;return {feitas:f,total:a.length,pct:a.length?Math.round(f/a.length*100):0}}
+/* missões (antes "ações"): a fazer, fazendo, cumprida. Registros antigos só tinham "feito". */
+const ST_MIS={afazer:'A fazer',andamento:'Fazendo',feita:'Cumprida'};
+const stMis=a=>a.status||(a.feito?'feita':'afazer');
+function planoProg(p){const a=p.acoes||[],f=a.filter(x=>stMis(x)==='feita').length;return {feitas:f,total:a.length,pct:a.length?Math.round(f/a.length*100):0}}
+const linhasTxt=t=>String(t||'').split(/\n|;/).map(x=>x.replace(/^[-•*\s]+/,'').trim()).filter(Boolean);
+/* evolução: cada ponto de melhoria tem nota de 1 a 5 no começo e uma meta; a cada acompanhamento, uma nota nova */
+function serieMelhoria(p,m){
+  const s=[{data:p.inicio||'',nota:+m.inicial||0,ini:true}];
+  (p.checkins||[]).slice().sort((a,b)=>(a.data||'').localeCompare(b.data||'')||(a.em||0)-(b.em||0)).forEach(c=>{const n=c.notas&&+c.notas[m.id];if(n)s.push({data:c.data,nota:n})});
+  return s.filter(x=>x.nota);
+}
+function evolucao(p){
+  const it=(p.melhorias||[]).map(m=>{const s=serieMelhoria(p,m),ini=+m.inicial||0,meta=+m.meta||0,ult=s.length?s[s.length-1].nota:0;
+    const pct=ini&&meta>ini&&ult?Math.max(0,Math.min(100,Math.round((ult-ini)/(meta-ini)*100))):null;return {m,s,ini,meta,ult,pct}});
+  const v=it.filter(x=>x.pct!=null);
+  return {it,pct:v.length?Math.round(v.reduce((t,x)=>t+x.pct,0)/v.length):null,aval:(p.checkins||[]).filter(c=>c.notas&&Object.keys(c.notas).length).length};
+}
 function planoSit(p){
   if(p.status==='concluido')return {cls:'ok',txt:p.resultado||'Concluído'};
   if(p.status==='cancelado')return {cls:'',txt:'Cancelado'};
-  const atras=(p.acoes||[]).filter(x=>!x.feito&&x.prazo&&x.prazo<hoje()).length;
+  const atras=(p.acoes||[]).filter(x=>stMis(x)!=='feita'&&x.prazo&&x.prazo<hoje()).length;
   if(p.fim&&p.fim<hoje())return {cls:'bad',txt:'Revisão vencida em '+fmt(p.fim).slice(0,5)};
-  if(atras)return {cls:'bad',txt:atras+(atras>1?' ações atrasadas':' ação atrasada')};
-  if(!(p.acoes||[]).length)return {cls:'chalk',txt:'Sem ações ainda'};
+  if(atras)return {cls:'bad',txt:atras+(atras>1?' missões atrasadas':' missão atrasada')};
+  if(!(p.acoes||[]).length)return {cls:'chalk',txt:'Sem missões ainda'};
   if(p.fim){const n=Math.round((new Date(p.fim)-new Date(hoje()))/864e5);if(n<=15)return {cls:'chalk',txt:n===0?'Revisão hoje':'Revisão em '+n+(n===1?' dia':' dias')}}
   return {cls:'',txt:'Em andamento'};
 }
-function barraProg(p){const g=planoProg(p);return h('div',{class:'prog'},h('div',{class:'prog-t'},h('div',{class:'prog-f',style:'width:'+g.pct+'%'})),h('span',{},g.total?(g.feitas+' de '+g.total+(g.total>1?' ações':' ação')+' · '+g.pct+'%'):'Sem ações ainda'))}
+function barraProg(p){const g=planoProg(p);return h('div',{class:'prog'},h('div',{class:'prog-t'},h('div',{class:'prog-f',style:'width:'+g.pct+'%'})),h('span',{},g.total?(g.feitas+' de '+g.total+(g.total>1?' missões cumpridas':' missão cumprida')+' · '+g.pct+'%'):'Sem missões ainda'))}
 function cartaoPlano(p){
-  const s=planoSit(p),f=funcById(p.funcId);
+  const s=planoSit(p),f=funcById(p.funcId),e=evolucao(p);
   return h('button',{class:'item',on:{click:()=>abrirPlano(p.id)}},h('span',{class:'stripe '+(s.cls||'ok')}),h('div',{class:'main'},
     h('div',{class:'row'},h('span',{class:'tag'+(p.tipo==='pdl'?' chalk':'')},PLANO_NOME[p.tipo]||'PDI'),h('span',{class:'t',text:p.funcNome||(f&&f.nome)||''})),
     p.objetivo?h('div',{class:'s',text:p.objetivo}):null,
     barraProg(p),
+    e.pct!=null?h('div',{class:'prog'},h('div',{class:'prog-t'},h('div',{class:'prog-f evo-p',style:'width:'+e.pct+'%'})),h('span',{},'Evolução: '+e.pct+'% do caminho até a meta')):null,
     metasTxt(p)?h('div',{class:'note',style:'margin-top:4px'},metasTxt(p)):null,
     h('div',{class:'row',style:'margin-top:6px'},h('span',{class:'tag '+s.cls},s.txt),p.fim&&planoAberto(p)?h('span',{class:'note'},'Revisão '+fmt(p.fim)):null)));
+}
+/* gráfico da evolução de cada ponto de melhoria: uma barra por avaliação, com a nota escrita em cima, e a linha da meta */
+function graficoEvo(p){
+  const e=evolucao(p);
+  if(!e.it.length)return h('div',{class:'empty'},'Nenhum ponto de melhoria com nota ainda. Use Editar para incluir (nota de hoje e meta, de 1 a 5).');
+  const AL=64;
+  return h('div',{class:'col',style:'gap:16px'},e.it.map(x=>h('div',{class:'evo'},
+    h('div',{class:'evo-cab'},h('b',{text:x.m.texto}),h('span',{class:'note'},['começou em '+(x.ini||'–'),'agora '+(x.ult||'–'),'meta '+(x.meta||'–'),x.pct!=null?x.pct+'% do caminho':''].filter(Boolean).join(' · '))),
+    h('div',{class:'evo-g',role:'img','aria-label':x.m.texto+': '+x.s.map(pt=>(pt.ini?'início ':fmt(pt.data)+' ')+pt.nota).join(', ')+(x.meta?'; meta '+x.meta:'')},
+      x.meta?h('div',{class:'evo-meta',style:'bottom:'+(18+x.meta/5*AL)+'px'},h('span',{},'meta '+x.meta)):null,
+      ...x.s.map(pt=>h('div',{class:'evo-b'},h('span',{class:'v',text:String(pt.nota)}),h('div',{class:'evo-f'+(pt.ini?' ini':''),style:'height:'+Math.round(pt.nota/5*AL)+'px'}),h('span',{class:'d',text:pt.ini?'início':fmt(pt.data).slice(0,5)})))))));
 }
 function compBarras(cs){
   const L=(cs||[]).filter(c=>c.atual||c.meta);
@@ -1001,18 +1049,21 @@ function compBarras(cs){
     ...L.map(c=>{const a=+c.atual||0,m=+c.meta||0;return h('div',{class:'comp'},h('span',{},c.nome),h('span',{class:'v'},'hoje '+(a||'–')+' · meta '+(m||'–')),h('div',{class:'dots'},[1,2,3,4,5].map(n=>h('span',{class:'dot'+(n<=a?' a':n<=m?' m':'')}))))}));
 }
 function textoPlano(p){
-  const f=funcById(p.funcId)||{},g=planoProg(p);
-  const L=[(PLANO_LONGO[p.tipo]||'Plano').toUpperCase(),'Nome: '+(p.funcNome||f.nome||''),'Função: '+(f.funcao||'-'),'Setor: '+localNome(f),'Período: '+fmt(p.inicio)+' a '+fmt(p.fim),'Situação: '+planoSit(p).txt+' · '+g.feitas+' de '+g.total+' ações feitas','','Objetivo: '+(p.objetivo||'-')];
-  if(p.fortes)L.push('Pontos fortes: '+p.fortes);
-  if(p.desenvolver)L.push('Precisa desenvolver: '+p.desenvolver);
+  const f=funcById(p.funcId)||{},g=planoProg(p),e=evolucao(p);
+  const L=[(PLANO_LONGO[p.tipo]||'Plano').toUpperCase(),'Nome: '+(p.funcNome||f.nome||''),'Função: '+(f.funcao||'-'),'Setor: '+localNome(f),'Período: '+fmt(p.inicio)+' a '+fmt(p.fim),'Situação: '+planoSit(p).txt+' · '+g.feitas+' de '+g.total+' missões cumpridas'+(e.pct!=null?' · evolução '+e.pct+'%':''),'','Objetivo: '+(p.objetivo||'-')];
+  const lista=(t,xs)=>{if(xs.length){L.push('',t);xs.forEach(x=>L.push('- '+x))}};
+  lista('PONTOS FORTES',linhasTxt(p.fortes));
+  lista('PONTOS FRACOS',linhasTxt(p.fracos));
+  if(e.it.length){L.push('','PONTOS DE MELHORIA (começo → agora → meta, de 1 a 5)');e.it.forEach(x=>L.push('- '+x.m.texto+': '+(x.ini||'-')+' → '+(x.ult||'-')+' → '+(x.meta||'-')))}
+  else if(p.desenvolver)L.push('','Precisa desenvolver: '+p.desenvolver);
   const cs=(p.competencias||[]).filter(c=>c.atual||c.meta);
   if(cs.length){L.push('','COMPETÊNCIAS (hoje → meta)');cs.forEach(c=>L.push('- '+c.nome+': '+(c.atual||'-')+' → '+(c.meta||'-')))}
+  L.push('','MISSÕES');
+  (p.acoes||[]).forEach(a=>{const m=(p.melhorias||[]).find(x=>x.id===a.melhoriaId);L.push('['+ST_MIS[stMis(a)]+'] '+a.texto+(m?' · '+m.texto:'')+(a.prazo?' · até '+fmt(a.prazo):'')+(a.resp?' · com '+a.resp:'')+(a.comoFoi?' · como foi: '+a.comoFoi:''))});
+  if(!(p.acoes||[]).length)L.push('Nenhuma missão.');
   if((p.metas||[]).length){L.push('','METAS INDIVIDUAIS');p.metas.forEach(m=>L.push('- '+m.texto+(m.alvo?' · alvo '+m.alvo:'')+(m.prazo?' · até '+fmt(m.prazo):'')+' · '+(SIT_META[m.situacao]||SIT_META.aberta)[1]+(m.realizado?' · realizado: '+m.realizado:'')))}
-  L.push('','AÇÕES');
-  (p.acoes||[]).forEach(a=>L.push((a.feito?'[feita] ':'[ ] ')+a.texto+(a.tipo?' · '+a.tipo:'')+(a.prazo?' · até '+fmt(a.prazo):'')+(a.resp?' · com '+a.resp:'')));
-  if(!(p.acoes||[]).length)L.push('Nenhuma ação.');
   const ck=(p.checkins||[]).slice().sort((a,b)=>(a.data||'').localeCompare(b.data||''));
-  if(ck.length){L.push('','ACOMPANHAMENTOS');ck.forEach(c=>L.push(fmt(c.data)+' | '+nomeAutor(c.autorId)+' | '+c.texto))}
+  if(ck.length){L.push('','ACOMPANHAMENTOS');ck.forEach(c=>{const ns=(p.melhorias||[]).filter(m=>c.notas&&c.notas[m.id]).map(m=>m.texto+' '+c.notas[m.id]);L.push(fmt(c.data)+' | '+nomeAutor(c.autorId)+' | '+c.texto+(ns.length?' | notas: '+ns.join(', '):''))})}
   if(p.resultado)L.push('','Resultado: '+p.resultado+(p.obsFinal?' · '+p.obsFinal:''));
   return L.join('\n');
 }
@@ -1021,29 +1072,53 @@ function formPlano(p,o){
   const tipo=p.tipo||o.tipo||'pdi',f=o.f||funcById(p.funcId)||{id:p.funcId,nome:p.funcNome||''};
   const form=h('form',{novalidate:true});
   const obj=h('textarea',{id:'pl-obj',class:'fld',placeholder:tipo==='pdl'?'Ex.: Conduzir o time com mais feedback e menos retrabalho':'Ex.: Chegar a costureira qualificada até junho'});obj.value=p.objetivo||'';
-  const fortes=h('textarea',{id:'pl-fortes',class:'fld',placeholder:'Opcional'});fortes.value=p.fortes||'';
-  /* metas individuais entram depois, no próprio plano */
-  const desenv=h('textarea',{id:'pl-desenv',class:'fld',placeholder:'O que a pessoa precisa melhorar'});desenv.value=p.desenvolver||'';
+  const fortes=h('textarea',{id:'pl-fortes',class:'fld',placeholder:'Um por linha. Ex.:\nCapricho no acabamento\nAjuda os colegas'});fortes.value=linhasTxt(p.fortes).join('\n');
+  const fracos=h('textarea',{id:'pl-fracos',class:'fld',placeholder:'Um por linha. Ex.:\nRitmo abaixo do setor\nPerde o foco com conversa'});fracos.value=linhasTxt(p.fracos).join('\n');
+  const notas=[['','–'],...[1,2,3,4,5].map(n=>[String(n),String(n)])];
+  /* pontos de melhoria: o que vai ser trabalhado, com nota de hoje e meta (1 a 5); é isso que mede a evolução */
+  const caixa=h('div',{class:'col',style:'gap:8px'}),linhas=[];
+  const addLinha=m=>{
+    m=m||{id:uid(),texto:'',inicial:'',meta:''};
+    const t=h('input',{id:'pl-mt-'+m.id,class:'fld',placeholder:'Ex.: Velocidade na costura reta',value:m.texto||''});t.setAttribute('aria-label','Ponto de melhoria');
+    const a=selectEl('pl-ma-'+m.id,notas,String(m.inicial||''));a.setAttribute('aria-label','Nota de hoje');
+    const mt=selectEl('pl-mm-'+m.id,notas,String(m.meta||''));mt.setAttribute('aria-label','Meta');
+    const x=h('button',{type:'button',class:'btn sec2 sm','aria-label':'Tirar este ponto'},'×');
+    const r={m,t,a,mt,el:h('div',{class:'mel-lin'},t,a,mt,x)};
+    x.addEventListener('click',()=>{linhas.splice(linhas.indexOf(r),1);r.el.remove()});
+    linhas.push(r);caixa.append(r.el);return r;
+  };
+  const antigos=(p.melhorias&&p.melhorias.length)?p.melhorias:linhasTxt(p.desenvolver).map(texto=>({id:uid(),texto,inicial:'',meta:''}));
+  antigos.forEach(addLinha);if(!linhas.length){addLinha();addLinha()}
+  const mais=h('button',{type:'button',class:'btn sec2 sm',on:{click:()=>addLinha().t.focus()}},'+ Ponto de melhoria');
   const ini=h('input',{id:'pl-ini',class:'fld',type:'date',value:p.inicio||hoje()});
   const fim=h('input',{id:'pl-fim',class:'fld',type:'date',value:p.fim||addDias(hoje(),90)});
-  const notas=[['','–'],...[1,2,3,4,5].map(n=>[String(n),String(n)])];
   const base=tipo==='pdl'?(p.competencias&&p.competencias.length?p.competencias:COMP_PDL.map(nome=>({nome}))):[];
-  const linhas=base.map((c,i)=>({nome:c.nome,a:selectEl('pl-ca-'+i,notas,String(c.atual||'')),m:selectEl('pl-cm-'+i,notas,String(c.meta||''))}));
-  linhas.forEach(l=>{l.a.setAttribute('aria-label',l.nome+': nota de hoje');l.m.setAttribute('aria-label',l.nome+': meta')});
-  const blocoC=tipo==='pdl'?h('fieldset',{},h('legend',{},'Competências de liderança: nota de 1 a 5, hoje e a meta'),h('div',{class:'comp-grade'},h('span',{class:'note'},'Competência'),h('span',{class:'note'},'Hoje'),h('span',{class:'note'},'Meta'),...linhas.flatMap(l=>[h('span',{},l.nome),l.a,l.m]))):null;
+  const comps=base.map((c,i)=>({nome:c.nome,a:selectEl('pl-ca-'+i,notas,String(c.atual||'')),m:selectEl('pl-cm-'+i,notas,String(c.meta||''))}));
+  comps.forEach(l=>{l.a.setAttribute('aria-label',l.nome+': nota de hoje');l.m.setAttribute('aria-label',l.nome+': meta')});
+  const blocoC=tipo==='pdl'?h('fieldset',{},h('legend',{},'Competências de liderança: nota de 1 a 5, hoje e a meta'),h('div',{class:'comp-grade'},h('span',{class:'note'},'Competência'),h('span',{class:'note'},'Hoje'),h('span',{class:'note'},'Meta'),...comps.flatMap(l=>[h('span',{},l.nome),l.a,l.m]))):null;
   const erro=h('div',{class:'err',role:'alert'});
-  form.append(cartaoFunc(f),campo('Objetivo do plano',obj),campo('Pontos fortes',fortes),campo('O que precisa desenvolver',desenv),blocoC,
-    h('div',{class:'grade2'},campo('Início',ini),campo('Revisão (fim do plano)',fim)),
-    novo?h('div',{class:'note'},'Depois de criar, você inclui as metas individuais e as ações com prazo, e vai registrando os acompanhamentos.'):null,
+  form.append(cartaoFunc(f),campo('Objetivo do plano',obj),h('div',{class:'grade2'},campo('Pontos fortes',fortes),campo('Pontos fracos',fracos)),
+    h('fieldset',{},h('legend',{},'Pontos de melhoria: o que vai ser trabalhado, com a nota de hoje e a meta (1 a 5)'),
+      h('div',{class:'mel-lin cab'},h('span',{class:'note'},'Ponto de melhoria'),h('span',{class:'note'},'Hoje'),h('span',{class:'note'},'Meta'),h('span')),caixa,h('div',{style:'margin-top:8px'},mais),
+      h('div',{class:'note',style:'margin-top:6px'},'1 = muito abaixo do esperado · 3 = no esperado · 5 = referência para os outros. Em cada acompanhamento você dá uma nota nova, e o plano mostra a evolução.')),
+    blocoC,h('div',{class:'grade2'},campo('Início',ini),campo('Revisão (fim do plano)',fim)),
+    novo?h('div',{class:'note'},'Depois de criar, você inclui as missões (com prazo) e vai registrando os acompanhamentos.'):null,
     erro,h('button',{class:'btn',type:'submit',id:'pl-salvar'},novo?'Criar '+PLANO_NOME[tipo]:'Salvar alterações'));
   const rec=abrirFolha((novo?'Novo ':'Editar ')+PLANO_NOME[tipo],form);
   form.addEventListener('submit',async e=>{
     e.preventDefault();
     if(!obj.value.trim()){erro.textContent='Escreva o objetivo do plano.';return}
+    const ms=linhas.filter(r=>r.t.value.trim());
+    if(!ms.length){erro.textContent='Inclua pelo menos um ponto de melhoria: é ele que mede a evolução.';return}
+    const semNota=ms.find(r=>!r.a.value||!r.mt.value);
+    if(semNota){erro.textContent='Dê a nota de hoje e a meta de "'+semNota.t.value.trim()+'".';return}
+    const baixa=ms.find(r=>+r.mt.value<=+r.a.value);
+    if(baixa){erro.textContent='A meta de "'+baixa.t.value.trim()+'" precisa ser maior que a nota de hoje.';return}
     if(!ini.value||!fim.value||fim.value<ini.value){erro.textContent='Confira as datas: a revisão vem depois do início.';return}
     const btn=form.querySelector('#pl-salvar');btn.disabled=true;
-    const dados={objetivo:obj.value.trim(),fortes:fortes.value.trim(),desenvolver:desenv.value.trim(),inicio:ini.value,fim:fim.value};
-    if(tipo==='pdl')dados.competencias=linhas.map(l=>({nome:l.nome,atual:+l.a.value||'',meta:+l.m.value||''}));
+    const dados={objetivo:obj.value.trim(),fortes:linhasTxt(fortes.value).join('\n'),fracos:linhasTxt(fracos.value).join('\n'),desenvolver:'',
+      melhorias:ms.map(r=>({id:r.m.id,texto:r.t.value.trim(),inicial:+r.a.value,meta:+r.mt.value})),inicio:ini.value,fim:fim.value};
+    if(tipo==='pdl')dados.competencias=comps.map(l=>({nome:l.nome,atual:+l.a.value||'',meta:+l.m.value||''}));
     const id=novo?uid():p.id;
     const ok=await gravar(()=>novo?setDoc('planos/'+id,Object.assign(dados,{tipo,funcId:f.id,funcNome:f.nome,timeId:f.timeId||'',setorId:setorDe(f),status:'andamento',acoes:[],checkins:[]})):updDoc('planos/'+id,dados),novo?PLANO_NOME[tipo]+' criado':'Plano salvo');
     if(ok){rec.fechar();if(novo)abrirPlano(id)}else btn.disabled=false;
@@ -1054,7 +1129,7 @@ function formConcluirPlano(p){
   const res=selectEl('pf-res',RESULTADOS.map(r=>[r,r]),RESULTADOS[0]);
   const obs=h('textarea',{id:'pf-obs',class:'fld',placeholder:'O que mudou, o que ficou para o próximo plano. Opcional'});
   const g=planoProg(p);
-  form.append(h('div',{class:'card'},h('b',{},(p.funcNome||'')+' · '+PLANO_NOME[p.tipo]),h('div',{class:'note'},g.feitas+' de '+g.total+' ações feitas')),campo('Resultado',res),campo('Observações',obs),h('button',{class:'btn',type:'submit',id:'pf-salvar'},'Encerrar plano'));
+  form.append(h('div',{class:'card'},h('b',{},(p.funcNome||'')+' · '+PLANO_NOME[p.tipo]),h('div',{class:'note'},g.feitas+' de '+g.total+' missões cumpridas')),campo('Resultado',res),campo('Observações',obs),h('button',{class:'btn',type:'submit',id:'pf-salvar'},'Encerrar plano'));
   const rec=abrirFolha('Encerrar plano',form);
   form.addEventListener('submit',async e=>{
     e.preventDefault();const btn=form.querySelector('#pf-salvar');btn.disabled=true;
@@ -1064,14 +1139,14 @@ function formConcluirPlano(p){
   });
 }
 function abrirPlano(id){
-  const topo=h('div',{class:'col'}),secM=h('div',{class:'col'}),secA=h('div',{class:'col'}),secC=h('div',{class:'col'}),rodape=h('div',{class:'row'});
+  const topo=h('div',{class:'col'}),secE=h('div',{class:'col'}),secM=h('div',{class:'col'}),secA=h('div',{class:'col'}),secC=h('div',{class:'col'}),rodape=h('div',{class:'row'});
   /* campos de digitação ficam fora do redesenho: o que está sendo escrito não se perde quando a tela atualiza */
-  const aTxt=h('input',{id:'pa-txt',class:'fld',placeholder:'Ex.: Acompanhar a costura de gola com a Ana por 2 semanas'});
-  const aTipo=selectEl('pa-tipo',TIPOS_ACAO.map(t=>[t,t]),TIPOS_ACAO[0]);
+  const aTxt=h('input',{id:'pa-txt',class:'fld',placeholder:'Ex.: Costurar 30 peças de gola por dia acompanhada pela Ana, por 2 semanas'});
+  const aMel=h('select',{id:'pa-mel',class:'fld'});
   const aPrazo=h('input',{id:'pa-prazo',class:'fld',type:'date'});
   const aResp=h('input',{id:'pa-resp',class:'fld',placeholder:'Opcional'});
   const aErro=h('div',{class:'err',role:'alert'});
-  const aBtn=h('button',{class:'btn sm',type:'button'},'Adicionar ação');
+  const aBtn=h('button',{class:'btn sm',type:'button'},'Adicionar missão');
   const mTxt=h('input',{id:'pm-txt',class:'fld',placeholder:'Ex.: Vender R$ 80 mil no mês; 95% das peças sem retrabalho'});
   const mAlvo=h('input',{id:'pm-alvo',class:'fld',placeholder:'Ex.: R$ 80.000, 95%, zero faltas'});
   const mPrazo=h('input',{id:'pm-prazo',class:'fld',type:'date'});
@@ -1085,35 +1160,71 @@ function abrirPlano(id){
     mBtn.disabled=false;if(ok){mTxt.value='';mAlvo.value='';mPrazo.value=''}
   });
   const cTxt=h('textarea',{id:'pc-txt',class:'fld',placeholder:'Como está indo, o que foi conversado, próximos passos'});
+  const cNotas={},cCaixa=h('div',{class:'col',style:'gap:6px'});
   const cBtn=h('button',{class:'btn sm',type:'button'},'Registrar acompanhamento');
+  const cErro=h('div',{class:'err',role:'alert'});
   const podeEd=p=>!!p&&(me.admin||p.tipo==='pdi');
   const salvaAcoes=(acoes,msg)=>gravar(()=>updDoc('planos/'+id,{acoes}),msg);
   aBtn.addEventListener('click',async()=>{
     const p=planoById(id);if(!p)return;
-    if(!aTxt.value.trim()){aErro.textContent='Escreva a ação.';return}
+    if(!aTxt.value.trim()){aErro.textContent='Escreva a missão.';return}
+    if(!aPrazo.value){aErro.textContent='Dê um prazo para a missão.';return}
     aErro.textContent='';aBtn.disabled=true;
-    const ok=await salvaAcoes([...(p.acoes||[]),{id:uid(),texto:aTxt.value.trim(),tipo:aTipo.value,prazo:aPrazo.value,resp:aResp.value.trim(),feito:false}],'Ação incluída');
+    const ok=await salvaAcoes([...(p.acoes||[]),{id:uid(),texto:aTxt.value.trim(),melhoriaId:aMel.value,prazo:aPrazo.value,resp:aResp.value.trim(),status:'afazer',feito:false,criadaEm:hoje()}],'Missão incluída');
     aBtn.disabled=false;if(ok){aTxt.value='';aPrazo.value='';aResp.value=''}
   });
   cBtn.addEventListener('click',async()=>{
-    const p=planoById(id);if(!p||!cTxt.value.trim())return;
-    cBtn.disabled=true;
-    const ok=await gravar(()=>updDoc('planos/'+id,{checkins:[...(p.checkins||[]),{id:uid(),data:hoje(),texto:cTxt.value.trim(),autorId:me.id,em:Date.now()}]}),'Acompanhamento registrado');
-    cBtn.disabled=false;if(ok)cTxt.value='';
+    const p=planoById(id);if(!p)return;
+    const notas={};(p.melhorias||[]).forEach(m=>{if(cNotas[m.id])notas[m.id]=+cNotas[m.id]});
+    if(!cTxt.value.trim()&&!Object.keys(notas).length){cErro.textContent='Escreva como está indo ou dê as notas.';return}
+    cErro.textContent='';cBtn.disabled=true;
+    const ok=await gravar(()=>updDoc('planos/'+id,{checkins:[...(p.checkins||[]),{id:uid(),data:hoje(),texto:cTxt.value.trim(),notas,autorId:me.id,em:Date.now()}]}),'Acompanhamento registrado');
+    cBtn.disabled=false;if(ok){cTxt.value='';Object.keys(cNotas).forEach(k=>delete cNotas[k])}
   });
   const pinta=()=>{
     const p=planoById(id);
-    if(!p){rc(topo,h('div',{class:'empty'},'Plano não encontrado.'));rc(secA,);rc(secM,);rc(secC,);rc(rodape,);return}
-    const s=planoSit(p),f=funcById(p.funcId),aberto=planoAberto(p),ed=podeEd(p)&&aberto;
+    if(!p){rc(topo,h('div',{class:'empty'},'Plano não encontrado.'));rc(secE,);rc(secA,);rc(secM,);rc(secC,);rc(rodape,);return}
+    const s=planoSit(p),f=funcById(p.funcId),aberto=planoAberto(p),ed=podeEd(p)&&aberto,ms=p.melhorias||[],e=evolucao(p);
+    const melNome=mid=>(ms.find(x=>x.id===mid)||{}).texto||'';
+    const lista=xs=>xs.length?h('ul',{class:'diag-l'},xs.map(x=>h('li',{text:x}))):h('div',{class:'note'},'Nada anotado.');
     rc(topo,h('div',{class:'card col'},
       h('div',{class:'row'},h('span',{class:'tag'+(p.tipo==='pdl'?' chalk':'')},PLANO_NOME[p.tipo]),h('b',{text:p.funcNome||(f&&f.nome)||''}),h('span',{class:'tag '+s.cls},s.txt)),
       h('div',{class:'note'},[f?[f.funcao,localNome(f)].filter(Boolean).join(' · '):'','De '+fmt(p.inicio)+' a '+fmt(p.fim),'Criado por '+nomeAutor(p.autorId)].filter(Boolean).join(' · ')),
       barraProg(p),
+      e.pct!=null?h('div',{class:'prog'},h('div',{class:'prog-t'},h('div',{class:'prog-f evo-p',style:'width:'+e.pct+'%'})),h('span',{},'Evolução: '+e.pct+'% do caminho até a meta'+(e.aval?' · '+e.aval+(e.aval>1?' avaliações':' avaliação'):' · ainda sem avaliação'))):null,
       h('p',{style:'margin:0'},h('span',{class:'note'},'Objetivo: '),p.objetivo||'-'),
-      p.fortes?h('p',{style:'margin:0'},h('span',{class:'note'},'Pontos fortes: '),p.fortes):null,
-      p.desenvolver?h('p',{style:'margin:0'},h('span',{class:'note'},'Precisa desenvolver: '),p.desenvolver):null,
       p.resultado?h('p',{style:'margin:0'},h('span',{class:'note'},'Resultado: '),p.resultado+(p.obsFinal?'. '+p.obsFinal:'')):null),
+      h('div',{class:'diag'},
+        h('div',{class:'card diag-c forte'},h('h3',{class:'h3'},'Pontos fortes'),lista(linhasTxt(p.fortes))),
+        h('div',{class:'card diag-c fraco'},h('h3',{class:'h3'},'Pontos fracos'),lista(linhasTxt(p.fracos))),
+        h('div',{class:'card diag-c melhora'},h('h3',{class:'h3'},'Pontos de melhoria'),ms.length?h('ul',{class:'diag-l'},e.it.map(x=>h('li',{},x.m.texto,h('span',{class:'note'},' · '+(x.ini||'–')+' → agora '+(x.ult||'–')+' · meta '+(x.meta||'–'))))):(p.desenvolver?h('p',{style:'margin:0'},p.desenvolver):h('div',{class:'note'},'Nada anotado.')))),
       ...(p.tipo==='pdl'?[h('div',{class:'card'},h('h3',{class:'h3',style:'margin-bottom:6px'},'Competências de liderança'),compBarras(p.competencias))]:[]));
+    rc(secE,h('h3',{class:'h3'},'Evolução'),h('div',{class:'card'},graficoEvo(p),ms.length?h('div',{class:'note',style:'margin-top:10px'},'Cinza: a nota do começo. Vinho: as notas dadas nos acompanhamentos. Linha amarela: a meta.'):null));
+    /* missões */
+    const vSel=aMel.value;aMel.replaceChildren(h('option',{value:''},'Sem ponto específico'),...ms.map(m=>h('option',{value:m.id},m.texto)));aMel.value=[...aMel.options].some(o=>o.value===vSel)?vSel:'';
+    const ordem={andamento:0,afazer:1,feita:2};
+    const mis=(p.acoes||[]).slice().sort((a,b)=>ordem[stMis(a)]-ordem[stMis(b)]||String(a.prazo||'9999').localeCompare(String(b.prazo||'9999')));
+    const salvaMis=(mid,patch,msg)=>salvaAcoes((planoById(id).acoes||[]).map(x=>x.id===mid?Object.assign({},x,patch):x),msg);
+    rc(secA,h('h3',{class:'h3'},'Missões'),
+      mis.length?h('div',{class:'list'},mis.map(a=>{
+        const st=stMis(a),atras=st!=='feita'&&a.prazo&&a.prazo<hoje();
+        const seg=h('div',{class:'seg sm',role:'group','aria-label':'Situação da missão'},Object.entries(ST_MIS).map(([k,t])=>{const b=h('button',{type:'button','aria-pressed':String(st===k)},t);b.disabled=!ed;b.addEventListener('click',()=>{if(st!==k)salvaMis(a.id,{status:k,feito:k==='feita',feitoEm:k==='feita'?hoje():''},k==='feita'?'Missão cumprida':'Missão atualizada')});return b}));
+        let como=null;
+        if(st==='feita'){como=h('input',{id:'pa-como-'+a.id,class:'fld',placeholder:'Como foi? O que a pessoa entregou (opcional)',value:a.comoFoi||''});como.disabled=!ed;como.addEventListener('change',()=>salvaMis(a.id,{comoFoi:como.value.trim()},'Anotado'))}
+        let del=null;
+        if(ed&&me.admin){del=h('button',{class:'btn warn sm',type:'button'},'Excluir');armarExcluir(del,()=>salvaAcoes((planoById(id).acoes||[]).filter(x=>x.id!==a.id),'Missão excluída'))}
+        return h('div',{class:'acao'+(st==='feita'?' feita':'')},h('div',{class:'main'},h('div',{class:'t',text:a.texto}),
+          h('div',{class:'s',text:[melNome(a.melhoriaId)?'Trabalha: '+melNome(a.melhoriaId):a.tipo||'',a.prazo?'até '+fmt(a.prazo):'',a.resp?'com '+a.resp:'',st==='feita'&&a.feitoEm?'cumprida em '+fmt(a.feitoEm):''].filter(Boolean).join(' · ')}),
+          h('div',{class:'row',style:'margin-top:6px'},seg,atras?h('span',{class:'tag bad'},'Atrasada'):null,del),como?h('div',{style:'margin-top:6px'},como):null));
+      })):h('div',{class:'empty'},'Nenhuma missão ainda. Cada missão é algo concreto, com prazo, que ajuda num ponto de melhoria: um desafio, um treino, uma prática acompanhada.'),
+      ed?h('div',{class:'card col'},campo('Nova missão',aTxt),h('div',{class:'grade3'},campo('Ponto de melhoria',aMel),campo('Prazo',aPrazo),campo('Com quem',aResp)),aErro,h('div',{},aBtn)):null);
+    /* acompanhamentos: texto e nota nova de cada ponto de melhoria */
+    rc(cCaixa,...ms.map(m=>{const sel=selectEl('pc-n-'+m.id,[['','Sem nota agora'],...[1,2,3,4,5].map(n=>[String(n),String(n)])],cNotas[m.id]||'');sel.addEventListener('change',()=>{cNotas[m.id]=sel.value});const ult=evolucao(p).it.find(x=>x.m.id===m.id);
+      return h('label',{class:'nota-lin'},h('span',{},m.texto,h('span',{class:'note'},' · agora '+((ult&&ult.ult)||'–')+', meta '+(m.meta||'–'))),sel)}));
+    const cks=(p.checkins||[]).slice().sort((a,b)=>(b.data||'').localeCompare(a.data||'')||(b.em||0)-(a.em||0));
+    rc(secC,h('h3',{class:'h3'},'Acompanhamentos'),
+      podeEd(p)?h('div',{class:'card col'},campo('Como está indo',cTxt),ms.length?h('fieldset',{},h('legend',{},'Nota de hoje em cada ponto de melhoria (1 a 5)'),cCaixa):null,cErro,h('div',{},cBtn)):null,
+      cks.length?h('div',{class:'tl'},cks.map(c=>{const ns=ms.filter(m=>c.notas&&c.notas[m.id]);return h('div',{class:'ev'},h('div',{class:'h'},h('b',{text:fmt(c.data)}),h('span',{text:nomeAutor(c.autorId)})),c.texto?h('p',{text:c.texto}):null,ns.length?h('div',{class:'row',style:'gap:6px'},ns.map(m=>h('span',{class:'tag'},m.texto+': '+c.notas[m.id]))):null)})):h('div',{class:'empty'},'Nenhum acompanhamento ainda. Converse com a pessoa, anote como está indo e dê a nota de cada ponto de melhoria.'));
     const metas=p.metas||[];
     rc(secM,h('h3',{class:'h3'},'Metas individuais'),
       metas.length?h('div',{class:'list'},metas.map(mt=>{
@@ -1127,23 +1238,8 @@ function abrirPlano(id){
         return h('div',{class:'card col',style:'gap:8px'},h('div',{class:'row'},h('b',{class:'grow',text:mt.texto}),h('span',{class:'tag '+sit[0]},sit[1]),venc?h('span',{class:'tag bad'},'Prazo vencido'):null),
           mt.alvo||mt.prazo?h('div',{class:'note'},[mt.alvo?'Alvo: '+mt.alvo:'',mt.prazo?'até '+fmt(mt.prazo):''].filter(Boolean).join(' · ')):null,
           h('div',{class:'grade2'},campo('Realizado',real),campo('Situação',sel)),del?h('div',{},del):null);
-      })):h('div',{class:'empty'},'Nenhuma meta individual ainda. Ex.: venda do mês para o gerente, peças sem retrabalho para a costura, zero faltas no trimestre.'),
+      })):h('div',{class:'empty'},'Nenhuma meta individual. Opcional: venda do mês para o gerente, peças sem retrabalho para a costura, zero faltas no trimestre.'),
       ed?h('div',{class:'card col'},campo('Nova meta',mTxt),h('div',{class:'grade2'},campo('Alvo',mAlvo),campo('Até quando',mPrazo)),mErro,h('div',{},mBtn)):null);
-    const lista=(p.acoes||[]).slice().sort((a,b)=>(a.feito?1:0)-(b.feito?1:0)||String(a.prazo||'9999').localeCompare(String(b.prazo||'9999')));
-    rc(secA,h('h3',{class:'h3'},'Ações'),
-      lista.length?h('div',{class:'list'},lista.map(a=>{
-        const atras=!a.feito&&a.prazo&&a.prazo<hoje();
-        const cb=h('input',{type:'checkbox',id:'pa-ok-'+a.id,'aria-label':'Ação feita: '+a.texto});cb.checked=!!a.feito;cb.disabled=!ed;
-        cb.addEventListener('change',()=>salvaAcoes((planoById(id).acoes||[]).map(x=>x.id===a.id?Object.assign({},x,{feito:cb.checked,feitoEm:cb.checked?hoje():''}):x),cb.checked?'Ação feita':'Ação reaberta'));
-        let del=null;
-        if(ed&&me.admin){del=h('button',{class:'btn warn sm',type:'button'},'Excluir');armarExcluir(del,()=>salvaAcoes((planoById(id).acoes||[]).filter(x=>x.id!==a.id),'Ação excluída'))}
-        return h('div',{class:'acao'+(a.feito?' feita':'')},cb,h('div',{class:'main'},h('label',{class:'t',for:'pa-ok-'+a.id,text:a.texto}),h('div',{class:'s',text:[a.tipo,a.prazo?'até '+fmt(a.prazo):'',a.resp?'com '+a.resp:'',a.feito&&a.feitoEm?'feita em '+fmt(a.feitoEm):''].filter(Boolean).join(' · ')}),atras?h('div',{style:'margin-top:4px'},h('span',{class:'tag bad'},'Atrasada')):null),del);
-      })):h('div',{class:'empty'},'Nenhuma ação ainda. Cada ação é algo concreto, com prazo: um treino, um acompanhamento, uma prática.'),
-      ed?h('div',{class:'card col'},campo('Nova ação',aTxt),h('div',{class:'grade3'},campo('Tipo',aTipo),campo('Prazo',aPrazo),campo('Com quem',aResp)),aErro,h('div',{},aBtn)):null);
-    const cks=(p.checkins||[]).slice().sort((a,b)=>(b.data||'').localeCompare(a.data||'')||(b.em||0)-(a.em||0));
-    rc(secC,h('h3',{class:'h3'},'Acompanhamentos'),
-      podeEd(p)?h('div',{class:'card col'},campo('Novo acompanhamento',cTxt),h('div',{},cBtn)):null,
-      cks.length?h('div',{class:'tl'},cks.map(c=>h('div',{class:'ev'},h('div',{class:'h'},h('b',{text:fmt(c.data)}),h('span',{text:nomeAutor(c.autorId)})),h('p',{text:c.texto})))):h('div',{class:'empty'},'Nenhum acompanhamento ainda. Converse com a pessoa e anote aqui como está indo.'));
     let exc=null;
     if(me.admin){exc=h('button',{class:'btn warn'},'Excluir plano');armarExcluir(exc,async()=>{if(await gravar(()=>delDoc('planos/'+id),'Plano excluído'))rec.fechar()})}
     rc(rodape,
@@ -1153,7 +1249,7 @@ function abrirPlano(id){
       h('button',{class:'btn sec2',on:{click:()=>copiar(textoPlano(planoById(id)))}},'Copiar plano'),exc);
   };
   const p0=planoById(id);
-  const rec=abrirFolha(p0?PLANO_NOME[p0.tipo]+' · '+(p0.funcNome||''):'Plano',[topo,secM,secA,secC,rodape],{onClose:()=>{if(S.planoRef===pinta)S.planoRef=null}});
+  const rec=abrirFolha(p0?PLANO_NOME[p0.tipo]+' · '+(p0.funcNome||''):'Plano',[topo,secE,secA,secC,secM,rodape],{onClose:()=>{if(S.planoRef===pinta)S.planoRef=null}});
   S.planoRef=pinta;pinta();
 }
 
@@ -1172,9 +1268,10 @@ function viewPlanos(){
   const pinta=()=>{
     const q=norm(busca.value),idsV=idsVisiveis(),base=S.area==='tudo'?S.planos:S.planos.filter(p=>idsV.has(p.funcId));
     const ativos=base.filter(planoAberto);
-    const acoes=ativos.flatMap(p=>p.acoes||[]),feitas=acoes.filter(a=>a.feito).length,atras=acoes.filter(a=>!a.feito&&a.prazo&&a.prazo<hoje()).length;
+    const acoes=ativos.flatMap(p=>p.acoes||[]),feitas=acoes.filter(a=>stMis(a)==='feita').length,atras=acoes.filter(a=>stMis(a)!=='feita'&&a.prazo&&a.prazo<hoje()).length;
+    const evs=ativos.map(p=>evolucao(p).pct).filter(x=>x!=null),evM=evs.length?Math.round(evs.reduce((t,x)=>t+x,0)/evs.length):null;
     rc(tiles,tile(ativos.filter(p=>p.tipo==='pdi').length,'PDI em andamento'),me.admin?tile(ativos.filter(p=>p.tipo==='pdl').length,'PDL em andamento'):null,
-      tile(acoes.length?Math.round(feitas/acoes.length*100)+'%':'–','das ações já feitas'),tile(atras,'ações atrasadas'),tile(ativos.filter(p=>p.fim&&p.fim<hoje()).length,'revisões vencidas'));
+      tile(evM!=null?evM+'%':'–','de evolução média até a meta'),tile(acoes.length?Math.round(feitas/acoes.length*100)+'%':'–','das missões cumpridas'),tile(atras,'missões atrasadas'),tile(ativos.filter(p=>p.fim&&p.fim<hoje()).length,'revisões vencidas'));
     const fs=base.filter(p=>(tipoF==='todos'||p.tipo===tipoF)&&(stF==='todos'||(stF==='andamento'?planoAberto(p):!planoAberto(p)))&&(!q||norm(p.funcNome).includes(q)));
     const peso=p=>{const c=planoSit(p).cls;return c==='bad'?0:c==='chalk'?1:2};
     fs.sort((a,b)=>peso(a)-peso(b)||String(a.fim||'').localeCompare(String(b.fim||''))||norm(a.funcNome).localeCompare(norm(b.funcNome)));
@@ -1183,7 +1280,7 @@ function viewPlanos(){
   busca.addEventListener('input',pinta);
   raiz.append(
     h('div',{class:'row'},h('button',{class:'btn',on:{click:()=>escolherFuncionario(f=>formPlano(null,{tipo:'pdi',f}))}},'Novo PDI'),me.admin?h('button',{class:'btn sec2',on:{click:()=>escolherFuncionario(f=>formPlano(null,{tipo:'pdl',f}))}},'Novo PDL'):null),
-    h('div',{class:'note'},me.admin?'PDI: plano de desenvolvimento individual, para qualquer pessoa da equipe (o líder também faz para o time dele). PDL: plano de desenvolvimento de liderança, para quem lidera um time; só o RH faz e vê.':'PDI: plano de desenvolvimento individual de cada pessoa do seu time, com ações, prazos e acompanhamentos.'),
+    h('div',{class:'note'},me.admin?'PDI: plano de desenvolvimento individual, para qualquer pessoa da equipe (o líder também faz para o time dele). PDL: plano de desenvolvimento de liderança, para quem lidera um time; só o RH faz e vê.':'PDI: plano de desenvolvimento individual de cada pessoa do seu time: pontos fortes, fracos e de melhoria, missões com prazo e acompanhamentos com nota, para medir a evolução.'),
     tiles,busca,chipsT,chipsS,lista);
   pintaChips();pinta();
   return {node:raiz,refresh:pinta};
