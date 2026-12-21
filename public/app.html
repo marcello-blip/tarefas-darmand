@@ -1174,7 +1174,7 @@ function modulos() {
   if (tem.includes('produto')) m.push({ id: 'produto', nome: 'Produto', portal: true, abas: [['demanda', 'Demanda e produtos'], ['produto', 'Ficha do produto'], ['estoque', 'Estoque']] });
   if (tem.includes('pessoas')) m.push({ id: 'pessoas', nome: 'Pessoas', portal: true, abas: [['comunicados', 'Comunicados'], ['equipe', 'Vendedores'], ['time', d ? 'Contexto das equipes' : 'Minha equipe'], ['perfil', d ? 'Personagens' : 'Meu personagem']].filter(a => vistas.includes(a[0])) });
   if (tem.includes('comissao')) m.push({ id: 'comissao', nome: 'Comissão', portal: true, abas: [['comissao', 'Comissão dos vendedores']] });
-  if (finPode()) m.push({ id: 'financeiro', nome: 'Financeiro', abas: [['fin-resumo', 'Resumo'], ['fin-dre', 'DRE'], ['fin-lojas', 'Lojas'], ['fin-caixa', 'Fluxo de caixa'], ['fin-pe', 'Ponto de equilíbrio']] });
+  if (finPode()) m.push({ id: 'financeiro', nome: 'Financeiro', abas: [['fin-resumo', 'Resumo'], ['fin-dre', 'DRE'], ['fin-lojas', 'Lojas'], ['fin-caixa', 'Fluxo de caixa'], ['fin-pe', 'Ponto de equilíbrio'], ['fin-fabrica', 'Fábrica']] });
   m.push({ id: 'tarefas', nome: 'Tarefas', abas: [['tarefas', 'Tarefas'], ['cronograma', 'Cronograma'], ['prazos', 'Prazos'], ['projetos', 'Projetos'], ['equipe', 'Equipe']] });
   if (adminGeral()) m.push({ id: 'admin', nome: 'Admin', fim: true, abas: [['acessos', 'Pessoas e acessos']] });
   return m;
@@ -1254,7 +1254,7 @@ function desenha() {
   const g = $('.gantt'), gTopo = g && S.gScroll != null ? g.scrollTop : 0; if (g && S.gScroll != null) S.gScroll = g.scrollLeft; // guarda a rolagem entre redesenhos; quem zerou S.gScroll quer voltar ao começo
   // o que estava sendo escrito na caixa do Início não se perde quando a tela se atualiza
   const cx = $('#qTxt'), rasc = cx && cx.value ? [cx.value, $('#qData').value, $('#qRec').value] : null;
-  $('#main').innerHTML = { inicio: vInicio, tarefas: vTarefas, cronograma: vCronograma, prazos: vPrazos, projetos: () => S.projetoSel ? vProjeto() : vProjetos(), equipe: vEquipe, acessos: vAcessos, 'fin-resumo': vFinResumo, 'fin-dre': vFinDre, 'fin-lojas': vFinLojas, 'fin-caixa': vFinCaixa, 'fin-pe': vFinPe }[S.vista]();
+  $('#main').innerHTML = { inicio: vInicio, tarefas: vTarefas, cronograma: vCronograma, prazos: vPrazos, projetos: () => S.projetoSel ? vProjeto() : vProjetos(), equipe: vEquipe, acessos: vAcessos, 'fin-resumo': vFinResumo, 'fin-dre': vFinDre, 'fin-lojas': vFinLojas, 'fin-caixa': vFinCaixa, 'fin-pe': vFinPe, 'fin-fabrica': () => vFinDre(true) }[S.vista]();
   if (S.vista === 'inicio') { if (rasc) { $('#qTxt').value = rasc[0]; $('#qData').value = rasc[1]; $('#qRec').value = rasc[2]; } calBusca(); }
   const g2 = $('.gantt');
   if (g2) { if (S.gScroll == null) rolaHoje(); else g2.scrollLeft = S.gScroll; g2.scrollTop = gTopo; }
@@ -3025,10 +3025,11 @@ function vFinResumo() {
   return h + finFonte(D, `meses fechados (com faturamento): ${MES_C[D.fechados[0] - 1]} a ${MES_C[D.fechados[D.fechados.length - 1] - 1]}`);
 }
 
-function vFinDre() {
+// DRE da fábrica fica apartada: o custo dela já está no CMV das lojas, então nunca aparece junto com elas
+function vFinDre(fab) {
   if (!finPode()) return '';
   const X = finDados(); if (!X) return finEspera(); const D = X.dre_2026; if (!D) return semDre;
-  const F = finEst(), un = F.un, V = D.valores[un], todos = dreTodos(D), G = finColunas(todos, m => dreParc(D, m));
+  const F = finEst(); if (!fab && F.un === 'fabrica') F.un = 'consolidado'; const un = fab ? 'fabrica' : F.un, V = D.valores[un], todos = dreTodos(D), G = finColunas(todos, m => dreParc(D, m));
   const soma = (i, ms) => ms.reduce((s, m) => s + (V[i][m - 1] || 0), 0), iFat = dreIx(D)['#1.1'];
   const fatG = G.map(g => soma(iFat, g.ms)), fatT = soma(iFat, todos);
   const grupoDe = cod => cod.split('.').slice(0, 2).join('.'), tem = vs => vs.some(x => Math.abs(x) >= 0.5);
@@ -3044,12 +3045,16 @@ function vFinDre() {
     if (MARGEM[l.conta] && F.modo === 'rs') rows += `<tr class="m"><td>${MARGEM[l.conta]}</td>${vs.map((x, k) => `<td>${fatG[k] ? fP(x / fatG[k]) : '–'}</td>`).join('')}<td>${fatT ? fP(t / fatT) : '–'}</td></tr>`;
   });
   const u = D.unidades.find(x => x.id === un) || D.unidades[0];
-  return `<div class="fin-topo">${finSelUn(D, true)}${finSelCol()}${finSelModo()}
+  return `${fab ? finFabTopo(D, todos) : ''}<div class="fin-topo">${fab ? '' : finSelUn(D, false)}${finSelCol()}${finSelModo()}
       <button class="btn" data-fin-act="abretudo">${Object.values(F.abre).some(Boolean) ? 'Recolher as contas' : 'Abrir todas as contas'}</button>
       <label class="fin-ck"><input type="checkbox" data-fin-act="zeros" ${F.zeros ? 'checked' : ''}> linhas zeradas</label></div>
-    ${un === 'fabrica' ? '<p class="fin-nota" style="margin:0 0 12px">Custos da fábrica e da matriz: ficam fora do consolidado porque já estão no custo da mercadoria (CMV) das lojas.</p>' : ''}
-    <div class="card fin-tab"><table><thead><tr><th>${esc(u.nome)} · DRE 2026</th>${G.map(g => finTh(g.rot)).join('')}${finTh('Total')}</tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="card fin-tab"><table><thead><tr><th>${fab ? 'Fábrica e matriz' : esc(u.nome)} · DRE 2026</th>${G.map(g => finTh(g.rot)).join('')}${finTh('Total')}</tr></thead><tbody>${rows}</tbody></table></div>
     <p class="fin-nota"><b>AV% (análise vertical)</b>: quanto cada linha representa do faturamento bruto da mesma coluna. Toque num grupo (▸) para abrir as contas.${G.some(g => /\*/.test(g.rot)) ? ' * Coluna com mês ainda sem faturamento (só as provisões que a planilha já lança, como 13º e IPTU) ou incompleta.' : ''} O total é igual ao TOTAL da planilha.</p>` + finFonte(D);
+}
+
+function finFabTopo(D, todos) {
+  const t = todos.reduce((a, m) => a + Math.abs((D.fabricaFinal || [])[m - 1] || 0), 0), n = D.fechados.length;
+  return `<div class="kpis"><div class="kpi"><div class="r">Custo da fábrica e matriz</div><div class="v">${fMi(t)}</div><div class="r">acumulado 2026</div></div><div class="kpi"><div class="r">Média por mês</div><div class="v">${fMi(t / Math.max(1, n))}</div><div class="r">${n} meses fechados</div></div></div><p class="fin-nota" style="margin:0 0 12px">DRE à parte: o custo da fábrica e da matriz já entra no custo da mercadoria (CMV) das lojas, por isso não aparece junto com as lojas nem soma no consolidado.</p>`;
 }
 
 function vFinLojas() {
@@ -3063,10 +3068,9 @@ function vFinLojas() {
   // ranking pela margem líquida
   const rk = us.filter(u => u.id !== 'consolidado').map(u => { const f = v(u.id, 'fat'); return { u, f, ll: v(u.id, 'll'), m: f ? v(u.id, 'll') / f : 0 }; }).sort((a, b) => b.m - a.m);
   const mx = Math.max(...rk.map(r => Math.abs(r.m)), 0.01), fc = v('consolidado', 'fat'), cons = fc ? v('consolidado', 'll') / fc : 0;
-  const fabT = D.fabricaFinal ? ms.reduce((s, m) => s + (D.fabricaFinal[m - 1] || 0), 0) : 0;
   return `<div class="fin-topo">${finSelPer(D)}${finSelModo()}</div>${dreAviso(D, 'consolidado')}<section class="secao" style="margin-top:0"><h3>Margem líquida por unidade <span class="n">· ${perNome(D)} · grupo ${fP(cons)}</span></h3><div class="card fin-cx">${rk.map(r => `<div class="fin-bar ${r.m < 0 ? 'neg' : r.m >= cons ? 'll' : 'abx'}"><span>${esc(r.u.nome)}</span><span class="b"><i style="width:${Math.max(0.5, Math.abs(r.m) / mx * 100).toFixed(1)}%"></i></span><span class="p">${fP(r.m)}</span><span class="v">${fN(r.ll)}</span></div>`).join('')}</div><p class="fin-nota">Verde: acima da margem do grupo; cinza: abaixo; vermelho: prejuízo. O valor à direita é o lucro líquido em R$.</p></section>
     <section class="secao"><h3>Lado a lado <span class="n">· AV% = % do faturamento de cada unidade · toque no nome para abrir a DRE dela</span></h3><div class="card fin-tab"><table><thead><tr><th>${perNome(D)}</th>${us.map(u => finTh(`<button class="fin-lk" data-fin-un="${u.id}">${esc(u.nome)}</button>`)).join('')}</tr></thead><tbody>${body}</tbody></table></div>
-    ${fabT ? `<p class="fin-nota">Fábrica e matriz no período: ${fMi(fabT)} de custos e despesas, fora do consolidado (já estão no CMV das lojas).</p>` : ''}</section>` + finFonte(D);
+</section>` + finFonte(D);
 }
 
 function vFinCaixa() {
