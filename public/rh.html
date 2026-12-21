@@ -108,6 +108,12 @@ legend{font-size:12.5px;font-weight:500;color:var(--mute);padding:0;margin-botto
 @keyframes up{from{transform:translateY(24px);opacity:.4}to{transform:none;opacity:1}}
 .sheet header{display:flex;align-items:center;gap:8px;padding:14px 20px;border-bottom:1px solid var(--line)}
 .sheet header h2{font-size:16px;font-weight:600;flex:1;min-width:0;overflow-wrap:anywhere}
+.sheet.largo{max-width:1000px}
+.pl-cab{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.pl-cab h1{font-size:26px;margin-right:auto}
+.pl-cab .row{margin:0}
+.pl-grade{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:900px){.pl-grade{grid-template-columns:1fr}}
 .sheet .body{overflow:auto;padding:18px 20px calc(24px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px}
 .sheet .body form{display:flex;flex-direction:column;gap:14px}
 .sheet .body form>.btn[type=submit],.sheet .body>.btn{align-self:flex-end}
@@ -466,7 +472,7 @@ function abrirFolha(titulo,corpo,opts={}){
   const fechar=()=>{const i=sheets.indexOf(rec);if(i>=0)sheets.splice(i,1);bg.remove();if(opts.onClose)opts.onClose()};
   const hd=h('header',{},h('h2',{text:titulo}),h('button',{class:'x','aria-label':'Fechar',on:{click:fechar}},'×'));
   const body=h('div',{class:'body'},corpo);
-  const sh=h('div',{class:'sheet',role:'dialog','aria-modal':'true','aria-label':titulo},hd,body);
+  const sh=h('div',{class:'sheet'+(opts.largo?' largo':''),role:'dialog','aria-modal':'true','aria-label':titulo},hd,body);
   bg.append(sh);document.body.append(bg);
   const rec={fechar,body,sh};sheets.push(rec);
   return rec;
@@ -1104,7 +1110,7 @@ function formPlano(p,o){
     blocoC,h('div',{class:'grade2'},campo('Início',ini),campo('Revisão (fim do plano)',fim)),
     novo?h('div',{class:'note'},'Depois de criar, você inclui as missões (com prazo) e vai registrando os acompanhamentos.'):null,
     erro,h('button',{class:'btn',type:'submit',id:'pl-salvar'},novo?'Criar '+PLANO_NOME[tipo]:'Salvar alterações'));
-  const rec=abrirFolha((novo?'Novo ':'Editar ')+PLANO_NOME[tipo],form);
+  const rec=abrirFolha((novo?'Novo ':'Editar ')+PLANO_NOME[tipo],form,{largo:true});
   form.addEventListener('submit',async e=>{
     e.preventDefault();
     if(!obj.value.trim()){erro.textContent='Escreva o objetivo do plano.';return}
@@ -1138,7 +1144,11 @@ function formConcluirPlano(p){
     if(ok)rec.fechar();else btn.disabled=false;
   });
 }
-function abrirPlano(id){
+function abrirPlano(id){fecharTodas();location.hash='#plano/'+encodeURIComponent(id)}
+/* o plano (PDI ou PDL) abre numa página inteira, com Voltar */
+function viewPlano(){
+  const id=S.planoId;
+  const volta=()=>{if(history.length>1)history.back();else location.hash='#pdi'};
   const topo=h('div',{class:'col'}),secE=h('div',{class:'col'}),secM=h('div',{class:'col'}),secA=h('div',{class:'col'}),secC=h('div',{class:'col'}),rodape=h('div',{class:'row'});
   /* campos de digitação ficam fora do redesenho: o que está sendo escrito não se perde quando a tela atualiza */
   const aTxt=h('input',{id:'pa-txt',class:'fld',placeholder:'Ex.: Costurar 30 peças de gola por dia acompanhada pela Ana, por 2 semanas'});
@@ -1241,16 +1251,19 @@ function abrirPlano(id){
       })):h('div',{class:'empty'},'Nenhuma meta individual. Opcional: venda do mês para o gerente, peças sem retrabalho para a costura, zero faltas no trimestre.'),
       ed?h('div',{class:'card col'},campo('Nova meta',mTxt),h('div',{class:'grade2'},campo('Alvo',mAlvo),campo('Até quando',mPrazo)),mErro,h('div',{},mBtn)):null);
     let exc=null;
-    if(me.admin){exc=h('button',{class:'btn warn'},'Excluir plano');armarExcluir(exc,async()=>{if(await gravar(()=>delDoc('planos/'+id),'Plano excluído'))rec.fechar()})}
+    if(me.admin){exc=h('button',{class:'btn warn'},'Excluir plano');armarExcluir(exc,async()=>{if(await gravar(()=>delDoc('planos/'+id),'Plano excluído'))volta()})}
     rc(rodape,
       ed?h('button',{class:'btn sec2',on:{click:()=>formPlano(planoById(id))}},'Editar'):null,
       ed?h('button',{class:'btn',on:{click:()=>formConcluirPlano(planoById(id))}},'Encerrar plano'):null,
       podeEd(p)&&!aberto?h('button',{class:'btn sec2',on:{click:()=>gravar(()=>updDoc('planos/'+id,{status:'andamento',resultado:'',obsFinal:''}),'Plano reaberto')}},'Reabrir'):null,
       h('button',{class:'btn sec2',on:{click:()=>copiar(textoPlano(planoById(id)))}},'Copiar plano'),exc);
   };
-  const p0=planoById(id);
-  const rec=abrirFolha(p0?PLANO_NOME[p0.tipo]+' · '+(p0.funcNome||''):'Plano',[topo,secE,secA,secC,secM,rodape],{onClose:()=>{if(S.planoRef===pinta)S.planoRef=null}});
-  S.planoRef=pinta;pinta();
+  const titulo=h('h1',{class:'pl-tit'});
+  const raiz=h('div',{class:'col',style:'gap:18px'},h('button',{class:'voltar',on:{click:volta}},'← Voltar'),h('div',{class:'pl-cab'},titulo,rodape),topo,
+    h('div',{class:'pl-grade'},h('div',{class:'col',style:'gap:18px'},secE,secA),h('div',{class:'col',style:'gap:18px'},secC,secM)));
+  const pinta2=()=>{const p=planoById(id);titulo.textContent=p?PLANO_NOME[p.tipo]+' · '+(p.funcNome||''):'Plano';pinta()};
+  pinta2();
+  return {node:raiz,refresh:pinta2};
 }
 
 /* ---------- aba PDI e PDL ---------- */
@@ -1811,10 +1824,10 @@ function viewCadastro(){
 }
 
 /* ---------- navegação (as abas ficam no topo do DARMAND OS; aqui só a tela da aba) ---------- */
-const VIEWS={inicio:viewInicio,equipe:viewEquipe,organograma:viewOrg,pdi:viewPlanos,banco:viewBanco,avisos:viewAvisos,cadastro:viewCadastro,pessoa:viewPessoa};
-function abaAtual(){let a=(location.hash||'#inicio').slice(1);if(a.startsWith('pessoa/')){S.pessoaId=decodeURIComponent(a.slice(7));return 'pessoa'}if(!VIEWS[a]||(a==='cadastro'&&!me.admin))a='inicio';return a}
+const VIEWS={inicio:viewInicio,equipe:viewEquipe,organograma:viewOrg,pdi:viewPlanos,banco:viewBanco,avisos:viewAvisos,cadastro:viewCadastro,pessoa:viewPessoa,plano:viewPlano};
+function abaAtual(){let a=(location.hash||'#inicio').slice(1);if(a.startsWith('pessoa/')){S.pessoaId=decodeURIComponent(a.slice(7));return 'pessoa'}if(a.startsWith('plano/')){S.planoId=decodeURIComponent(a.slice(6));return 'plano'}if(!VIEWS[a]||(a==='cadastro'&&!me.admin))a='inicio';return a}
 function barraArea(){
-  if(S.tab==='cadastro'||S.tab==='pessoa')return null;
+  if(S.tab==='cadastro'||S.tab==='pessoa'||S.tab==='plano')return null;
   const tem=new Set(meusSetores(true).filter(x=>x.area==='fabrica'||S.funcs.some(f=>setorDe(f)===x.id)).map(areaDe));
   if(tem.size<2){S.area='tudo';return null}
   return h('div',{class:'seg',role:'group','aria-label':'Mostrar fábrica ou lojas'},[['tudo','Fábrica e lojas'],['fabrica','Fábrica'],['loja','Lojas']].map(([v,t])=>h('button',{'aria-pressed':String(S.area===v),on:{click:()=>{S.area=v;render()}}},t)));
