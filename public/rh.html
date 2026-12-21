@@ -268,6 +268,10 @@ a.anexo:hover{background:var(--soft);color:var(--denim)}
 .acao .s{font-size:13px;color:var(--mute)}
 .acao.feita .t{text-decoration:line-through;color:var(--mute)}
 .seg.sm button{padding:4px 10px;font-size:12.5px}
+.mic.on{background:var(--bad);border-color:var(--bad);color:#fff}
+.mic-aviso{flex:1;min-width:180px}
+.atuals{margin-top:8px;border-left:3px solid var(--line);padding-left:10px;display:flex;flex-direction:column;gap:8px}
+.atual p{margin:2px 0 0}
 .diag{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
 .diag-c{border-top:4px solid var(--line)}
 .diag-c.forte{border-top-color:var(--ok)}.diag-c.fraco{border-top-color:var(--bad)}.diag-c.melhora{border-top-color:var(--chalk)}
@@ -318,7 +322,7 @@ function toast(msg){const t=h('div',{class:'toast',role:'status'},msg);document.
 
 /* ---------- dados do formulário oficial ---------- */
 const TIPOS_RH=['Falta injustificada','Atraso','Atestado médico','Advertência verbal','Advertência escrita','Suspensão','Conduta inadequada','Descumprimento de orientação','Outro'];
-const TIPOS_SETOR=['Desempenho e meta','Qualidade e retrabalho','Desentendimento no setor','Feedback positivo','Conversa de acompanhamento','Outro'];
+const TIPOS_SETOR=['Desempenho e meta','Qualidade e retrabalho','Desentendimento no setor','Feedback positivo','Conversa de acompanhamento','Situação pessoal ou familiar','Outro'];
 const COR={'Feedback positivo':'ok','Falta injustificada':'bad','Atraso':'bad','Advertência verbal':'bad','Advertência escrita':'bad','Suspensão':'bad','Conduta inadequada':'bad','Descumprimento de orientação':'bad','Desentendimento no setor':'bad'};
 const cor=t=>COR[t]||'chalk';
 const TIPOS_SINAL=['Advertência verbal','Advertência escrita','Suspensão'];
@@ -605,23 +609,95 @@ function formRH(f,onDone,pre){
 }
 
 /* ---------- formulário: ocorrência do setor ---------- */
+/* ---------- ditado por voz (o mesmo reconhecimento do Narrar): o que é falado vai para o campo de texto ---------- */
+const SRec=window.SpeechRecognition||window.webkitSpeechRecognition;
+const ERRO_MIC={'not-allowed':'O navegador bloqueou o microfone. Clique no cadeado à esquerda do endereço do site, em Microfone, escolha Permitir e recarregue a página.',
+  'service-not-allowed':'Este navegador não liberou o reconhecimento de voz. Use o Google Chrome ou o Microsoft Edge, ou no Windows aperte Win + H para ditar.',
+  'audio-capture':'Nenhum microfone foi encontrado. Confira se ele está ligado.',
+  'network':'O reconhecimento de voz não conseguiu conectar (ele usa a internet). Tente de novo.',
+  'language-not-supported':'O navegador não reconhece português aqui. Use o Chrome ou o Edge.'};
+function campoDitado(rotulo,ta){
+  const aviso=h('div',{class:'note mic-aviso',role:'status'});
+  const b=h('button',{type:'button',class:'btn sec2 sm mic'},'🎙 Falar');
+  let r=null,on=false;
+  const para=()=>{on=false;const x=r;r=null;if(x)try{x.stop()}catch(e){}b.textContent='🎙 Falar';b.classList.remove('on');if(aviso.dataset.ouvindo){aviso.textContent='';delete aviso.dataset.ouvindo}};
+  const liga=()=>{const x=new SRec();x.lang='pt-BR';x.continuous=true;x.interimResults=false;
+    x.onresult=e=>{let fin='';for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal)fin+=e.results[i][0].transcript;
+      if(fin.trim()){ta.value=(ta.value.trim()?ta.value.replace(/\s+$/,'')+' ':'')+fin.trim();ta.dispatchEvent(new Event('input'))}};
+    x.onerror=e=>{if(ERRO_MIC[e.error]){para();aviso.textContent=ERRO_MIC[e.error]}};
+    x.onend=()=>{if(on&&r===x)setTimeout(()=>{if(on&&r===x)try{r=liga()}catch(e){para()}},250)};
+    x.start();return x};
+  b.addEventListener('click',()=>{
+    if(on){para();return}
+    if(!SRec){aviso.textContent='Este navegador não escreve a fala. Use o Chrome ou o Edge, ou no Windows aperte Win + H para ditar.';return}
+    try{r=liga()}catch(e){aviso.textContent='Não consegui abrir o microfone. Recarregue a página e tente de novo.';return}
+    on=true;b.textContent='■ Parar';b.classList.add('on');aviso.textContent='Ouvindo. Fale normalmente; o texto vai aparecendo no campo.';aviso.dataset.ouvindo='1';
+  });
+  return {el:h('div',{class:'col',style:'gap:6px'},campo(rotulo,ta),h('div',{class:'row'},b,aviso)),parar:para};
+}
+/* acompanhamento de uma conversa (ex.: "problema na família, não vai bater a meta"): fica aberta até ser resolvida,
+   com uma data para rever e as atualizações de cada mês */
+const emAcomp=c=>c.situacao==='aberta';
+const paraRever=c=>emAcomp(c)&&!!c.revisarEm&&c.revisarEm<=hoje();
+function blocoAcomp(c,podeAtualizar){
+  const xs=c.atualizacoes||[];
+  return [
+    emAcomp(c)?h('div',{class:'row',style:'margin-top:4px'},h('span',{class:'tag '+(paraRever(c)?'bad':'chalk')},'Em acompanhamento'+(c.revisarEm?' · rever em '+fmt(c.revisarEm):''))):
+      c.situacao==='resolvida'?h('div',{class:'row',style:'margin-top:4px'},h('span',{class:'tag ok'},'Resolvido'+(c.resolvidoEm?' em '+fmt(c.resolvidoEm):''))):null,
+    xs.length?h('div',{class:'atuals'},xs.map(a=>h('div',{class:'atual'},h('div',{class:'k'},fmt(a.data)+' · '+nomeAutor(a.autorId)+(a.situacao==='resolvida'?' · resolvido':'')),h('p',{text:a.texto})))):null,
+    podeAtualizar?h('button',{class:'btn sec2 sm',style:'margin-top:8px',on:{click:()=>formAtualizar(c)}},emAcomp(c)?'Atualizar':'Acrescentar atualização'):null];
+}
+function formAtualizar(c){
+  const form=h('form',{novalidate:true});
+  const data=h('input',{id:'at-data',class:'fld',type:'date',value:hoje()});
+  const txt=h('textarea',{id:'at-txt',class:'fld',placeholder:'Ex.: Conversamos de novo. A situação em casa melhorou e ela bateu a meta este mês.'});
+  const dit=campoDitado('O que mudou',txt);
+  const sit=selectEl('at-sit',[['aberta','Continua em acompanhamento'],['resolvida','Resolvido']],emAcomp(c)||!c.situacao?'aberta':c.situacao);
+  const rever=h('input',{id:'at-rever',class:'fld',type:'date',value:addDias(hoje(),30)});
+  const boxR=campo('Rever em',rever);
+  const mostra=()=>{boxR.style.display=sit.value==='aberta'?'':'none'};sit.addEventListener('change',mostra);mostra();
+  const ult=(c.atualizacoes||[]).slice(-1)[0];
+  const erro=h('div',{class:'err',role:'alert'});
+  form.append(h('div',{class:'card'},h('div',{style:'font-weight:600'},(c.funcNome||'')+' · '+c.tipo),h('div',{class:'note'},'Desde '+fmt(c.data)+(ult?' · última atualização em '+fmt(ult.data):'')),c.descricao?h('p',{style:'margin:6px 0 0'},c.descricao):null),
+    campo('Data',data),dit.el,h('div',{class:'grade2'},campo('Situação',sit),boxR),erro,h('button',{class:'btn',type:'submit',id:'at-salvar'},'Salvar atualização'));
+  const rec=abrirFolha('Atualizar acompanhamento',form,{onClose:dit.parar});
+  form.addEventListener('submit',async e=>{
+    e.preventDefault();dit.parar();
+    if(!txt.value.trim()){erro.textContent='Escreva o que mudou.';return}
+    if(sit.value==='aberta'&&!rever.value){erro.textContent='Escolha quando rever.';return}
+    const btn=form.querySelector('#at-salvar');btn.disabled=true;
+    const res=sit.value==='resolvida';
+    const ok=await gravar(()=>updDoc('conversas/'+c.id,{atualizacoes:[...(c.atualizacoes||[]),{id:uid(),data:data.value||hoje(),texto:txt.value.trim(),situacao:sit.value}],situacao:sit.value,revisarEm:res?'':rever.value,resolvidoEm:res?(data.value||hoje()):''}),res?'Marcado como resolvido':'Atualização salva');
+    if(ok)rec.fechar();else btn.disabled=false;
+  });
+}
 function formSetor(f,onDone){
   const form=h('form',{novalidate:true});
   const data=h('input',{id:'st-data',class:'fld',type:'date',value:hoje()});
   const tipo=selectEl('st-tipo',[['','Escolha o assunto…'],...TIPOS_SETOR.map(t=>[t,t])],'');
-  const desc=h('textarea',{id:'st-desc',class:'fld',placeholder:'O que foi conversado ou o que aconteceu'});
+  const desc=h('textarea',{id:'st-desc',class:'fld',placeholder:'Ex.: Conversei com ela. Está com problema na família e não vai conseguir bater a meta este mês.'});
+  const dit=campoDitado('O que foi conversado',desc);
   const prov=h('textarea',{id:'st-prov',class:'fld',placeholder:'O que ficou combinado. Opcional'});
+  const acomp=h('input',{type:'checkbox',id:'st-acomp'});
+  const rever=h('input',{id:'st-rever',class:'fld',type:'date',value:addDias(hoje(),30)});
+  const boxR=campo('Rever em',rever);
+  const mostra=()=>{boxR.style.display=acomp.checked?'':'none'};acomp.addEventListener('change',mostra);
+  tipo.addEventListener('change',()=>{if(/pessoal|Desempenho/.test(tipo.value)&&!acomp.dataset.mexeu){acomp.checked=true;mostra()}});
+  acomp.addEventListener('click',()=>{acomp.dataset.mexeu='1'});mostra();
   const ax=campoAnexos({rotulo:'Anexos (opcional): foto ou PDF'});
   const erro=h('div',{class:'err',role:'alert'});
-  form.append(cartaoFunc(f),h('div',{class:'grade2'},campo('Data',data),campo('Assunto',tipo)),campo('O que foi conversado',desc),campo('O que ficou combinado',prov),ax.el,
-    h('div',{class:'note'},'Faltas, atrasos e atestados vão para o RH: use Enviar atestado ou Avisar o RH.'),erro,
+  form.append(cartaoFunc(f),h('div',{class:'grade2'},campo('Data',data),campo('Assunto',tipo)),dit.el,campo('O que ficou combinado',prov),
+    h('fieldset',{},h('legend',{},'Acompanhamento'),h('label',{class:'opt'},acomp,'Acompanhar esta situação: ela fica em aberto e o sistema lembra de rever na data. Depois é só atualizar (ex.: no mês seguinte bateu a meta) até resolver.'),boxR),
+    ax.el,h('div',{class:'note'},'Assunto pessoal: escreva o necessário para entender o momento (ex.: problema na família), sem detalhes íntimos. Faltas, atrasos e atestados vão para o RH: use Enviar atestado ou Avisar o RH.'),erro,
     h('button',{class:'btn',type:'submit',id:'st-salvar'},'Salvar conversa'));
-  const rec=abrirFolha('Registrar conversa',form);
+  const rec=abrirFolha('Registrar conversa',form,{onClose:dit.parar});
   form.addEventListener('submit',async e=>{
-    e.preventDefault();
+    e.preventDefault();dit.parar();
     if(!tipo.value||!desc.value.trim()){erro.textContent='Escolha o assunto e escreva o que foi conversado.';return}
+    if(acomp.checked&&!rever.value){erro.textContent='Escolha quando rever a situação.';return}
     const btn=form.querySelector('#st-salvar');btn.disabled=true;
-    const ok=await gravar(async()=>{const anexos=await ax.enviar(f.id);await setDoc('conversas/'+uid(),{grupo:'setor',funcId:f.id,funcNome:f.nome,timeId:f.timeId||'',setorId:setorDe(f),setorId:setorDe(f),data:data.value||hoje(),tipo:tipo.value,descricao:desc.value.trim(),providencia:prov.value.trim(),anexos,autorId:me.id,criadoEm:Date.now()})},'Conversa registrada');
+    const ok=await gravar(async()=>{const anexos=await ax.enviar(f.id);await setDoc('conversas/'+uid(),{grupo:'setor',funcId:f.id,funcNome:f.nome,timeId:f.timeId||'',setorId:setorDe(f),data:data.value||hoje(),tipo:tipo.value,descricao:desc.value.trim(),providencia:prov.value.trim(),anexos,
+      situacao:acomp.checked?'aberta':'',revisarEm:acomp.checked?rever.value:'',atualizacoes:[],autorId:me.id,criadoEm:Date.now()})},'Conversa registrada');
     if(ok){rec.fechar();if(onDone)onDone()}else btn.disabled=false;
   });
 }
@@ -826,12 +902,12 @@ function eventosDoFunc(id){
 function textoRelatorio(f,ev){
   const L=['FICHA DE ACOMPANHAMENTO','Nome: '+f.nome,'Matrícula: '+(f.matricula||'-'),'Função: '+(f.funcao||'-'),'Setor: '+localNome(f),'Admissão: '+(fmt(f.admissao)||'-'),'Emitido em '+fmt(hoje()),''];
   ev.forEach(e=>{
-    if(e.k==='sinal'){L.push(fmt(e.x.data)+' | '+(e.x.rotulo||e.x.tipo)+(e.x.fim?' | Afastado '+periodoTxt({inicio:e.x.inicio,fim:e.x.fim,dias:e.x.dias}):'')+' (registro do RH)')}else if(e.k==='trein'){const t=e.x;L.push(fmt(t.inicio)+' | Treinamento'+(t.funcaoNova?' para '+t.funcaoNova:'')+' | '+t.dias+' dias, até '+fmt(t.fim)+' | '+(t.status==='concluido'?'Concluído: '+(t.resultado||''):'Em andamento'))}else if(e.k==='conv'||e.k==='rh'){const c=e.x;L.push(fmt(c.data)+' | '+(e.k==='rh'?'Ocorrência de RH':'Conversa')+' | '+c.tipo+' | Registrado por '+nomeAutor(c.autorId));if(c.providencia)L.push('Providência: '+c.providencia);if(c.afastFim)L.push('Afastamento: '+periodoTxt({inicio:c.afastInicio,fim:c.afastFim,dias:c.afastDias}));L.push('Fatos: '+c.descricao);if(c.docs&&c.docs.length)L.push('Documentos: '+c.docs.join(', '));if(c.orientacao)L.push('Orientação: '+c.orientacao);if(c.manifestacao)L.push('Manifestação: '+c.manifestacao);if(c.medidas&&c.medidas.length)L.push('Medida: '+c.medidas.join(', '));if(c.obs)L.push('Obs.: '+c.obs)}
+    if(e.k==='sinal'){L.push(fmt(e.x.data)+' | '+(e.x.rotulo||e.x.tipo)+(e.x.fim?' | Afastado '+periodoTxt({inicio:e.x.inicio,fim:e.x.fim,dias:e.x.dias}):'')+' (registro do RH)')}else if(e.k==='trein'){const t=e.x;L.push(fmt(t.inicio)+' | Treinamento'+(t.funcaoNova?' para '+t.funcaoNova:'')+' | '+t.dias+' dias, até '+fmt(t.fim)+' | '+(t.status==='concluido'?'Concluído: '+(t.resultado||''):'Em andamento'))}else if(e.k==='conv'||e.k==='rh'){const c=e.x;L.push(fmt(c.data)+' | '+(e.k==='rh'?'Ocorrência de RH':'Conversa')+' | '+c.tipo+' | Registrado por '+nomeAutor(c.autorId));if(c.providencia)L.push('Providência: '+c.providencia);if(c.afastFim)L.push('Afastamento: '+periodoTxt({inicio:c.afastInicio,fim:c.afastFim,dias:c.afastDias}));L.push('Fatos: '+c.descricao);if(c.docs&&c.docs.length)L.push('Documentos: '+c.docs.join(', '));if(c.orientacao)L.push('Orientação: '+c.orientacao);if(c.manifestacao)L.push('Manifestação: '+c.manifestacao);if(c.medidas&&c.medidas.length)L.push('Medida: '+c.medidas.join(', '));if(c.obs)L.push('Obs.: '+c.obs);if(c.situacao)L.push('Acompanhamento: '+(c.situacao==='aberta'?'em aberto'+(c.revisarEm?', rever em '+fmt(c.revisarEm):''):'resolvido'+(c.resolvidoEm?' em '+fmt(c.resolvidoEm):'')));(c.atualizacoes||[]).forEach(a=>L.push('Atualização de '+fmt(a.data)+' ('+nomeAutor(a.autorId)+'): '+a.texto))}
     else{const m=e.x;L.push(fmt(m.data)+' | Mudança de setor | '+lugarNome(m.deSetor,m.deTime)+' para '+lugarNome(m.paraSetor,m.paraTime));if(m.regraId&&m.regraId!=='nenhuma')L.push('Regra: '+m.regraNome+(m.fimAdaptacao?' (até '+fmt(m.fimAdaptacao)+')':''));if(m.motivo)L.push('Motivo: '+m.motivo);if(m.autorizadoPor)L.push('Autorizado por: '+m.autorizadoPor)}
     L.push('');
   });
   const pls=S.planos.filter(p=>p.funcId===f.id);
-  if(pls.length){L.push('PLANOS DE DESENVOLVIMENTO');pls.forEach(p=>{const g=planoProg(p);L.push(PLANO_NOME[p.tipo]+' | '+fmt(p.inicio)+' a '+fmt(p.fim)+' | '+planoSit(p).txt+' | '+g.feitas+' de '+g.total+' ações feitas');L.push('Objetivo: '+(p.objetivo||'-'));L.push('')})}
+  if(pls.length){L.push('PLANOS DE DESENVOLVIMENTO');pls.forEach(p=>{const g=planoProg(p);L.push(PLANO_NOME[p.tipo]+' | '+fmt(p.inicio)+' a '+fmt(p.fim)+' | '+planoSit(p).txt+' | '+g.feitas+' de '+g.total+' missões cumpridas');L.push('Objetivo: '+(p.objetivo||'-'));L.push('')})}
   return L.join('\n');
 }
 function cartaoEvento(e,podeExcluir){
@@ -858,7 +934,7 @@ function cartaoEvento(e,podeExcluir){
       c.orientacao?h('p',{},h('span',{class:'k'},'Orientação: '),c.orientacao):null,
       c.manifestacao?h('div',{class:'k'},'Manifestação: '+c.manifestacao):null,
       c.medidas&&c.medidas.length?h('div',{class:'k'},'Medida: '+c.medidas.join(', ')):null,
-      c.obs?h('p',{},h('span',{class:'k'},'Obs.: '),c.obs):null,anexosLinks(c.anexos));
+      c.obs?h('p',{},h('span',{class:'k'},'Obs.: '),c.obs):null,anexosLinks(c.anexos),e.k==='conv'?blocoAcomp(c,true):null);
     if(podeExcluir){const b=h('button',{class:'btn warn sm',style:'margin-top:8px'},'Excluir registro');armarExcluir(b,()=>gravar(async()=>{await delDoc(col+'/'+c.id)},'Registro excluído'));el.append(b)}
     return el;
   }
@@ -902,11 +978,12 @@ function viewPessoa(){
         me.admin?['Editar cadastro',()=>formFunc(f)]:null,
         me.admin?[f.status==='inativo'?'Reativar':'Marcar como desligado',()=>gravar(()=>updDoc('funcionarios/'+id,{status:f.status==='inativo'?'ativo':'inativo',desligadoEm:f.status==='inativo'?'':hoje()}),f.status==='inativo'?'Funcionário reativado':'Funcionário marcado como desligado'),f.status==='inativo'?'':'perigo']:null]));
     const pls=S.planos.filter(p=>p.funcId===id).sort((a,b)=>(planoAberto(a)?0:1)-(planoAberto(b)?0:1)||(b.criadoEm||0)-(a.criadoEm||0));
-    const ABAS=[['info','Informações'],['hist','Orientações e registros · '+ev.length],['planos','PDI e PDL · '+pls.length],['banco','Banco de horas · '+fmtH(bh.saldo)]];
+    const ABAS=[['info','Informações'],['hist','Prontuário · '+ev.length],['planos','PDI e PDL · '+pls.length],['banco','Banco de horas · '+fmtH(bh.saldo)]];
     const seg=h('div',{class:'seg',role:'group','aria-label':'Partes da ficha'},ABAS.map(([v,t])=>h('button',{'aria-pressed':String(S.pAba===v),on:{click:()=>{S.pAba=v;pinta()}}},t)));
     let corpo;
     if(S.pAba==='hist'){
-      corpo=h('div',{class:'col',style:'gap:10px'},h('div',{class:'row'},h('button',{class:'btn',on:{click:()=>formSetor(f)}},'Registrar conversa'),me.admin?h('button',{class:'btn sec2',on:{click:()=>formRH(f)}},'Ocorrência de RH'):null),
+      const nab=S.conv.filter(c=>c.funcId===id&&emAcomp(c)).length;
+      corpo=h('div',{class:'col',style:'gap:10px'},nab?h('div',{class:'banner'},nab+(nab>1?' situações em acompanhamento':' situação em acompanhamento')+'. Quando conversar de novo, use Atualizar no registro.'):null,h('div',{class:'row'},h('button',{class:'btn',on:{click:()=>formSetor(f)}},'Registrar conversa'),me.admin?h('button',{class:'btn sec2',on:{click:()=>formRH(f)}},'Ocorrência de RH'):null),
         h('div',{class:'tl'},ev.length?ev.map(e=>cartaoEvento(e,me.admin)):[h('div',{class:'empty'},'Nenhum registro ainda. Use Registrar conversa para começar o histórico.')]));
       pedirNomes(ev.map(e=>e.x.autorId));
     }else if(S.pAba==='planos'){
@@ -943,7 +1020,7 @@ function viewPessoa(){
             h('dt',{},'Registros'),h('dd',{},ev.length?String(ev.length):'nenhum'),
             h('dt',{},'PDI e PDL'),h('dd',{},pls.length?pls.filter(planoAberto).length+' em andamento de '+pls.length:'nenhum'),
             h('dt',{},'Treinamento'),h('dd',{},tr?'em andamento':'nenhum agora')),
-            h('div',{class:'row',style:'margin-top:12px'},h('button',{class:'btn sec2 sm',on:{click:()=>{S.pAba='hist';pinta()}}},'Ver orientações e registros')))));
+            h('div',{class:'row',style:'margin-top:12px'},h('button',{class:'btn sec2 sm',on:{click:()=>{S.pAba='hist';pinta()}}},'Ver prontuário')))));
     }
     rc(raiz,voltar,cab,acoes,seg,corpo);
   };
@@ -1330,13 +1407,14 @@ function viewInicioLider(){
     const pend=[
       ...afastamentos().filter(a=>ids.has(a.funcId)).map(a=>({f:a.funcId,t:(funcById(a.funcId)||{}).nome,s:(a.inicio>hoje()?'Afastamento previsto ':'Afastado ')+periodoTxt(a),c:a.inicio>hoje()?'chalk':'bad'})),
       ...S.trein.filter(t=>t.status==='andamento'&&ids.has(t.funcId)&&t.fim<=addDias(hoje(),7)).map(t=>({f:t.funcId,t:t.funcNome,s:'Treinamento termina em '+fmt(t.fim),c:'chalk'})),
+      ...S.conv.filter(c=>paraRever(c)&&ids.has(c.funcId)).map(c=>({f:c.funcId,h:true,t:c.funcNome,s:'Rever: '+c.tipo+' (conversa de '+fmt(c.data)+')',c:'chalk'})),
       ...S.planos.filter(p=>planoAberto(p)&&ids.has(p.funcId)&&planoSit(p).cls==='bad').map(p=>({p:p.id,t:p.funcNome,s:PLANO_NOME[p.tipo]+': '+planoSit(p).txt,c:'bad'}))];
     const av=avisosVisiveis().filter(a=>a.status!=='resolvido').length;
     const primeiro=String(S.names[me.id]||'').split(' ')[0];
     raiz.replaceChildren(
       h('div',{},h('h2',{style:'font-size:20px'},'Olá'+(primeiro?', '+primeiro:'')),h('div',{class:'note'},'Sua equipe: '+[...g].map(timeNome).join(', ')+' · '+fs.length+(fs.length===1?' pessoa':' pessoas'))),
       atalhos(),
-      h('section',{class:'sec'},h('h2',{},'Pede sua atenção'),pend.length?h('div',{class:'list'},pend.map(x=>h('button',{class:'item',on:{click:()=>x.p?abrirPlano(x.p):abrirFicha(x.f)}},h('span',{class:'stripe '+x.c}),h('div',{class:'main'},h('div',{class:'t',text:x.t||''}),h('div',{class:'s',text:x.s}))))):h('div',{class:'empty'},'Nada pendente. Tudo em dia na sua equipe.')),
+      h('section',{class:'sec'},h('h2',{},'Pede sua atenção'),pend.length?h('div',{class:'list'},pend.map(x=>h('button',{class:'item',on:{click:()=>x.p?abrirPlano(x.p):abrirFicha(x.f,x.h?'hist':undefined)}},h('span',{class:'stripe '+x.c}),h('div',{class:'main'},h('div',{class:'t',text:x.t||''}),h('div',{class:'s',text:x.s}))))):h('div',{class:'empty'},'Nada pendente. Tudo em dia na sua equipe.')),
       h('section',{class:'sec'},h('h2',{},'Minha equipe',h('small',{},'toque no nome para abrir a ficha')),fs.length?h('div',{class:'card setor'},fs.map(f=>linhaPessoa(f))):h('div',{class:'empty'},'Ninguém no seu setor ainda.')),
       av?h('div',{class:'note'},av+(av>1?' avisos seus aguardam':' aviso seu aguarda')+' o RH. ',h('a',{class:'lnk',href:'#avisos'},'Ver avisos')):null);
   };
@@ -1823,8 +1901,41 @@ function viewCadastro(){
   return {node:raiz,refresh:pinta};
 }
 
+/* ---------- aba Prontuário: as conversas do dia a dia com cada pessoa e o que está em acompanhamento ---------- */
+function itemConversa(c){
+  const ult=(c.atualizacoes||[]).slice(-1)[0],sit=paraRever(c)?{cls:'bad',txt:'Rever'+(c.revisarEm<hoje()?' (era '+fmt(c.revisarEm).slice(0,5)+')':' hoje')}:emAcomp(c)?{cls:'chalk',txt:'Em acompanhamento · rever em '+fmt(c.revisarEm)}:c.situacao==='resolvida'?{cls:'ok',txt:'Resolvido'+(c.resolvidoEm?' em '+fmt(c.resolvidoEm):'')}:null;
+  return h('button',{class:'item',on:{click:()=>abrirFicha(c.funcId,'hist')}},h('span',{class:'stripe '+(sit?sit.cls:cor(c.tipo))}),h('div',{class:'main'},
+    h('div',{class:'row'},h('span',{class:'t',text:c.funcNome||''}),h('span',{class:'note',text:c.tipo})),
+    h('div',{class:'s',text:(ult?fmt(ult.data)+': '+ult.texto:fmt(c.data)+': '+(c.descricao||''))}),
+    h('div',{class:'row',style:'margin-top:6px'},sit?h('span',{class:'tag '+sit.cls},sit.txt):null,h('span',{class:'note'},'por '+nomeAutor(c.autorId)+((c.atualizacoes||[]).length?' · '+c.atualizacoes.length+((c.atualizacoes.length>1)?' atualizações':' atualização'):'')))));
+}
+function viewProntuario(){
+  const raiz=h('div',{class:'col'});
+  let ver='acomp';
+  const busca=h('input',{id:'pr-busca',class:'fld',type:'search',placeholder:'Buscar por nome ou assunto'});
+  const chips=h('div',{class:'chips'}),tiles=h('div',{class:'tiles'}),lista=h('div',{class:'list'});
+  const tile=(n,t)=>h('div',{class:'tile'},h('b',{text:String(n)}),h('span',{},t));
+  const pintaChips=()=>rc(chips,...[['acomp','Em acompanhamento'],['todas','Todas as conversas'],['resolvidas','Resolvidas']].map(([v,t])=>h('button',{class:'chip','aria-pressed':String(ver===v),on:{click:()=>{ver=v;pintaChips();pinta()}}},t)));
+  const pinta=()=>{
+    const q=norm(busca.value),ids=idsVisiveis(),mes=hoje().slice(0,7);
+    const base=S.conv.filter(c=>ids.has(c.funcId));
+    rc(tiles,tile(base.filter(paraRever).length,'para rever'),tile(base.filter(emAcomp).length,'em acompanhamento'),
+      tile(base.filter(c=>c.situacao==='resolvida'&&String(c.resolvidoEm||'').startsWith(mes)).length,'resolvidas neste mês'),tile(base.filter(c=>String(c.data||'').startsWith(mes)).length,'conversas neste mês'));
+    let fs=base.filter(c=>(ver==='todas'||(ver==='acomp'?emAcomp(c):c.situacao==='resolvida'))&&(!q||norm(c.funcNome).includes(q)||norm(c.tipo).includes(q)));
+    if(ver==='acomp')fs.sort((a,b)=>String(a.revisarEm||'9').localeCompare(String(b.revisarEm||'9')));
+    else fs.sort((a,b)=>String(b.data||'').localeCompare(String(a.data||''))||(b.criadoEm||0)-(a.criadoEm||0));
+    rc(lista,...(fs.length?fs.slice(0,200).map(itemConversa):[h('div',{class:'empty'},ver==='acomp'?'Nada em acompanhamento. Quando registrar uma conversa que precisa ser revista (ex.: problema na família afetando a meta), marque Acompanhar esta situação.':'Nenhuma conversa neste filtro.')]));
+  };
+  busca.addEventListener('input',pinta);
+  raiz.append(h('div',{class:'row'},h('button',{class:'btn',on:{click:()=>escolherFuncionario(f=>formSetor(f),'Conversa com quem?')}},'Registrar conversa')),
+    h('div',{class:'note'},'O prontuário de cada pessoa: as conversas do dia a dia, sem burocracia. Dá para falar em vez de digitar. O que precisa ser revisto fica em acompanhamento até resolver; toque na pessoa para ver tudo e atualizar.'),
+    tiles,busca,chips,lista);
+  pintaChips();pinta();
+  return {node:raiz,refresh:pinta};
+}
+
 /* ---------- navegação (as abas ficam no topo do DARMAND OS; aqui só a tela da aba) ---------- */
-const VIEWS={inicio:viewInicio,equipe:viewEquipe,organograma:viewOrg,pdi:viewPlanos,banco:viewBanco,avisos:viewAvisos,cadastro:viewCadastro,pessoa:viewPessoa,plano:viewPlano};
+const VIEWS={inicio:viewInicio,equipe:viewEquipe,prontuario:viewProntuario,organograma:viewOrg,pdi:viewPlanos,banco:viewBanco,avisos:viewAvisos,cadastro:viewCadastro,pessoa:viewPessoa,plano:viewPlano};
 function abaAtual(){let a=(location.hash||'#inicio').slice(1);if(a.startsWith('pessoa/')){S.pessoaId=decodeURIComponent(a.slice(7));return 'pessoa'}if(a.startsWith('plano/')){S.planoId=decodeURIComponent(a.slice(6));return 'plano'}if(!VIEWS[a]||(a==='cadastro'&&!me.admin))a='inicio';return a}
 function barraArea(){
   if(S.tab==='cadastro'||S.tab==='pessoa'||S.tab==='plano')return null;

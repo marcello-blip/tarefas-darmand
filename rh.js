@@ -59,7 +59,7 @@ module.exports = function criaRH({ app, express, pool, auth, portal, dominio }) 
       .map(c => ({ id: c.id, funcId: c.funcId, tipo: c.tipo, rotulo: c.tipo === 'Atestado médico' ? 'Afastado' : c.tipo, data: c.data, dias: c.afastDias || 0, inicio: c.afastInicio || '', fim: c.afastFim || '', criadoEm: c.criadoEm }));
     // nomes de quem registrou e das lideranças
     const emails = new Set([...Object.keys(out.lideres), req.email]);
-    for (const k of ['conv', 'rh', 'trein', 'movs', 'avis', 'planos', 'banco']) for (const x of out[k] || []) { if (x.autorId) emails.add(x.autorId); for (const c of x.checkins || []) if (c.autorId) emails.add(c.autorId); }
+    for (const k of ['conv', 'rh', 'trein', 'movs', 'avis', 'planos', 'banco']) for (const x of out[k] || []) { if (x.autorId) emails.add(x.autorId); for (const c of [...(x.checkins || []), ...(x.atualizacoes || [])]) if (c.autorId) emails.add(c.autorId); }
     const r = await pool.query('SELECT email, nome FROM pessoas');
     out.nomes = Object.fromEntries(r.rows.filter(x => emails.has(x.email)).map(x => [x.email, x.nome || x.email]));
     res.set('Cache-Control', 'no-store').json(out);
@@ -74,7 +74,10 @@ module.exports = function criaRH({ app, express, pool, auth, portal, dominio }) 
     const doMeuTime = async fid => noMeu(fid && await le('rh_funcionarios', String(fid)));
     const so = (...ks) => Object.keys(data).every(k => ks.includes(k));
     switch (col) {
-      case 'conversas': case 'treinamentos': case 'movimentacoes': return op === 'set' && !atual && await doMeuTime(data.funcId);
+      case 'conversas':
+        if (op === 'update') return !!atual && noMeu(await le('rh_funcionarios', String(atual.funcId || ''))) && so('atualizacoes', 'situacao', 'revisarEm', 'resolvidoEm');
+        return !atual && await doMeuTime(data.funcId);
+      case 'treinamentos': case 'movimentacoes': return op === 'set' && !atual && await doMeuTime(data.funcId);
       case 'funcionarios': return op === 'update' && !!atual && noMeu(atual) && so('timeId', 'setorId', 'funcao');
       case 'avisos': { const doGrupo = id => meus.has(String(id || '')) || meus.has(tSet[id] || '');
       return op === 'set' ? !atual && doGrupo(data.timeId) : !!atual && (atual.timeId === 'todos' || doGrupo(atual.timeId)) && so('status'); }
@@ -92,6 +95,8 @@ module.exports = function criaRH({ app, express, pool, auth, portal, dominio }) 
     let novo = op === 'update' ? { ...atual, ...data } : { ...data };
     // quem registrou é sempre quem está logado (no registro novo) ou o autor original
     if (COM_AUTOR.has(col)) { novo.autorId = atual && atual.autorId ? atual.autorId : req.email; novo.criadoEm = (atual && atual.criadoEm) || +novo.criadoEm || Date.now(); }
+    // atualizações do acompanhamento: quem escreveu é quem está logado (as antigas ficam como estavam)
+    if (col === 'conversas' && Array.isArray(novo.atualizacoes)) { const velhas = new Map(((atual && atual.atualizacoes) || []).map(x => [x.id, x])); novo.atualizacoes = novo.atualizacoes.slice(0, 200).map(x => velhas.get(x.id) || { ...x, autorId: req.email }); }
     if (col === 'planos' && Array.isArray(novo.checkins)) novo.checkins = novo.checkins.map(x => ({ ...x, autorId: x.autorId || req.email }));
     if (col === 'lideres') { novo = { papel: data.papel === 'rh' ? 'rh' : 'lider', timeIds: (Array.isArray(data.timeIds) ? data.timeIds : []).map(String).slice(0, 100), por: req.email, criadoEm: (atual && atual.criadoEm) || Date.now() }; }
     if (J(novo).length > 200000) return { erro: 'Registro grande demais.', st: 400 };
