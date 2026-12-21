@@ -264,3 +264,14 @@ O servidor busca as vendas na Omie (só consultas), sem depender do computador, 
 - **A planilha META só confere:** a venda do painel é sempre a da Omie. Quando a planilha chega, as diferenças aparecem em `meses[mes].planilha` da última rodada. Venda confirmada como lançada duas vezes sai da conta pela chave fiscal: `POST /api/sync/config` com `{"ignora": ["<chave>", …]}` (a lista enviada substitui a anterior).
 - **Rotas** (token `INGEST_TOKEN`): `GET /api/sync/omie` (situação e variáveis que faltam), `POST /api/sync/omie` (`simula: true` compara sem gravar; `agenda: true`, `"conferir"` ou `false`; `rodar: false` só muda a agenda), `POST /api/sync/config` (nomes conferidos de vendedores, catálogo e CNPJs do grupo, vindos do kit).
 - **Agenda:** 8h (até ontem), 14h, 20h e 23h (até hoje). Começa desligada. Em `"conferir"` roda nos mesmos horários e só compara com o painel, sem gravar nem avisar.
+
+## Financeiro (DRE e fluxo de caixa)
+
+Módulo **Financeiro**, visível só para o **administrador** e a **diretoria** (gerente, administrativo e equipe não veem o módulo e o servidor responde 403 em `/papi/financeiro`; a coleção não sai por `/papi/col`).
+
+- **Fontes:** a planilha **DRE 2026 NOVO MÉTODO V3** (todas as abas de loja, e-commerce, fábrica e consolidado) e a **BASE DARMAND DFC - 2025 - 2026** (abas DFC MENSAL, APOIO DFC e DFC POR LOJA). Os números vêm prontos das planilhas: o sistema não recalcula DRE nem DFC, só soma meses e calcula margens (% do faturamento) e crescimento sobre 2025.
+- **Resumo:** faturamento, lucro bruto, EBITDA e lucro líquido no período (acumulado ou um mês) por unidade; "para onde vai cada R$ 100 faturados"; mês a mês; e o caixa do mesmo período (DFC) comparado com 2025.
+- **DRE:** a DRE inteira por unidade, mês a mês, com os grupos que abrem nas contas, em R$ ou em % do faturamento. O total é igual ao TOTAL da planilha: dezembro aparece marcado (*) enquanto só tiver as provisões (13º, IPTU).
+- **Lojas:** margem líquida por unidade (verde acima do grupo, cinza abaixo, vermelho prejuízo) e as lojas lado a lado; a fábrica fica fora do consolidado (já está no CMV das lojas).
+- **Fluxo de caixa:** 2025 e 2026 mês a mês, grupos que abrem nas contas do plano, indicadores (conversão em caixa, fornecedores, pessoal e tributos sobre as entradas) e a DFC por loja do mês escolhido na planilha (a planilha calcula um mês por vez).
+- **Atualização:** os dados ficam na coleção `financeiro` (documentos `dre_2026` e `dfc`), gravados por `POST /api/ingest`. A DRE é lida pelo arquivo exportado; a DFC (grande demais para exportar) pelas três abas de resumo.

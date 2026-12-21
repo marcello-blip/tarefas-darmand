@@ -8,7 +8,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
-const COLS = new Set(['lojas', 'vendas', 'analise', 'base', 'ano', 'metas', 'ecommerce', 'fabrica', 'nuvem', 'estoque', 'mov', 'gerentes', 'recados', 'leituras', 'perfis', 'equipe', 'comissao', 'hora25']);
+const COLS = new Set(['lojas', 'vendas', 'analise', 'base', 'ano', 'metas', 'ecommerce', 'fabrica', 'nuvem', 'estoque', 'mov', 'gerentes', 'recados', 'leituras', 'perfis', 'equipe', 'comissao', 'hora25', 'financeiro']);
 const UPSERT = `INSERT INTO docs(col,id,data) VALUES($1,$2,$3) ON CONFLICT (col,id) DO UPDATE SET data=EXCLUDED.data, version=docs.version+1, updated_at=now()`;
 
 const { parte, minSP, diaSP } = require('./corrida');
@@ -190,6 +190,12 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
   // ---------- API usada pela página (pelo shim) ----------
   app.get('/papi/me', pauth, (req, res) => res.json({ id: req.email, email: req.email, admin: req.admin, vinculo: req.vinc, nivel: req.acesso.nivel }));
   app.get('/papi/me/perfil', pauth, async (req, res) => res.json({ id: req.email, name: req.pessoa.nome || req.email, avatarUrl: req.pessoa.foto || '', canEdit: req.admin, verTodas: req.lojas === 'todas', lojas: req.lojas, vistas: req.acesso.vistas, nivel: req.acesso.nivel, ecom: req.acesso.ecom, ecomEm: req.acesso.ecomEm, ecomOk: req.acesso.ecomOk }));
+  // Financeiro (DRE e fluxo de caixa das planilhas): só administrador e diretoria; gerente e equipe nem recebem
+  app.get('/papi/financeiro', pauth, async (req, res) => {
+    if (!req.admin) return res.status(403).json({ erro: 'O Financeiro é só para a diretoria.' });
+    const r = await dpool.query('SELECT id, data, updated_at FROM docs WHERE col=$1', ['financeiro']);
+    res.set('Cache-Control', 'no-store').json(Object.fromEntries(r.rows.map(x => [x.id, { ...x.data, gravadoEm: x.updated_at }])));
+  });
   // pedido para ver o e-commerce: fica guardado e avisa os administradores no celular (uma vez por dia por pessoa)
   app.post('/papi/ecom/pedido', pauth, async (req, res) => {
     const a = req.acesso; if (a.ecomOk) return res.json({ ecom: 'ok' });
@@ -211,6 +217,7 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
     // e-commerce (Nuvemshop e NF-e do site): só quem o administrador aprovou
     if ((col === 'ecommerce' || col === 'nuvem') && !req.acesso.ecomOk) return res.json({ docs: [], versao: 0 });
     if (col === 'comissao' && !req.modulos.includes('comissao')) return res.json({ docs: [], versao: 0 });
+    if (col === 'financeiro') return res.json({ docs: [], versao: 0 }); // o Financeiro tem rota própria (/papi/financeiro), só para diretoria
     const so = soComissao(req); if (so && !CORTE_COM[col] && col !== 'gerentes') return res.json({ docs: [], versao: 0 });
     const restrito = !req.admin && req.lojas !== 'todas', minha = id => req.lojas !== 'todas' && req.lojas.includes(String(id).split('_')[0]);
     let docs;
