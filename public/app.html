@@ -2936,7 +2936,7 @@ main.addEventListener('click', e => {
 });
 main.addEventListener('change', e => { if (e.target.closest('[data-ac]') && !e.target.matches('#acBusca')) acMuda(e.target); });
 // ---------- Financeiro: DRE 2026 e fluxo de caixa (DFC), lidos das planilhas; só administrador e diretoria ----------
-const finPode = () => !!(S.me && S.me.portal && S.me.portal.diretoria);
+const finPode = () => !!(S.me && S.me.portal && S.me.portal.admin); // só administradores (não a diretoria)
 const MES_C = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const MES_L = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const finEst = () => S.fin || (S.fin = { dados: null, un: 'consolidado', per: 'ano', modo: 'rsav', col: 'mes', abre: {}, ano: '2026', abreCx: {}, peUn: 'consolidado' });

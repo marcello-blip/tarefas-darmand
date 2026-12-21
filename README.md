@@ -267,7 +267,7 @@ O servidor busca as vendas na Omie (só consultas), sem depender do computador, 
 
 ## Financeiro (DRE e fluxo de caixa)
 
-Módulo **Financeiro**, visível só para o **administrador** e a **diretoria** (gerente, administrativo e equipe não veem o módulo e o servidor responde 403 em `/papi/financeiro`; a coleção não sai por `/papi/col`).
+Módulo **Financeiro**, visível só para os **administradores** (desde 21/12/2026; diretoria, gerente, administrativo e equipe não veem o módulo e o servidor responde 403 em `/papi/financeiro`; a coleção não sai por `/papi/col`).
 
 - **Fontes:** a planilha **DRE 2026 NOVO MÉTODO V3** (todas as abas de loja, e-commerce, fábrica e consolidado) e a **BASE DARMAND DFC - 2025 - 2026** (abas DFC MENSAL, APOIO DFC e DFC POR LOJA). Os números vêm prontos das planilhas: o sistema não recalcula DRE nem DFC, só soma meses e calcula margens (% do faturamento) e crescimento sobre 2025.
 - **Resumo:** faturamento, lucro bruto, EBITDA e lucro líquido no período (acumulado ou um mês) por unidade; "para onde vai cada R$ 100 faturados"; mês a mês; e o caixa do mesmo período (DFC) comparado com 2025.
