@@ -393,6 +393,9 @@ const curto=n=>{const p=String(n||'').trim().split(/\s+/);return p.length>2&&/^(
 const liderDe=f=>{const l=f&&f.liderId?funcById(f.liderId):null;return l&&l.status!=='inativo'?l:null};
 const lideradosDe=id=>S.funcs.filter(f=>f.liderId===id&&f.status!=='inativo');
 function abaixoDe(chefeId,id){let x=funcById(id),n=0;while(x&&n++<300){if(x.id===chefeId)return true;x=x.liderId?funcById(x.liderId):null}return false}
+/* na escolha da liderança, primeiro quem tem cara de liderança (gerente, chefe, líder, supervisor, ou já lidera alguém), começando pelos do próprio grupo */
+const ehChefia=f=>/gerent|chef|l[ií]der|supervis|coorden|encarregad|diretor/i.test(f.funcao||'')||lideradosDe(f.id).length>0;
+const prioLider=ids=>{const g=new Set(ids),ss=new Set(ids.map(id=>setorDe(funcById(id))));return f=>(ehChefia(f)?0:2)+(g.has(f.id)||ss.has(setorDe(f))?0:1)};
 async function definirLider(ids,lider){
   if(lider)ids=ids.filter(id=>id!==lider.id); /* a própria liderança pode estar no grupo (o gerente da loja): ela não responde a si mesma */
   const ok=ids.filter(id=>{const f=funcById(id);return f&&(!lider||(id!==lider.id&&!abaixoDe(id,lider.id)))&&(f.liderId||'')!==(lider?lider.id:'')});
@@ -402,7 +405,7 @@ async function definirLider(ids,lider){
     (lider?(ok.length===1?curto(funcById(ok[0]).nome)+' agora responde a '+curto(lider.nome):ok.length+' pessoas agora respondem a '+curto(lider.nome)):(ok.length===1?'Liderança removida':'Liderança removida de '+ok.length+' pessoas'))+(pulou?' ('+pulou+' sem mudança)':''));
 }
 function escolherLider(ids,titulo){
-  escolherFuncionario(l=>definirLider(ids,l),titulo||'Quem é a liderança?',f=>ids.every(id=>id===f.id||!abaixoDe(id,f.id)));
+  escolherFuncionario(l=>definirLider(ids,l),titulo||'Quem é a liderança?',f=>ids.every(id=>id===f.id||!abaixoDe(id,f.id)),prioLider(ids));
 }
 function funcsVisiveis(){return S.funcs.filter(f=>noMeuGrupo(f)&&naArea(setorById(setorDe(f))))}
 function idsVisiveis(){return new Set(funcsVisiveis().map(f=>f.id))}
@@ -523,13 +526,13 @@ function linhaPessoa(f,sel,onSel){
 }
 
 /* ---------- escolha de funcionário ---------- */
-function escolherFuncionario(cb,titulo,filtro){
+function escolherFuncionario(cb,titulo,filtro,prior){
   const lista=h('div',{class:'list'});
   const busca=h('input',{id:'pick-busca',class:'fld',type:'search',placeholder:'Buscar por nome ou matrícula'});
   const pinta=()=>{
     const q=norm(busca.value);
-    const fs=funcsVisiveis().filter(f=>f.status!=='inativo'&&(!filtro||filtro(f))&&(!q||norm(f.nome).includes(q)||norm(f.matricula).includes(q)||norm(f.funcao).includes(q))).sort((a,b)=>a.nome.localeCompare(b.nome,'pt'));
-    lista.replaceChildren(...(fs.length?fs.slice(0,60).map(f=>h('button',{class:'item',on:{click:()=>{rec.fechar();cb(f)}}},h('div',{class:'main'},h('div',{class:'t',text:f.nome}),h('div',{class:'s',text:[f.funcao,localNome(f)].filter(Boolean).join(' · ')})))):[h('div',{class:'empty'},'Ninguém encontrado na sua equipe.')]));
+    const fs=funcsVisiveis().filter(f=>f.status!=='inativo'&&(!filtro||filtro(f))&&(!q||norm(f.nome).includes(q)||norm(f.matricula).includes(q)||norm(f.funcao).includes(q))).sort((a,b)=>(prior?prior(a)-prior(b):0)||a.nome.localeCompare(b.nome,'pt'));
+    lista.replaceChildren(...(fs.length?fs.slice(0,400).map(f=>h('button',{class:'item',on:{click:()=>{rec.fechar();cb(f)}}},h('div',{class:'main'},h('div',{class:'t',text:f.nome}),h('div',{class:'s',text:[f.funcao,localNome(f)].filter(Boolean).join(' · ')})))):[h('div',{class:'empty'},'Ninguém encontrado na sua equipe.')]));
   };
   busca.addEventListener('input',pinta);
   const rec=abrirFolha(titulo||'Escolher funcionário',[busca,lista]);pinta();setTimeout(()=>busca.focus(),50);
@@ -1294,7 +1297,7 @@ function viewEquipe(){
   const desl=h('input',{type:'checkbox',id:'eq-desl'});
   const lista=h('div',{class:'col',style:'gap:14px'});
   const sel=new Set(),nSel=h('b');
-  const barra=h('div',{class:'selbar',hidden:true},nSel,h('button',{class:'btn sm',on:{click:()=>moverEmLote([...sel],()=>{sel.clear();pinta()})}},'Mudar de setor'),h('button',{class:'btn sm',on:{click:()=>escolherFuncionario(async l=>{if(await definirLider([...sel],l)){sel.clear();pinta()}},'Quem é a liderança dessas pessoas?',x=>[...sel].every(id=>id===x.id||!abaixoDe(id,x.id)))}},'Definir liderança'),h('button',{class:'btn sec2 sm',on:{click:()=>{sel.clear();pinta()}}},'Limpar'));
+  const barra=h('div',{class:'selbar',hidden:true},nSel,h('button',{class:'btn sm',on:{click:()=>moverEmLote([...sel],()=>{sel.clear();pinta()})}},'Mudar de setor'),h('button',{class:'btn sm',on:{click:()=>escolherFuncionario(async l=>{if(await definirLider([...sel],l)){sel.clear();pinta()}},'Quem é a liderança dessas pessoas?',x=>[...sel].every(id=>id===x.id||!abaixoDe(id,x.id)),prioLider([...sel]))}},'Definir liderança'),h('button',{class:'btn sec2 sm',on:{click:()=>{sel.clear();pinta()}}},'Limpar'));
   const pintaBarra=()=>{[...sel].forEach(id=>{if(!funcById(id))sel.delete(id)});barra.hidden=!sel.size;nSel.textContent=sel.size+(sel.size===1?' pessoa selecionada':' pessoas selecionadas')};
   const pintaFiltro=()=>{const v=filtro.value;filtro.replaceChildren(h('option',{value:''},'Todos os setores'),...meusSetores().map(x=>h('option',{value:x.id},setorRot(x))),me.admin?h('option',{value:'-'},'Sem setor'):null);filtro.value=[...filtro.options].some(o=>o.value===v)?v:''};
   S.eqAbertos=S.eqAbertos||new Set();let abreTudo=false;
