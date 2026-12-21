@@ -330,9 +330,9 @@ module.exports = function criaRH({ app, express, pool, auth, portal, dominio }) 
     const [funcs, times, tudo, cfg] = await Promise.all([leCol(COLS.funcionarios), leCol(COLS.times), leCol('rh_frequencia'), le('rh_config', 'frequencia')]);
     const meus = new Set(req.rh.timeIds), tSet = Object.fromEntries(times.map(x => [x.id, String(x.setorId || '')]));
     const ve = new Set(funcs.filter(f => req.ehRH || meus.has(String(f.timeId || '')) || meus.has(String(f.setorId || tSet[f.timeId] || ''))).map(f => f.id));
-    const meusDocs = tudo.filter(d => ve.has(d.funcId));
+    const meusDocs = tudo.filter(d => ve.has(d.funcId)), semPonto = new Set(funcs.filter(f => f.semPonto).map(f => f.id));
     const serie = {};
-    for (const d of meusDocs) { const s = serie[d.mes] = serie[d.mes] || { mes: d.mes, cargaMin: 0, faltaMin: 0, faltaDias: 0, atrasoMin: 0, atrasoDias: 0, pessoas: 0, ids: [] }; s.cargaMin += d.cargaMin || 0; s.faltaMin += d.faltaMin || 0; s.faltaDias += d.faltaDias || 0; s.atrasoMin += d.atrasoMin || 0; s.atrasoDias += d.atrasoDias || 0; s.pessoas++; }
+    for (const d of meusDocs.filter(x => !semPonto.has(x.funcId))) { const s = serie[d.mes] = serie[d.mes] || { mes: d.mes, cargaMin: 0, faltaMin: 0, faltaDias: 0, atrasoMin: 0, atrasoDias: 0, pessoas: 0, ids: [] }; s.cargaMin += d.cargaMin || 0; s.faltaMin += d.faltaMin || 0; s.faltaDias += d.faltaDias || 0; s.atrasoMin += d.atrasoMin || 0; s.atrasoDias += d.atrasoDias || 0; s.pessoas++; }
     res.set('Cache-Control', 'no-store').json({ mes, docs: meusDocs.filter(d => d.mes === mes), serie: Object.values(serie).map(({ ids, ...s }) => s).sort((a, b) => a.mes.localeCompare(b.mes)),
       status: cfg ? { ultima: cfg.ultima || null, mes: (cfg.meses || {})[mes] || null } : null, configurado: !!pontuaTok().tok, rodando: freqRodando });
   });
