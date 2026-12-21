@@ -158,6 +158,55 @@ details.mais .pop button.perigo{color:var(--bad)}
 .selbar .btn.sec2{background:transparent;color:var(--bg);border-color:rgba(255,255,255,.35)}
 :root[data-tema="escuro"] .selbar .btn.sec2{border-color:rgba(0,0,0,.3)}
 .selbar[hidden]{display:none}
+/* Equipe: fábrica e lojas separadas */
+.macro{display:flex;flex-direction:column;gap:12px}
+.macro-cab{display:flex;align-items:baseline;gap:10px;padding:4px 2px 0;border-bottom:2px solid var(--ink)}
+.macro-cab h2{font-size:20px}
+.macro-cab .note{margin-left:auto}
+.setor-cab .abre{border:0;background:none;padding:0;text-align:left;cursor:pointer;color:inherit;display:flex;align-items:center;gap:8px;flex:1;min-width:0}
+.setor-cab .abre::before{content:'▸';color:var(--mute);font-size:12px;transition:transform .15s}
+.setor-cab .abre[aria-expanded=true]::before{transform:rotate(90deg)}
+/* organograma */
+.org-wrap{overflow:auto;padding:4px 0 24px;-webkit-overflow-scrolling:touch}
+.org{display:inline-flex;min-width:100%;justify-content:center}
+.org ul{display:flex;justify-content:center;margin:0;padding:22px 0 0;list-style:none;position:relative}
+.org li{position:relative;padding:22px 6px 0;display:flex;flex-direction:column;align-items:center}
+.org li::before,.org li::after{content:'';position:absolute;top:0;right:50%;width:50%;height:22px;border-top:2px solid var(--line)}
+.org li::after{right:auto;left:50%;border-left:2px solid var(--line)}
+.org li:only-child::before{display:none}
+.org li:only-child::after{border-top:0}
+.org li:first-child::before,.org li:last-child::after{border-top:0}
+.org li:first-child:not(:only-child)::after{border-radius:10px 0 0 0}
+.org li:last-child:not(:only-child)::before{border-right:2px solid var(--line);border-radius:0 10px 0 0}
+.org ul ul::before{content:'';position:absolute;top:0;left:50%;height:22px;border-left:2px solid var(--line)}
+.org>ul{padding-top:0;gap:28px;align-items:flex-start}
+.org>ul>li{padding-top:0}
+.org>ul>li::before,.org>ul>li::after{display:none}
+.ocard{width:196px;background:var(--card);border:1px solid var(--line);border-top:4px solid var(--denim);border-radius:12px;padding:9px 11px;text-align:left;box-shadow:var(--shadow);cursor:pointer;color:var(--ink);font:inherit}
+.ocard.loja{border-top-color:var(--chalk)}
+.ocard .t{font-weight:600;font-size:14px;line-height:1.25}
+.ocard .s{font-size:12px;color:var(--mute);margin-top:2px;line-height:1.3}
+.ocard .n{font-size:12px;margin-top:6px;color:var(--denim);font-weight:600}
+.ocard.achou{outline:3px solid var(--chalk);outline-offset:2px}
+[draggable=true]{cursor:grab}
+.alvo{outline:3px dashed var(--denim)!important;outline-offset:2px}
+.oequipe{width:196px;margin-top:8px;border:1px solid var(--line);border-radius:10px;background:var(--surface2);overflow:hidden}
+.oequipe button.p{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:none;padding:6px 10px;font:inherit;font-size:12.5px;color:var(--ink);cursor:pointer}
+.oequipe button.p:first-child{border-top:0}
+.oequipe button.p span{color:var(--mute)}
+.oequipe button.p.achou{background:var(--chalk);color:var(--chalk-ink)}
+.oequipe .mais{display:block;width:100%;border:0;border-top:1px solid var(--line);background:none;padding:6px 10px;font:inherit;font-size:12.5px;color:var(--denim);font-weight:600;cursor:pointer;text-align:left}
+.topo-zona{border:2px dashed var(--line);border-radius:12px;padding:10px 14px;color:var(--mute);font-size:13px;text-align:center}
+.bandeja .grupo{border-top:1px solid var(--line);padding:10px 16px}
+.bandeja .grupo:first-of-type{border-top:0}
+.bandeja .gcab{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.bandeja .gcab .gnome{font-weight:600;padding:4px 10px;border-radius:999px;background:var(--surface2);border:1px solid var(--line)}
+.bandeja .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.bandeja .chip-p{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:4px 10px;font:inherit;font-size:12.5px;color:var(--ink);cursor:pointer}
+.bandeja .chip-p span{color:var(--mute)}
+.bandeja .chip-p.achou{background:var(--chalk);color:var(--chalk-ink)}
+.bandeja h4{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute);padding:12px 16px 0}
+@media print{.org-wrap{overflow:visible}.bandeja,.topo-zona,.seg,.toolbar{display:none!important}}
 /* cadastro de setores */
 .setores{display:flex;flex-direction:column}
 .setor-lin{display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid var(--line);flex-wrap:wrap}
@@ -279,6 +328,21 @@ const timeNome=id=>!id?'Sem setor':id==='todos'?'Todos os setores':setorById(id)
 function meusGrupos(){if(me.admin)return null;const l=S.lideres[me.id];return new Set((l&&l.timeIds)||[])}
 function noMeuGrupo(f){const g=meusGrupos();return !g||g.has(f.timeId)||g.has(setorDe(f))}
 const naArea=x=>S.area==='tudo'||areaDe(x)===S.area;
+/* liderança: só existe aqui (o Pontua não tem). Cada pessoa responde a uma outra (liderId); dali sai o organograma. */
+const curto=n=>{const p=String(n||'').trim().split(/\s+/);return p.length>2&&/^(de|da|do|das|dos|e)$/i.test(p[1])?p.slice(0,3).join(' '):p.slice(0,2).join(' ')};
+const liderDe=f=>{const l=f&&f.liderId?funcById(f.liderId):null;return l&&l.status!=='inativo'?l:null};
+const lideradosDe=id=>S.funcs.filter(f=>f.liderId===id&&f.status!=='inativo');
+function abaixoDe(chefeId,id){let x=funcById(id),n=0;while(x&&n++<300){if(x.id===chefeId)return true;x=x.liderId?funcById(x.liderId):null}return false}
+async function definirLider(ids,lider){
+  const ok=ids.filter(id=>{const f=funcById(id);return f&&(!lider||(id!==lider.id&&!abaixoDe(id,lider.id)))&&(f.liderId||'')!==(lider?lider.id:'')});
+  const pulou=ids.length-ok.length;
+  if(!ok.length){toast(lider&&ids.some(id=>id===lider.id||abaixoDe(id,lider.id))?'Não dá: '+curto(lider.nome)+' responde a essa pessoa.':'Nada mudou.');return false}
+  return gravar(async()=>{for(const id of ok)await updDoc('funcionarios/'+id,{liderId:lider?lider.id:''})},
+    (lider?(ok.length===1?curto(funcById(ok[0]).nome)+' agora responde a '+curto(lider.nome):ok.length+' pessoas agora respondem a '+curto(lider.nome)):(ok.length===1?'Liderança removida':'Liderança removida de '+ok.length+' pessoas'))+(pulou?' ('+pulou+' sem mudança)':''));
+}
+function escolherLider(ids,titulo){
+  escolherFuncionario(l=>definirLider(ids,l),titulo||'Quem é a liderança?',f=>!ids.includes(f.id)&&!ids.some(id=>abaixoDe(id,f.id)));
+}
 function funcsVisiveis(){return S.funcs.filter(f=>noMeuGrupo(f)&&naArea(setorById(setorDe(f))))}
 function idsVisiveis(){return new Set(funcsVisiveis().map(f=>f.id))}
 function meusSetores(todas){const g=meusGrupos();return setoresTodos().filter(x=>(!g||g.has(x.id)||timesDoSetor(x.id).some(t=>g.has(t.id)))&&(todas||naArea(x)))}
@@ -393,21 +457,21 @@ function linhaPessoa(f,sel,onSel){
   if(sel){cb=h('input',{type:'checkbox','aria-label':'Selecionar '+f.nome});cb.checked=sel.has(f.id);cb.addEventListener('change',()=>{cb.checked?sel.add(f.id):sel.delete(f.id);if(onSel)onSel()})}
   const t=timeById(f.timeId);
   return h('div',{class:'pessoa'+(f.status==='inativo'?' inativa':'')},cb,
-    h('button',{class:'pnome',on:{click:()=>abrirFicha(f.id)}},h('span',{class:'t',text:f.nome}),h('span',{class:'s',text:[f.funcao,t?t.nome:'',f.matricula?'Mat. '+f.matricula:''].filter(Boolean).join(' · ')})),
+    h('button',{class:'pnome',on:{click:()=>abrirFicha(f.id)}},h('span',{class:'t',text:f.nome}),h('span',{class:'s',text:[f.funcao,t?t.nome:'',f.matricula?'Mat. '+f.matricula:'',liderDe(f)?'Líder: '+curto(liderDe(f).nome):''].filter(Boolean).join(' · ')})),
     h('div',{class:'ptags'},tagsPessoa(f)));
 }
 
 /* ---------- escolha de funcionário ---------- */
-function escolherFuncionario(cb){
+function escolherFuncionario(cb,titulo,filtro){
   const lista=h('div',{class:'list'});
   const busca=h('input',{id:'pick-busca',class:'fld',type:'search',placeholder:'Buscar por nome ou matrícula'});
   const pinta=()=>{
     const q=norm(busca.value);
-    const fs=funcsVisiveis().filter(f=>f.status!=='inativo'&&(!q||norm(f.nome).includes(q)||norm(f.matricula).includes(q)));
+    const fs=funcsVisiveis().filter(f=>f.status!=='inativo'&&(!filtro||filtro(f))&&(!q||norm(f.nome).includes(q)||norm(f.matricula).includes(q)||norm(f.funcao).includes(q))).sort((a,b)=>a.nome.localeCompare(b.nome,'pt'));
     lista.replaceChildren(...(fs.length?fs.slice(0,60).map(f=>h('button',{class:'item',on:{click:()=>{rec.fechar();cb(f)}}},h('div',{class:'main'},h('div',{class:'t',text:f.nome}),h('div',{class:'s',text:[f.funcao,localNome(f)].filter(Boolean).join(' · ')})))):[h('div',{class:'empty'},'Ninguém encontrado na sua equipe.')]));
   };
   busca.addEventListener('input',pinta);
-  const rec=abrirFolha('Escolher funcionário',[busca,lista]);pinta();
+  const rec=abrirFolha(titulo||'Escolher funcionário',[busca,lista]);pinta();setTimeout(()=>busca.focus(),50);
 }
 
 /* ---------- formulário: conversa ---------- */
@@ -644,15 +708,16 @@ function formFunc(f,onDone,pre){
   const setor=opcoesSetor('fn-setor');setor.value=pre.setorId||setorDe(f)||'';
   const time=h('select',{id:'fn-time',class:'fld'});ligaTimes(setor,time,f.timeId);
   const adm=h('input',{id:'fn-adm',class:'fld',type:'date',value:f.admissao||''});
+  const lid=selectEl('fn-lider',[['','Sem liderança definida'],...S.funcs.filter(x=>x.status!=='inativo'&&x.id!==f.id&&!(f.id&&abaixoDe(f.id,x.id))).sort((a,b)=>a.nome.localeCompare(b.nome,'pt')).map(x=>[x.id,x.nome+(x.funcao?' · '+x.funcao:'')])],f.liderId||'');
   const erro=h('div',{class:'err',role:'alert'});
-  form.append(campo('Nome completo',nome),h('div',{class:'grade2'},campo('Função',fun),campo('Matrícula',mat)),h('div',{class:'grade2'},campo('Setor',setor),campo('Time (opcional)',time)),campo('Data de admissão',adm),erro,h('button',{class:'btn',type:'submit',id:'fn-salvar'},novo?'Cadastrar':'Salvar alterações'));
+  form.append(campo('Nome completo',nome),h('div',{class:'grade2'},campo('Função',fun),campo('Matrícula',mat)),h('div',{class:'grade2'},campo('Setor',setor),campo('Time (opcional)',time)),h('div',{class:'grade2'},campo('Data de admissão',adm),campo('Liderança (a quem responde)',lid)),erro,h('button',{class:'btn',type:'submit',id:'fn-salvar'},novo?'Cadastrar':'Salvar alterações'));
   const rec=abrirFolha(novo?'Novo funcionário':'Editar cadastro',form);
   form.addEventListener('submit',async e=>{
     e.preventDefault();
     if(!nome.value.trim()){erro.textContent='Informe o nome.';return}
     if(!setor.value){erro.textContent='Escolha o setor.';return}
     const btn=form.querySelector('#fn-salvar');btn.disabled=true;
-    const dados={nome:nome.value.trim(),matricula:mat.value.trim(),funcao:fun.value.trim(),setorId:setor.value,timeId:time.value,admissao:adm.value,status:f.status||'ativo'};
+    const dados={nome:nome.value.trim(),matricula:mat.value.trim(),funcao:fun.value.trim(),setorId:setor.value,timeId:time.value,admissao:adm.value,liderId:lid.value,status:f.status||'ativo'};
     const ok=await gravar(()=>novo?setDoc('funcionarios/'+uid(),Object.assign(dados,{criadoEm:Date.now()})):updDoc('funcionarios/'+f.id,dados),'Cadastro salvo');
     if(ok){rec.fechar();if(onDone)onDone()}else btn.disabled=false;
   });
@@ -726,6 +791,8 @@ function abrirFicha(id){
     const ev=eventosDoFunc(id);
     topo.replaceChildren(h('div',{class:'card'},h('dl',{class:'kv'},
       h('dt',{},'Função'),h('dd',{},f.funcao||'-'),h('dt',{},'Setor'),h('dd',{},localNome(f)),h('dt',{},'Matrícula'),h('dd',{},f.matricula||'-'),h('dt',{},'Admissão'),h('dd',{},fmt(f.admissao)||'-'),
+      h('dt',{},'Liderança'),h('dd',{},liderDe(f)?h('button',{class:'lnk',on:{click:()=>abrirFicha(liderDe(f).id)}},liderDe(f).nome):'-'),
+      ...(lideradosDe(f.id).length?[h('dt',{},'Lidera'),h('dd',{},lideradosDe(f.id).length+(lideradosDe(f.id).length===1?' pessoa':' pessoas'))]:[]),
       h('dt',{},'Situação'),h('dd',{},f.status==='inativo'?'Desligado':'Ativo'))));
     const adapt=S.movs.find(m=>m.funcId===id&&m.fimAdaptacao&&m.fimAdaptacao>=hoje());
     if(adapt)topo.append(h('div',{class:'banner',style:'margin-top:8px'},'Em adaptação de meta até '+fmt(adapt.fimAdaptacao)+' ('+adapt.meta+')'));
@@ -748,6 +815,7 @@ function abrirFicha(id){
         me.admin&&tr?['Prorrogar treinamento',()=>formProrrogar(tr,f)]:null,
         [me.admin?'Aviso para a liderança':'Avisar o RH',()=>formAviso(null,{funcId:f.id})],
         ['Copiar relatório',()=>copiar(textoRelatorio(f,ev))],
+        me.admin?['Definir liderança',()=>escolherLider([f.id],'Quem é a liderança de '+curto(f.nome)+'?')]:null,
         me.admin?['Editar cadastro',()=>formFunc(f)]:null,
         me.admin?[f.status==='inativo'?'Reativar':'Marcar como desligado',()=>gravar(()=>updDoc('funcionarios/'+id,{status:f.status==='inativo'?'ativo':'inativo',desligadoEm:f.status==='inativo'?'':hoje()}),f.status==='inativo'?'Funcionário reativado':'Funcionário marcado como desligado'),f.status==='inativo'?'':'perigo']:null]));
     tl.replaceChildren(...(ev.length?ev.map(e=>cartaoEvento(e,me.admin)):[h('div',{class:'empty'},'Nenhum registro ainda. Use Registrar conversa para começar o histórico.')]));
@@ -1096,17 +1164,18 @@ function viewEquipe(){
   const desl=h('input',{type:'checkbox',id:'eq-desl'});
   const lista=h('div',{class:'col',style:'gap:14px'});
   const sel=new Set(),nSel=h('b');
-  const barra=h('div',{class:'selbar',hidden:true},nSel,h('button',{class:'btn sm',on:{click:()=>moverEmLote([...sel],()=>{sel.clear();pinta()})}},'Mudar de setor'),h('button',{class:'btn sec2 sm',on:{click:()=>{sel.clear();pinta()}}},'Limpar'));
+  const barra=h('div',{class:'selbar',hidden:true},nSel,h('button',{class:'btn sm',on:{click:()=>moverEmLote([...sel],()=>{sel.clear();pinta()})}},'Mudar de setor'),h('button',{class:'btn sm',on:{click:()=>escolherFuncionario(async l=>{if(await definirLider([...sel],l)){sel.clear();pinta()}},'Quem é a liderança dessas pessoas?',x=>!sel.has(x.id)&&![...sel].some(id=>abaixoDe(id,x.id)))}},'Definir liderança'),h('button',{class:'btn sec2 sm',on:{click:()=>{sel.clear();pinta()}}},'Limpar'));
   const pintaBarra=()=>{[...sel].forEach(id=>{if(!funcById(id))sel.delete(id)});barra.hidden=!sel.size;nSel.textContent=sel.size+(sel.size===1?' pessoa selecionada':' pessoas selecionadas')};
   const pintaFiltro=()=>{const v=filtro.value;filtro.replaceChildren(h('option',{value:''},'Todos os setores'),...meusSetores().map(x=>h('option',{value:x.id},setorRot(x))),me.admin?h('option',{value:'-'},'Sem setor'):null);filtro.value=[...filtro.options].some(o=>o.value===v)?v:''};
+  S.eqAbertos=S.eqAbertos||new Set();let abreTudo=false;
   const bloco=({x,ps})=>{
-    const at=ps.filter(f=>f.status!=='inativo').length,ts=x?timesDoSetor(x.id):[];
+    const at=ps.filter(f=>f.status!=='inativo').length,ts=x?timesDoSetor(x.id):[],chave=x?x.id:'-',aberto=abreTudo||S.eqAbertos.has(chave);
     let todos=null;
     if(me.admin&&ps.length){todos=h('input',{type:'checkbox','aria-label':'Selecionar todos de '+setorRot(x)});todos.checked=ps.every(f=>sel.has(f.id));todos.addEventListener('change',()=>{ps.forEach(f=>todos.checked?sel.add(f.id):sel.delete(f.id));pinta()})}
     return h('section',{class:'card setor'},
-      h('header',{class:'setor-cab'},todos,h('div',{class:'grow'},h('h3',{text:x?setorRot(x):'Sem setor'}),h('div',{class:'note'},[at+(at===1?' pessoa':' pessoas'),x?(x.area==='loja'?'loja':'fábrica'):'',ts.length?'times: '+ts.map(t=>t.nome).join(', '):''].filter(Boolean).join(' · '))),
+      h('header',{class:'setor-cab'},todos,h('button',{class:'abre','aria-expanded':String(aberto),on:{click:()=>{S.eqAbertos.has(chave)?S.eqAbertos.delete(chave):S.eqAbertos.add(chave);pinta()}}},h('div',{class:'grow'},h('h3',{text:x?setorRot(x):'Sem setor'}),h('div',{class:'note'},[at+(at===1?' pessoa':' pessoas'),ts.length?'times: '+ts.map(t=>t.nome).join(', '):''].filter(Boolean).join(' · ')))),
         me.admin&&x?h('button',{class:'btn sec2 sm',on:{click:()=>adicionarPessoas(x.id)}},'+ Adicionar pessoas'):null),
-      ps.length?h('div',{},ps.slice(0,400).map(f=>linhaPessoa(f,me.admin?sel:null,pintaBarra))):h('div',{class:'empty'},me.admin&&x?'Ninguém neste setor ainda. Use Adicionar pessoas.':'Ninguém neste setor ainda.'));
+      !aberto?null:ps.length?h('div',{},ps.slice(0,400).map(f=>linhaPessoa(f,me.admin?sel:null,pintaBarra))):h('div',{class:'empty'},me.admin&&x?'Ninguém neste setor ainda. Use Adicionar pessoas.':'Ninguém neste setor ainda.'));
   };
   const pinta=()=>{
     const q=norm(busca.value),ord=(a,b)=>a.nome.localeCompare(b.nome,'pt');
@@ -1117,7 +1186,10 @@ function viewEquipe(){
     if(filtro.value)gs=gs.filter(g=>(g.x?g.x.id:'-')===filtro.value);
     const vazias=!filtro.value?gs.filter(g=>g.x&&g.x.area==='loja'&&!g.ps.length):[];
     const mostra=gs.filter(g=>g.ps.length||(!q&&!vazias.includes(g)));
-    lista.replaceChildren(...mostra.map(bloco),
+    abreTudo=!!q||!!filtro.value||mostra.length===1;
+    const macro=(area,nome)=>{const gg=mostra.filter(g=>g.x&&g.x.area===area);if(!gg.length)return null;const n=gg.reduce((t,g)=>t+g.ps.filter(f=>f.status!=='inativo').length,0);
+      return h('section',{class:'macro'},h('div',{class:'macro-cab'},h('h2',{},nome),h('span',{class:'note'},n+(n===1?' pessoa':' pessoas')+' · '+gg.length+(area==='loja'?(gg.length===1?' loja':' lojas'):(gg.length===1?' setor':' setores')))),gg.map(bloco))};
+    lista.replaceChildren(...mostra.filter(g=>!g.x).map(bloco),macro('fabrica','Fábrica'),macro('loja','Lojas'),
       vazias.length&&!q?h('div',{class:'note'},'Lojas ainda sem ninguém: ',vazias.map((g,i)=>[i?', ':'',me.admin?h('button',{class:'lnk',on:{click:()=>adicionarPessoas(g.x.id)}},g.x.nome):g.x.nome])):null,
       !mostra.length?h('div',{class:'empty'},q?'Ninguém encontrado.':(me.admin?'Ninguém cadastrado ainda. Crie os setores em Cadastro e use Adicionar pessoas.':'Ninguém na sua equipe ainda.')):null);
     pintaBarra();
@@ -1126,9 +1198,71 @@ function viewEquipe(){
   raiz.append(h('div',{class:'toolbar'},busca,filtro,h('label',{class:'opt'},desl,h('span',{},'Mostrar desligados')),
       me.admin?h('button',{class:'btn sec2',on:{click:()=>adicionarPessoas()}},'Adicionar pessoas'):null,
       me.admin?h('button',{class:'btn',on:{click:()=>formFunc(null)}},'+ Novo funcionário'):null),
-    me.admin?h('div',{class:'note',style:'margin-top:-6px'},'Marque as pessoas para mudar várias de setor de uma vez.'):null,lista,barra);
+    me.admin?h('div',{class:'note',style:'margin-top:-6px'},'Clique no setor para abrir a lista. Marque as pessoas para mudar de setor ou definir a liderança de várias de uma vez.'):h('div',{class:'note',style:'margin-top:-6px'},'Clique no setor para abrir a lista.'),lista,barra);
   pintaFiltro();pinta();
   return {node:raiz,refresh:()=>{pintaFiltro();pinta()}};
+}
+
+/* ---------- aba Organograma ---------- */
+/* Monta-se arrastando: solte uma pessoa em cima de quem ela responde. Um grupo inteiro (setor) também pode ser arrastado. */
+function viewOrg(){
+  const raiz=h('div',{class:'col',style:'gap:14px'});
+  const busca=h('input',{id:'org-busca',class:'fld',type:'search',placeholder:'Achar uma pessoa no organograma'});
+  const arvore=h('div',{class:'org-wrap'}),bandeja=h('div');
+  S.orgAbertos=S.orgAbertos||new Set();
+  const arrasta=(el,dado)=>{if(!me.admin)return;el.draggable=true;el.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',dado);e.dataTransfer.effectAllowed='move'})};
+  const idsDo=dado=>dado.startsWith('f:')?[dado.slice(2)]:dado.startsWith('g:')?JSON.parse(dado.slice(2)):[];
+  const solta=(el,fn)=>{if(!me.admin)return;
+    el.addEventListener('dragover',e=>{e.preventDefault();e.dataTransfer.dropEffect='move';el.classList.add('alvo')});
+    el.addEventListener('dragleave',()=>el.classList.remove('alvo'));
+    el.addEventListener('drop',e=>{e.preventDefault();el.classList.remove('alvo');const d=e.dataTransfer.getData('text/plain');if(d)fn(idsDo(d))})};
+  const pinta=()=>{
+    const q=norm(busca.value),achou=f=>q&&(norm(f.nome).includes(q)||norm(f.funcao).includes(q));
+    const vis=funcsVisiveis().filter(f=>f.status!=='inativo'),V=new Set(vis.map(f=>f.id));
+    const chefe=f=>{const l=liderDe(f);return l&&V.has(l.id)?l:null};
+    const filhos={};vis.forEach(f=>{const l=chefe(f);if(l)(filhos[l.id]=filhos[l.id]||[]).push(f)});
+    const kids=id=>(filhos[id]||[]).slice().sort((a,b)=>(filhos[b.id]?1:0)-(filhos[a.id]?1:0)||a.nome.localeCompare(b.nome,'pt'));
+    const total=id=>kids(id).reduce((t,k)=>t+1+total(k.id),0);
+    const sub=f=>[f.funcao,localNome(f)].filter(Boolean).join(' · ');
+    const card=f=>{const n=total(f.id),x=setorById(setorDe(f));
+      const c=h('button',{class:'ocard'+(x&&x.area==='loja'?' loja':'')+(achou(f)?' achou':''),on:{click:()=>abrirFicha(f.id)}},h('div',{class:'t',text:curto(f.nome)}),h('div',{class:'s',text:sub(f)}),n?h('div',{class:'n',text:'Lidera '+n+(n===1?' pessoa':' pessoas')}):null);
+      arrasta(c,'f:'+f.id);solta(c,ids=>definirLider(ids,f));return c};
+    const no=f=>{
+      const ks=kids(f.id),lid=ks.filter(k=>filhos[k.id]),base=ks.filter(k=>!filhos[k.id]);
+      let eq=null;
+      if(base.length){const ab=S.orgAbertos.has(f.id)||!!q||base.length<=8,mostra=ab?base:base.slice(0,6);
+        eq=h('div',{class:'oequipe'},mostra.map(k=>{const b=h('button',{class:'p'+(achou(k)?' achou':''),on:{click:()=>abrirFicha(k.id)}},curto(k.nome),k.funcao?h('span',{},' · '+k.funcao):null);arrasta(b,'f:'+k.id);solta(b,ids=>definirLider(ids,k));return b}),
+          base.length>8?h('button',{class:'mais',on:{click:()=>{S.orgAbertos.has(f.id)?S.orgAbertos.delete(f.id):S.orgAbertos.add(f.id);pinta()}}},ab?'Mostrar menos':'+ '+(base.length-6)+' pessoas'):null)}
+      return h('li',{},card(f),eq,lid.length?h('ul',{},lid.map(no)):null);
+    };
+    const raizes=vis.filter(f=>!chefe(f)&&filhos[f.id]).sort((a,b)=>areaDe(setorById(setorDe(a))).localeCompare(areaDe(setorById(setorDe(b))))||total(b.id)-total(a.id));
+    const soltas=vis.filter(f=>!chefe(f)&&!filhos[f.id]);
+    arvore.replaceChildren(raizes.length?h('div',{class:'org'},h('ul',{},raizes.map(no))):h('div',{class:'empty'},me.admin?'O organograma ainda está vazio. Comece pela diretoria e pelas lideranças: arraste uma pessoa para cima de quem ela responde (pode ser na lista abaixo). Também dá para arrastar um setor inteiro.':'O RH ainda não montou o organograma.'));
+    // quem ainda não tem liderança, por fábrica e lojas, setor a setor
+    if(!soltas.length){bandeja.replaceChildren(me.admin&&raizes.length?h('div',{class:'note'},'Todo mundo já tem liderança.'):'');return}
+    const grupos=[];
+    for(const area of ['fabrica','loja']){const xs=setoresTodos().filter(x=>x.area===area).map(x=>({x,ps:soltas.filter(f=>setorDe(f)===x.id).sort((a,b)=>a.nome.localeCompare(b.nome,'pt'))})).filter(g=>g.ps.length);if(xs.length)grupos.push([area,xs])}
+    const semS=soltas.filter(f=>!setorById(setorDe(f)));
+    const grupo=({x,ps})=>{const ch=x?x.id:'-',ab=S.orgAbertos.has('b:'+ch)||!!q;
+      const nome=h('span',{class:'gnome',title:me.admin?'Arraste para cima de uma liderança para passar o grupo todo':''},(x?setorRot(x):'Sem setor')+' · '+ps.length);
+      arrasta(nome,'g:'+JSON.stringify(ps.map(f=>f.id)));
+      return h('div',{class:'grupo'},h('div',{class:'gcab'},nome,
+        h('button',{class:'lnk',on:{click:()=>{S.orgAbertos.has('b:'+ch)?S.orgAbertos.delete('b:'+ch):S.orgAbertos.add('b:'+ch);pinta()}}},ab?'esconder pessoas':'ver pessoas'),
+        me.admin?h('button',{class:'btn sec2 sm',on:{click:()=>escolherLider(ps.map(f=>f.id),'Quem é a liderança de '+(x?setorRot(x):'Sem setor')+' ('+ps.length+')?')}},'Definir liderança do grupo'):null),
+        ab?h('div',{class:'chips'},ps.map(f=>{const c=h('button',{class:'chip-p'+(achou(f)?' achou':''),title:me.admin?'Clique para escolher a liderança, ou arraste':'',on:{click:()=>me.admin?escolherLider([f.id],'Quem é a liderança de '+curto(f.nome)+'?'):abrirFicha(f.id)}},curto(f.nome),f.funcao?h('span',{},' · '+f.funcao):null);arrasta(c,'f:'+f.id);solta(c,ids=>definirLider(ids,f));return c})):null)};
+    bandeja.replaceChildren(h('section',{class:'card bandeja',style:'padding:0'},
+      h('header',{class:'setor-cab'},h('div',{class:'grow'},h('h3',{},'Ainda sem liderança · '+soltas.length),h('div',{class:'note'},me.admin?'Arraste uma pessoa (ou o nome do setor, para levar o grupo todo) para cima de quem ela responde. Ou clique e escolha.':'Pessoas da sua equipe sem liderança definida.'))),
+      ...grupos.map(([area,xs])=>[h('h4',{},area==='loja'?'Lojas':'Fábrica'),...xs.map(grupo)]).flat(),
+      semS.length?[h('h4',{},'Sem setor'),grupo({x:null,ps:semS})]:null));
+  };
+  busca.addEventListener('input',pinta);
+  raiz.append(h('div',{class:'toolbar'},busca,h('button',{class:'btn sec2',on:{click:()=>window.print()}},'Imprimir')),
+    me.admin?h('div',{class:'note',style:'margin-top:-6px'},'A liderança só existe aqui no Pessoas (o Pontua não tem) e não é apagada quando o cadastro se atualiza. Clique numa pessoa para abrir a ficha.'):null,
+arvore,me.admin?h('div',{id:'org-topo'}):null,bandeja);
+  const tz=raiz.querySelector('#org-topo');
+  const pinta2=()=>{pinta();if(tz){const t=h('div',{class:'topo-zona'},'Solte aqui para tirar a liderança de alguém');solta(t,ids=>definirLider(ids,null));tz.replaceChildren(t)}};
+  pinta2();
+  return {node:raiz,refresh:pinta2};
 }
 
 /* ---------- aba Avisos ---------- */
@@ -1447,7 +1581,7 @@ function viewCadastro(){
 }
 
 /* ---------- navegação (as abas ficam no topo do DARMAND OS; aqui só a tela da aba) ---------- */
-const VIEWS={inicio:viewInicio,equipe:viewEquipe,pdi:viewPlanos,avisos:viewAvisos,cadastro:viewCadastro};
+const VIEWS={inicio:viewInicio,equipe:viewEquipe,organograma:viewOrg,pdi:viewPlanos,avisos:viewAvisos,cadastro:viewCadastro};
 function abaAtual(){let a=(location.hash||'#inicio').slice(1);if(!VIEWS[a]||(a==='cadastro'&&!me.admin))a='inicio';return a}
 function barraArea(){
   if(S.tab==='cadastro')return null;

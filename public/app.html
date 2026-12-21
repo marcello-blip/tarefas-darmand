@@ -1178,7 +1178,7 @@ function modulos() {
   if (finPode()) m.push({ id: 'financeiro', nome: 'Financeiro', abas: [['fin-resumo', 'Resumo'], ['fin-dre', 'DRE'], ['fin-lojas', 'Lojas'], ['fin-caixa', 'Fluxo de caixa'], ['fin-pe', 'Ponto de equilíbrio'], ['fin-fabrica', 'Fábrica']] });
   // Pessoas (RH e DP, fábrica e lojas): administradores e quem o RH liberou (a liderança vê só os times dela, sem a aba Cadastro).
   // A Comissão (DP) mora aqui também: a aba abre a página do portal; quem só tem Comissão vê o módulo só com ela.
-  const rhAbas = rhPapel() ? [['inicio', rhPapel() === 'rh' ? 'Painel' : 'Início'], ['equipe', rhPapel() === 'rh' ? 'Equipe' : 'Minha equipe'], ['pdi', rhPapel() === 'rh' ? 'PDI e PDL' : 'PDI'], ['avisos', 'Avisos']] : [];
+  const rhAbas = rhPapel() ? [['inicio', rhPapel() === 'rh' ? 'Painel' : 'Início'], ['equipe', rhPapel() === 'rh' ? 'Equipe' : 'Minha equipe'], ['organograma', 'Organograma'], ['pdi', rhPapel() === 'rh' ? 'PDI e PDL' : 'PDI'], ['avisos', 'Avisos']] : [];
   if (tem.includes('comissao')) rhAbas.push(['comissao', 'Comissão']);
   if (rhPapel() === 'rh') rhAbas.push(['cadastro', 'Cadastro']);
   if (rhAbas.length) m.push({ id: 'rh', nome: 'Pessoas', rhm: true, abas: rhAbas });
