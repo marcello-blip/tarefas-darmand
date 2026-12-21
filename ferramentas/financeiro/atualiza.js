@@ -11,9 +11,11 @@ const XL = process.argv[2], ENVIAR = process.argv.includes('--enviar'), D = __di
 if (!XL || !fs.existsSync(XL)) { console.log('ERRO: informe o caminho do .xlsx da DRE (não achei: ' + XL + ')'); process.exit(1); }
 
 // 1) DFC: procura as leituras mais recentes das três abas
-const QUER = { "'DFC MENSAL'!A1:Y41": 'mensal', "'APOIO DFC'!A5:Z130": 'apoio', "'DFC POR LOJA'!A1:AA30": 'porLoja' };
+// a aba vale pelo nome (o Sheets pode devolver o intervalo recortado ao tamanho da planilha); intervalos largos para caber os meses novos
+const QUER = { "'DFC MENSAL'!A1:AZ60": 'mensal', "'APOIO DFC'!A5:AZ250": 'apoio', "'DFC POR LOJA'!A1:AA40": 'porLoja' };
 const LIMITE = Date.now() - 3 * 3600e3, achou = {};
-const guarda = (s, quando) => { try { const j = JSON.parse(s); const k = QUER[j.range]; if (k && Array.isArray(j.values) && (!achou[k] || achou[k].t < quando)) achou[k] = { t: quando, v: j.values }; } catch { } };
+const aba = r => Object.entries(QUER).find(([q]) => String(r || '').startsWith(q.split('!')[0] + '!'));
+const guarda = (s, quando) => { try { const j = JSON.parse(s); const e = aba(j.range), k = e && e[1]; if (k && Array.isArray(j.values) && (!achou[k] || achou[k].t <= quando)) achou[k] = { t: quando, v: j.values }; } catch { } };
 const anda = (x, quando) => { if (typeof x === 'string') { if (x.startsWith('{"range"')) guarda(x, quando); else if (x.startsWith('[') || x.startsWith('{')) { try { anda(JSON.parse(x), quando); } catch { } } } else if (x && typeof x === 'object') for (const k in x) anda(x[k], quando); };
 const raiz = path.join(os.homedir(), '.claude', 'projects');
 const arquivos = [];
