@@ -257,7 +257,7 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
   });
   // versões por coleção (o shim consulta a cada poucos minutos e só baixa o que mudou)
   app.get('/papi/versoes', pauth, async (req, res) => {
-    const r = await dpool.query('SELECT col, max(updated_at) AS t, count(*) AS n FROM docs GROUP BY col');
+    const r = await dpool.query('SELECT col, max(updated_at) AS t, count(*) AS n FROM docs WHERE col = ANY($1) GROUP BY col', [[...COLS]]); // só as coleções do portal (RH e outras ficam de fora)
     const o = Object.fromEntries(r.rows.map(x => [x.col, `${new Date(x.t).getTime()}:${+x.n}`]));
     // o andamento das tarefas de comunicado também conta como mudança nos comunicados
     const t = await pool.query("SELECT max(atualizado_em) AS t, count(*) AS n FROM tarefas WHERE origem LIKE 'recado:%'"); // (marcar um item do checklist também atualiza a tarefa)

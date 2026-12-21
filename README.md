@@ -97,6 +97,7 @@ Para conferir qual versão está no ar: `GET /healthz`.
 | `public/app.html` | a tela do sistema |
 | `public/login.html` | tela de entrada (quem já entrou volta sozinho pela conta Google; o login dura 90 dias e se renova a cada dia de uso) |
 | `public/marca/` | logo e ícones DARMAND |
+| `rh.js` e `public/rh.html` | módulo RH e DP (servidor com as regras de acesso, e a página) |
 | `ferramentas/dev.js` | modo de teste no computador |
 
 ## Gestão unificada: portal + tarefas
@@ -277,3 +278,15 @@ Módulo **Financeiro**, visível só para os **administradores** (desde 21/12/20
 - **Fábrica:** DRE apartada da fábrica e da matriz. Nunca aparece junto com as lojas nem soma no consolidado, porque o custo dela já está no CMV das lojas.
 - **Fluxo de caixa:** 2025 e 2026 mês a mês, grupos que abrem nas contas do plano, indicadores (conversão em caixa, fornecedores, pessoal e tributos sobre as entradas) e a DFC por loja do mês escolhido na planilha (a planilha calcula um mês por vez).
 - **Atualização:** todo dia na rodada das 8h da tarefa agendada (passo 8h): exporta a DRE em .xlsx, lê as três abas de resumo da DFC (grande demais para exportar) e roda `ferramentas/financeiro/atualiza.js` (cópia em uso em `~/.darmand-portal/financeiro`, com um node.exe próprio). Ele confere os totais com as planilhas e só então grava na coleção `financeiro` (`dre_2026` e `dfc`) por `POST /api/ingest`. Os intervalos da DFC são largos (até a coluna AZ) e a aba vale pelo nome; se a planilha mudar de formato, a conferência falha e nada é enviado.
+
+## RH e DP (fábrica)
+
+Nasceu do protótipo "Registro de equipes" (feito no chat) e virou um módulo do DARMAND OS em 21/12/2026. A página é `public/rh.html` (abre em `/rh`, num quadro, como o portal) e o servidor é `rh.js` (rotas `/rapi/...`).
+
+- **Quem vê:** os administradores sempre (RH completo). Na aba **Cadastro → Quem acessa o RH**, o RH libera outras pessoas: **Liderança** (vê só os times escolhidos, sem a aba Cadastro) ou **RH** (vê tudo; só um administrador dá esse papel). A pessoa entra com a conta Google da empresa; dá para liberar antes do primeiro acesso pelo e-mail completo.
+- **Sigilo:** as ocorrências de RH (faltas, atrasos, atestados, advertências, suspensões) só chegam ao RH. A liderança recebe apenas o sinal (advertência, suspensão ou período afastado), sem o motivo nem os detalhes. O servidor filtra tudo antes de enviar; a página não esconde nada sozinha.
+- **Painel:** pessoas por time, treinamentos e afastamentos, adaptação de meta, movimentações, faltas/atrasos/atestados dos últimos 6 meses e ocorrências de RH por time (só RH), desligamentos e os PDI/PDL que pedem atenção. Todo gráfico mostra o número.
+- **Registros:** ocorrência de RH (formulário oficial, com afastamento), ocorrência do setor (líder), treinamento com prazo, movimentação entre times com a regra de meta da mudança de setor, avisos rápidos.
+- **PDI e PDL:** plano com objetivo, pontos fortes, o que desenvolver, período e revisão; ações com tipo, prazo e responsável (marcar como feita); acompanhamentos datados; encerramento com resultado. O PDL tem ainda as competências de liderança (nota de 1 a 5, hoje e meta). PDI: RH e o líder do time. PDL: só o RH.
+- **Cadastro:** importar planilha (.xlsx ou .csv, lida na própria página, sem biblioteca de fora; quem tem a mesma matrícula é atualizado), times e acessos. Relatório de ocorrências em CSV.
+- **Dados:** tabela `docs`, coleções `rh_funcionarios`, `rh_times`, `rh_conversas`, `rh_ocorrencias`, `rh_treinamentos`, `rh_movimentacoes`, `rh_avisos`, `rh_planos` e `rh_acessos`. Ficam fora da lista do portal: `/papi/col` não as entrega.

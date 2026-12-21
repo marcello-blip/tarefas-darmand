@@ -307,13 +307,16 @@ const origemPortal = ORIGEM_URL && process.env.INGEST_TOKEN && (process.env.DATA
   };
 })() : null;
 const portal = require('./portal')({ app, express, pool, origem: origemPortal, auth, isAdmin: isAdminFixo, dominio: ALLOWED_DOMAIN, iguais, agenda, hojeSP, avisos });
+// RH e DP (fábrica): cadastro, ocorrências, treinamentos, movimentações, avisos, PDI e PDL
+const rh = require('./rh')({ app, express, pool, auth, portal, dominio: ALLOWED_DOMAIN });
+app.get('/rh', auth, (req, res) => res.set('Cache-Control', 'no-store').sendFile(path.join(__dirname, 'public', 'rh.html')));
 
 // ---------- página ----------
 app.get('/', auth, (req, res) => res.set('Cache-Control', 'no-store').sendFile(path.join(__dirname, 'public', 'app.html')));
 
 // ---------- eu ----------
 const lePrefs = p => { try { return JSON.parse(p.prefs || '{}') || {}; } catch { return {}; } };
-app.get('/api/me', auth, async (req, res) => res.json({ ...pessoaOut(req.pessoa), gestor: req.gestor, ia: ia.temChave() || DEV, agenda: await agenda.status(req.email), prefs: lePrefs(req.pessoa), portal: await portal.acesso(req.pessoa) }));
+app.get('/api/me', auth, async (req, res) => res.json({ ...pessoaOut(req.pessoa), gestor: req.gestor, ia: ia.temChave() || DEV, agenda: await agenda.status(req.email), prefs: lePrefs(req.pessoa), portal: await portal.acesso(req.pessoa), rh: await rh.papel(req.pessoa).catch(() => null) }));
 // preferências de cada pessoa (como quer ver as tarefas: lista ou quadro), valem em qualquer computador
 const PREFS = { visao: ['lista', 'quadro'], visaoInicio: ['lista', 'quadro'], tema: ['auto', 'claro', 'escuro'] };
 app.put('/api/me/prefs', auth, express.json({ limit: '5kb' }), async (req, res) => {

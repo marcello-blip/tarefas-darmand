@@ -983,7 +983,7 @@ nav#nav:empty{display:none}
   </div>
 </header>
 <main id="main"><div class="carregando">Carregando…</div></main>
-<div id="portalBox" class="oculto"><iframe id="portal" title="Vendas, produto e pessoas"></iframe></div>
+<div id="portalBox" class="oculto"><iframe id="portal" title="Vendas, produto e pessoas"></iframe><iframe id="rhq" class="oculto" title="RH e DP"></iframe></div>
 </div>
 <div class="mods-baixo" id="barra" role="navigation" aria-label="Módulos"></div>
 
@@ -1158,6 +1158,7 @@ const ICO = {
   pessoas: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.5a3.5 3.5 0 0 1 0 7M18 14c2.4.6 4 2.6 4 5.5"/>',
   tarefas: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M7.5 13l3 3 6-6"/>',
   admin: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+  rh: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16 4.6a3 3 0 0 1 0 6M18 14.8c1.8.6 3 2.2 3 4.7"/>',
   financeiro: '<path d="M3 21h18M5 21V11M10 21V7M15 21v-6M20 21V4"/><path d="M4 8l5-4 5 4 6-5"/>',
   mais: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
 };
@@ -1166,6 +1167,7 @@ const ICO = {
 const meusMods = () => (S.me && S.me.portal && S.me.portal.dados && S.me.portal.modulos) || [];
 const temPortal = () => meusMods().length > 0;
 const diretoria = () => temPortal() && !!S.me.portal.diretoria;
+const rhPapel = () => (S.me && S.me.rh && S.me.rh.papel) || null;
 const adminGeral = () => !!(S.me && S.me.portal && S.me.portal.admin);
 function modulos() {
   const d = diretoria(), m = [{ id: 'inicio', nome: 'Início' }];
@@ -1175,6 +1177,8 @@ function modulos() {
   if (tem.includes('pessoas')) m.push({ id: 'pessoas', nome: 'Pessoas', portal: true, abas: [['comunicados', 'Comunicados'], ['equipe', 'Vendedores'], ['time', d ? 'Contexto das equipes' : 'Minha equipe'], ['perfil', d ? 'Personagens' : 'Meu personagem']].filter(a => vistas.includes(a[0])) });
   if (tem.includes('comissao')) m.push({ id: 'comissao', nome: 'Comissão', portal: true, abas: [['comissao', 'Comissão dos vendedores']] });
   if (finPode()) m.push({ id: 'financeiro', nome: 'Financeiro', abas: [['fin-resumo', 'Resumo'], ['fin-dre', 'DRE'], ['fin-lojas', 'Lojas'], ['fin-caixa', 'Fluxo de caixa'], ['fin-pe', 'Ponto de equilíbrio'], ['fin-fabrica', 'Fábrica']] });
+  // RH e DP (fábrica): administradores e quem o RH liberou; a liderança vê só os times dela (e não tem a aba Cadastro)
+  if (rhPapel()) m.push({ id: 'rh', nome: 'RH e DP', rhm: true, abas: [['inicio', 'Painel'], ['equipe', 'Equipe'], ['pdi', rhPapel() === 'rh' ? 'PDI e PDL' : 'PDI'], ['avisos', 'Avisos'], ...(rhPapel() === 'rh' ? [['cadastro', 'Cadastro']] : [])] });
   m.push({ id: 'tarefas', nome: 'Tarefas', abas: [['tarefas', 'Tarefas'], ['cronograma', 'Cronograma'], ['prazos', 'Prazos'], ['projetos', 'Projetos'], ['equipe', 'Equipe']] });
   if (adminGeral()) m.push({ id: 'admin', nome: 'Admin', fim: true, abas: [['acessos', 'Pessoas e acessos']] });
   return m;
@@ -1183,7 +1187,7 @@ const modAtual = () => { const ms = modulos(); if (S.vista === 'acessos' && !adm
 function vaiModulo(id) {
   const m = modulos().find(x => x.id === id); if (!m) return;
   fechaMais();
-  if (m.portal) S.pmod = id; else { S.pmod = null; if (id === 'inicio') S.vista = 'inicio'; else if (id === 'admin') { S.vista = 'acessos'; S.acessos = null; } else if (id === 'financeiro') { if (!S.vista.startsWith('fin-')) S.vista = 'fin-resumo'; if (S.fin && !S.fin.busca) { S.fin.dados = null; S.fin.erro = null; } } else if (S.vista === 'inicio' || S.vista === 'acessos' || S.vista.startsWith('fin-')) S.vista = 'tarefas'; }
+  if (m.portal || m.rhm) S.pmod = id; else { S.pmod = null; if (id === 'inicio') S.vista = 'inicio'; else if (id === 'admin') { S.vista = 'acessos'; S.acessos = null; } else if (id === 'financeiro') { if (!S.vista.startsWith('fin-')) S.vista = 'fin-resumo'; if (S.fin && !S.fin.busca) { S.fin.dados = null; S.fin.erro = null; } } else if (S.vista === 'inicio' || S.vista === 'acessos' || S.vista.startsWith('fin-')) S.vista = 'tarefas'; }
   S.projetoSel = null; S.gScroll = null; desenha(); window.scrollTo(0, 0);
 }
 // celular: o que cabe na barra de baixo (Comissão entra quando a pessoa não tem Vendas ou Pessoas)
@@ -1201,9 +1205,10 @@ function desenhaCasca() {
   $('#barra').style.gridTemplateColumns = `repeat(${ordemCel.length + (resto.length ? 1 : 0)}, minmax(0, 1fr))`;
   $('#barra').innerHTML = ordemCel.map(id => bt(ms.find(x => x.id === id))).join('') + (resto.length ? `<button class="mod ${resto.some(x => x.id === m.id) ? 'ativo' : ''}" data-mais><svg viewBox="0 0 24 24" aria-hidden="true">${ICO.mais}</svg>Mais</button>` : '');
   $('#modTit').textContent = m.nome;
-  if (m.portal && !m.abas.some(a => a[0] === S.pv[m.id])) S.pv[m.id] = m.abas[0][0];
-  const atual = m.portal ? S.pv[m.id] : S.vista;
-  $('#nav').innerHTML = (m.abas || []).map(([k, n]) => `<button ${m.portal ? 'data-p' : 'data-v'}="${k}" class="${k === atual ? 'ativo' : ''}">${esc(n)}</button>`).join('');
+  const quadro = m.portal || m.rhm; // módulos que abrem numa página dentro de um quadro
+  if (quadro && !m.abas.some(a => a[0] === S.pv[m.id])) S.pv[m.id] = m.abas[0][0];
+  const atual = quadro ? S.pv[m.id] : S.vista;
+  $('#nav').innerHTML = (m.abas || []).map(([k, n]) => `<button ${quadro ? 'data-p' : 'data-v'}="${k}" class="${k === atual ? 'ativo' : ''}">${esc(n)}</button>`).join('');
   // loja: a diretoria escolhe; o gerente vê a sua
   const lb = $('#lojaBox'), p = S.portal;
   if (m.portal && p && (p.lojas.length || p.lojaNome)) {
@@ -1217,8 +1222,17 @@ function desenhaCasca() {
 function mostraPortal() {
   const m = modAtual(), v = S.pv[m.id], f = $('#portal');
   $('#main').classList.add('oculto'); $('#portalBox').classList.remove('oculto'); $('#casca').classList.add('no-portal');
+  f.classList.remove('oculto'); $('#rhq').classList.add('oculto');
   if (!f.dataset.on) { f.dataset.on = '1'; f.src = '/painel#' + v; }
   else { try { if (f.contentWindow.location.hash.slice(1) !== v) f.contentWindow.location.replace('/painel#' + v); } catch {} }
+}
+// RH e DP: página própria (/rh) no mesmo lugar do portal; a aba vai no endereço (#painel, #equipe...)
+function mostraRH() {
+  const v = S.pv.rh, f = $('#rhq');
+  $('#main').classList.add('oculto'); $('#portalBox').classList.remove('oculto'); $('#casca').classList.add('no-portal');
+  $('#portal').classList.add('oculto'); f.classList.remove('oculto');
+  if (!f.dataset.on) { f.dataset.on = '1'; f.src = '/rh#' + v; }
+  else { try { if (f.contentWindow.location.hash.slice(1) !== v) f.contentWindow.location.hash = v; } catch {} }
 }
 // o que a página do portal avisa: tela atual, lojas, comunicados sem ciente, pedido para abrir uma tarefa
 window.addEventListener('message', e => {
@@ -1228,7 +1242,7 @@ window.addEventListener('message', e => {
   if (!d.view || !S.me) return;
   S.portal = { lojas: d.lojas || [], loja: d.loja, lojaNome: d.lojaNome, naoLidos: d.naoLidos || 0 };
   // se a tela mudou por um clique dentro do portal, acende o módulo e a aba certos
-  if (S.pmod) { const dono = modulos().find(m => m.portal && m.abas.some(a => a[0] === d.view)); if (dono) { S.pmod = dono.id; S.pv[dono.id] = d.view; } }
+  if (S.pmod && !modAtual().rhm) { const dono = modulos().find(m => m.portal && m.abas.some(a => a[0] === d.view)); if (dono) { S.pmod = dono.id; S.pv[dono.id] = d.view; } }
   if (!(document.activeElement && document.activeElement.id === 'selLoja')) desenhaCasca();
 });
 document.addEventListener('change', e => { if (e.target.id === 'selLoja') { S.portal.loja = e.target.value; mandaPortal({ portalCmd: 'loja', id: e.target.value }); e.target.blur(); } });
@@ -1247,8 +1261,9 @@ document.addEventListener('click', e => {
 function desenha() {
   desenhaCasca();
   // o cronograma do projeto usa a largura toda e pode ocupar a tela inteira
-  const noProj = !modAtual().portal && S.vista === 'projetos' && !!projeto(S.projetoSel); if (!noProj) S.gCheia = false;
+  const noProj = !modAtual().portal && !modAtual().rhm && S.vista === 'projetos' && !!projeto(S.projetoSel); if (!noProj) S.gCheia = false;
   $('#main').classList.toggle('larga-p', noProj); document.body.classList.toggle('g-cheia', !!S.gCheia);
+  if (modAtual().rhm) { mostraRH(); return; }
   if (modAtual().portal) { mostraPortal(); return; }
   $('#portalBox').classList.add('oculto'); $('#main').classList.remove('oculto'); $('#casca').classList.remove('no-portal');
   const g = $('.gantt'), gTopo = g && S.gScroll != null ? g.scrollTop : 0; if (g && S.gScroll != null) S.gScroll = g.scrollLeft; // guarda a rolagem entre redesenhos; quem zerou S.gScroll quer voltar ao começo
