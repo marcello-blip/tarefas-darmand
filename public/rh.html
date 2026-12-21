@@ -1395,7 +1395,7 @@ async function previaPontua(){
   const ok=h('button',{class:'btn',on:{click:()=>gravar(async()=>{const x=await api('/rapi/pontua/sincronizar',{method:'POST',body:'{}'});f.fechar()},'Cadastro atualizado do Pontua')}},nada?'Nada para mudar':'Gravar no Pessoas');
   if(nada)ok.disabled=true;
   corpo.replaceChildren(
-    h('p',{class:'note'},r.considerados+' pessoas no Pontua ('+r.rascunho+' em rascunho ficam de fora).'),
+    h('p',{class:'note'},r.considerados+' pessoas no Pontua ('+r.rascunho+' em rascunho ficam de fora'+(r.contasSistema?'; '+r.contasSistema+' contas de sistema do Pontua também':'')+').'),
     h('div',{class:'tiles'},tile(r.novos,'entram agora'),tile(r.atualizados,'mudam'),tile(r.iguais,'já iguais'),tile(r.desligados,'desligadas'),tile(r.mudancasSetor,'mudam de setor')),
     Object.keys(r.porSetor).length?h('div',{},h('h3',{},'Fábrica, por setor'),h('div',{class:'row',style:'gap:6px;flex-wrap:wrap'},lista(r.porSetor))):null,
     Object.keys(r.porLoja).length?h('div',{},h('h3',{},'Lojas'),h('div',{class:'row',style:'gap:6px;flex-wrap:wrap'},lista(r.porLoja))):null,

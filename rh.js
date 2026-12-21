@@ -227,6 +227,7 @@ module.exports = function criaRH({ app, express, pool, auth, portal, dominio }) 
     const ops = [], hoje = diaBelem(); let ordem = setores.length;
     for (const c of lista) {
       if (c.situacao === 'RASCUNHO') { res.rascunho++; continue; }
+      if (c.tipoColaborador === 'API' || c.tipoColaborador === 'EXTERNO') { res.contasSistema = (res.contasSistema || 0) + 1; continue; } // contas do próprio Pontua (integração, acesso externo), não são funcionários
       res.considerados++;
       const o = ondeFica(c, lojas); let setorId = '', timeId = '';
       if (o.area === 'loja') { setorId = 'loja-' + o.loja; const n = lojaNome[o.loja] || o.loja; res.porLoja[n] = (res.porLoja[n] || 0) + 1; }
