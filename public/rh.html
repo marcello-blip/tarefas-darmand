@@ -1374,6 +1374,36 @@ function formTime(setorId,t){
     if(ok)rec.fechar();
   });
 }
+/* ---------- Pontua: o cadastro vem do sistema de ponto ---------- */
+function secaoPontua(){
+  const st=h('p',{class:'note',style:'margin:-4px 0 10px'},'Conferindo…');
+  const bt=h('button',{class:'btn',on:{click:previaPontua}},'Atualizar do Pontua');
+  api('/rapi/pontua/status').then(j=>{
+    if(!j.configurado){st.textContent='A conexão com o Pontua não está configurada no servidor.';bt.disabled=true;return}
+    const u=j.ultima;st.textContent=u?'Última atualização: '+new Date(u.em).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})+(u.por==='automatico'?' (automática)':'')+' · '+u.res.considerados+' pessoas no Pontua. Atualiza sozinho todo dia às 8h.':'Ainda não foi trazido. Clique em Atualizar do Pontua para ver o que entra antes de gravar.';
+  }).catch(e=>{st.textContent=e.message});
+  return h('section',{class:'sec'},h('div',{class:'cab-pag',style:'margin-bottom:10px'},h('h2',{},'Cadastro vindo do Pontua'),bt),st,
+    h('p',{class:'note',style:'margin:0'},'Traz nome, matrícula, função, setor ou loja, time, admissão e quem foi desligado. CPF, PIS, telefone e e-mail ficam só no Pontua. Quem está em rascunho lá não entra. Conversas, atestados e PDI daqui nunca são apagados.'));
+}
+async function previaPontua(){
+  const corpo=h('div',{class:'col',style:'gap:14px'},h('p',{class:'note'},'Lendo o Pontua…'));
+  const f=abrirFolha('Atualizar do Pontua',corpo);
+  let r;try{r=await api('/rapi/pontua/previa')}catch(e){corpo.replaceChildren(h('p',{class:'note'},e.message));return}
+  const lista=(o)=>Object.entries(o).sort((a,b)=>b[1]-a[1]).map(([k,n])=>h('span',{class:'tag'},k+' · '+n));
+  const tile=(n,t)=>h('div',{class:'tile'},h('b',{text:String(n)}),h('span',{},t));
+  const nada=!r.novos&&!r.atualizados;
+  const ok=h('button',{class:'btn',on:{click:()=>gravar(async()=>{const x=await api('/rapi/pontua/sincronizar',{method:'POST',body:'{}'});f.fechar()},'Cadastro atualizado do Pontua')}},nada?'Nada para mudar':'Gravar no Pessoas');
+  if(nada)ok.disabled=true;
+  corpo.replaceChildren(
+    h('p',{class:'note'},r.considerados+' pessoas no Pontua ('+r.rascunho+' em rascunho ficam de fora).'),
+    h('div',{class:'tiles'},tile(r.novos,'entram agora'),tile(r.atualizados,'mudam'),tile(r.iguais,'já iguais'),tile(r.desligados,'desligadas'),tile(r.mudancasSetor,'mudam de setor')),
+    Object.keys(r.porSetor).length?h('div',{},h('h3',{},'Fábrica, por setor'),h('div',{class:'row',style:'gap:6px;flex-wrap:wrap'},lista(r.porSetor))):null,
+    Object.keys(r.porLoja).length?h('div',{},h('h3',{},'Lojas'),h('div',{class:'row',style:'gap:6px;flex-wrap:wrap'},lista(r.porLoja))):null,
+    r.setoresNovos.length?h('p',{class:'note'},'Setores novos: '+r.setoresNovos.join(', ')+'.'):null,
+    r.timesNovos.length?h('p',{class:'note'},'Times novos: '+r.timesNovos.join(', ')+'.'):null,
+    r.semSetor.length?h('div',{},h('h3',{},'Entram sem setor (dá para ajustar depois)'),h('div',{class:'row',style:'gap:6px;flex-wrap:wrap'},r.semSetor.map(x=>h('span',{class:'tag cinza'},x.l+' · '+x.n)))):null,
+    h('div',{class:'row'},ok,h('button',{class:'btn sec2',on:{click:()=>f.fechar()}},'Cancelar')));
+}
 function viewCadastro(){
   const raiz=h('div',{class:'col',style:'gap:24px'});
   const dFab=h('div',{class:'card setores',style:'padding:0'}),dLoj=h('div',{class:'card setores',style:'padding:0'}),dLid=h('div',{class:'list'});
@@ -1406,6 +1436,7 @@ function viewCadastro(){
   };
   const cab=(t,...bts)=>h('div',{class:'cab-pag',style:'margin-bottom:10px'},h('h2',{},t),...bts);
   raiz.append(
+    secaoPontua(),
     h('section',{class:'sec'},cab('Setores da fábrica',h('button',{class:'btn',on:{click:()=>editarSetor()}},'+ Novo setor')),h('p',{class:'note',style:'margin:-4px 0 10px'},'Cada pessoa fica num setor. Times dentro do setor são opcionais.'),dFab),
     h('section',{class:'sec'},cab('Lojas'),h('p',{class:'note',style:'margin:-4px 0 10px'},'Cada loja já é um setor: as pessoas da loja ficam nele.'),dLoj),
     h('section',{class:'sec'},cab('Cadastrar várias pessoas'),h('div',{class:'row'},h('button',{class:'btn',on:{click:()=>adicionarPessoas()}},'Colar lista de um setor'),h('button',{class:'btn sec2',on:{click:importarPlanilha}},'Importar planilha (todos os setores)'),h('button',{class:'btn sec2',on:{click:()=>formFunc(null)}},'Novo funcionário'))),

@@ -154,7 +154,7 @@ module.exports = function criaRH({ app, express, pool, auth, portal, dominio }) 
 
   // Pontua (sistema de ponto): o token fica numa variável do Railway com PONTUA no nome; aqui só se CONSULTA (GET), nunca se altera nada lá.
   // Só o administrador chama. O token nunca aparece nas respostas.
-  const PONTUA = 'https://api.pontua.com.br';
+  const PONTUA = process.env.PONTUA_URL_TESTE || 'https://api.pontua.com.br'; // a variável de teste só existe no computador
   const pontuaTok = () => { const k = Object.keys(process.env).filter(x => /pontua/i.test(x) && String(process.env[x] || '').trim()).sort(); return { nomes: k, tok: k.length ? String(process.env[k[0]]).trim() : '' }; };
   const MODOS = { bearer: t => ({ Authorization: 'Bearer ' + t }), puro: t => ({ Authorization: t }), xapikey: t => ({ 'x-api-key': t }), token: t => ({ token: t }), xaccess: t => ({ 'x-access-token': t }) };
   let pontuaModo = null;
@@ -178,5 +178,112 @@ module.exports = function criaRH({ app, express, pool, auth, portal, dominio }) 
     try { const r = await pontuaGet(p, String(req.query.modo || pontuaModo || 'bearer') in MODOS ? String(req.query.modo || pontuaModo || 'bearer') : 'bearer'); res.status(200).set('Cache-Control', 'no-store').json({ st: r.st, tipo: r.tipo, tamanho: r.corpo.length, corpo: r.corpo.slice(0, 1500000) }); }
     catch (e) { res.status(502).json({ erro: e.message }); }
   });
+
+  // ---------- sincronização do cadastro com o Pontua (21/12/2026) ----------
+  // Traz só o básico de cada pessoa: nome, matrícula, função, setor/loja, time, admissão e situação.
+  // CPF, PIS, celular e e-mail NÃO entram. Quem está em RASCUNHO no Pontua fica de fora.
+  // Uma mudança de setor feita no Pessoas vale até o Pontua mudar o setor daquela pessoa.
+  const nrm = x => String(x == null ? '' : x).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const slg = x => nrm(x).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80) || 'x';
+  const MIN = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'em', 'a', 'o']);
+  const bonito = x => { x = String(x || '').trim().replace(/\s+/g, ' '); if (!x || x !== x.toUpperCase() || x.replace(/[^A-Za-zÀ-ú]/g, '').length <= 4) return x; return x.toLowerCase().split(' ').map((w, i) => i && MIN.has(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)).join(' '); };
+  // filiais da DARMAND pelo CNPJ (tabela do usuário): 0001 é a matriz, que é a fábrica
+  const FILIAL = { '05457658000140': 'fabrica', '05457658000221': 'parauapebas', '05457658000302': 'maraba', '05457658000493': 'belem', '05457658000574': 'santarem' };
+  const DEP_LOJA = /^(venda|vendas|gerencia de vendas|estoque|estoquista|caixa)$/;
+  const diaBelem = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+  async function lojasMapa() {
+    const m = {};
+    for (const r of (await pool.query("SELECT id, data FROM docs WHERE col='lojas'")).rows) { const k = nrm((r.data && r.data.nome) || r.id).replace(/\s*\d+$/, ''); (m[k] = m[k] || []).push(r.id); }
+    const out = {}; for (const k in m) if (m[k].length === 1) out[k] = m[k][0]; return out; // Manaus 1 e 2 ficam de fora (ambíguo)
+  }
+  const depNome = c => String((c.departamento && c.departamento.nome) || '').replace(/^departamento\s+/i, '').trim();
+  function ondeFica(c, lojas) {
+    const tax = String((c.unidadeNegocio && c.unidadeNegocio.tax) || '').replace(/\D/g, '');
+    const emp = nrm(c.unidadeNegocio && c.unidadeNegocio.nome), dep = nrm(depNome(c)), turno = nrm(c.shift && c.shift.name), eq = nrm(c.equipe && c.equipe.nome);
+    const cidade = t => Object.keys(lojas).find(k => (' ' + t.replace(/[^a-z0-9 ]/g, ' ') + ' ').includes(' ' + k + ' '));
+    if (FILIAL[tax] === 'fabrica') return dep ? { area: 'fabrica' } : { area: 'sem' };
+    const deLoja = DEP_LOJA.test(dep);
+    let k = FILIAL[tax] || cidade(dep) || cidade(emp) || (deLoja ? cidade(turno) || cidade(eq) : '');
+    // só Belém e Macapá têm o ponto ativo (21/12/2026): a DARMAND LTDA e a A. C. de Paula são de Macapá
+    if (!k && (emp === 'darmand ltda' || /^a\.? ?c\.? de paula/.test(emp) || /a\.? ?c\.? ?de paula/.test(turno))) k = 'macapa';
+    if (k && lojas[k]) return { area: 'loja', loja: lojas[k] };
+    if (deLoja || !dep) return { area: 'sem' };
+    return { area: 'fabrica' };
+  }
+  let sincronizando = false;
+  async function sincronizaPontua(gravar, quem) {
+    const { tok } = pontuaTok(); if (!tok) throw new Error('O token do Pontua não está configurado no servidor.');
+    const r = await fetch(PONTUA + '/colaborador', { headers: { Authorization: 'Bearer ' + tok, Accept: 'application/json' }, signal: AbortSignal.timeout(60000) });
+    if (!r.ok) throw new Error('O Pontua respondeu ' + r.status + '.');
+    const lista = (await r.json()).colaboradores || [];
+    const [funcs, setores, times, lojas] = await Promise.all([leCol(COLS.funcionarios), leCol(COLS.setores), leCol(COLS.times), lojasMapa()]);
+    const lojaNome = {}; for (const x of (await pool.query("SELECT id, data FROM docs WHERE col='lojas'")).rows) lojaNome[x.id] = (x.data && x.data.nome) || x.id;
+    // nome de cada setor: a grafia com acento ganha (ADMINISTRACAO e Administração viram Administração)
+    const grafia = {}; for (const c of lista) { const d = bonito(depNome(c)); if (!d) continue; const k = nrm(d), ac = (d.match(/[^\x00-\x7f]/g) || []).length; if (!grafia[k] || ac > grafia[k].ac) grafia[k] = { d, ac }; }
+    const res = { total: lista.length, rascunho: 0, considerados: 0, novos: 0, atualizados: 0, iguais: 0, desligados: 0, mudancasSetor: 0, semSetor: [], setoresNovos: [], timesNovos: [], porLoja: {}, porSetor: {} };
+    const sPor = {}; setores.forEach(x => { sPor[nrm(x.nome)] = x.id; });
+    const tPor = {}; times.forEach(t => { tPor[t.setorId + '|' + nrm(t.nome)] = t.id; });
+    const porPontua = {}, porMat = {}, porNome = {}; funcs.forEach(x => { if (x.pontuaId) porPontua[x.pontuaId] = x; if (x.matricula) porMat[nrm(x.matricula)] = x; porNome[nrm(x.nome)] = x; });
+    const ops = [], hoje = diaBelem(); let ordem = setores.length;
+    for (const c of lista) {
+      if (c.situacao === 'RASCUNHO') { res.rascunho++; continue; }
+      res.considerados++;
+      const o = ondeFica(c, lojas); let setorId = '', timeId = '';
+      if (o.area === 'loja') { setorId = 'loja-' + o.loja; const n = lojaNome[o.loja] || o.loja; res.porLoja[n] = (res.porLoja[n] || 0) + 1; }
+      else if (o.area === 'fabrica') {
+        const nome = grafia[nrm(bonito(depNome(c)))].d, k = nrm(nome);
+        setorId = sPor[k];
+        if (!setorId) { setorId = 's-' + slg(nome); sPor[k] = setorId; ops.push(['setores', setorId, { nome, ordem: ++ordem, origem: 'pontua', criadoEm: Date.now() }]); res.setoresNovos.push(nome); }
+        res.porSetor[nome] = (res.porSetor[nome] || 0) + 1;
+        const eq = c.equipe && c.equipe.nome && !/loja/i.test(c.equipe.nome) && nrm(c.equipe.nome) !== k ? bonito(c.equipe.nome) : '';
+        if (eq) { const tk = setorId + '|' + nrm(eq); timeId = tPor[tk]; if (!timeId) { timeId = 't-' + slg(setorId + '-' + eq); tPor[tk] = timeId; ops.push(['times', timeId, { nome: eq, setorId, origem: 'pontua', criadoEm: Date.now() }]); res.timesNovos.push(eq + ' (' + nome + ')'); } }
+      } else res.semSetor.push([bonito(c.unidadeNegocio && c.unidadeNegocio.nome), bonito(depNome(c))].filter(Boolean).join(' · ') || 'sem empresa e departamento');
+      const mat = String(c.internalRegistration || '').trim(), ativo = c.situacao === 'ATIVO' && !c.dataDemissao;
+      const atual = porPontua[c.colaboradorId] || (mat && porMat[nrm(mat)]) || porNome[nrm(bonito(c.nome))];
+      const novo = { nome: bonito(c.nome), matricula: mat, funcao: bonito(c.cargo && c.cargo.nome), admissao: String(c.dataAdmissao || '').slice(0, 10), status: ativo ? 'ativo' : 'inativo',
+        desligadoEm: ativo ? '' : (String(c.dataDemissao || '').slice(0, 10) || (atual && atual.desligadoEm) || hoje), pontuaId: String(c.colaboradorId), pontuaSetor: setorId, pontuaTime: timeId, origem: 'pontua' };
+      if (!atual) { ops.push(['funcionarios', 'p-' + slg(c.colaboradorId), { ...novo, setorId, timeId, criadoEm: Date.now() }]); res.novos++; if (!ativo) res.desligados++; continue; }
+      const muda = (atual.pontuaSetor || '') !== setorId || (atual.pontuaTime || '') !== timeId || !atual.pontuaId;
+      const dados = { ...atual, ...novo }; delete dados.id;
+      if (muda) { dados.setorId = setorId; dados.timeId = timeId; }
+      const K = ['nome', 'matricula', 'funcao', 'admissao', 'status', 'desligadoEm', 'pontuaId', 'pontuaSetor', 'pontuaTime', 'setorId', 'timeId', 'origem'];
+      if (K.every(k => String(atual[k] || '') === String(dados[k] || ''))) { res.iguais++; continue; }
+      if (muda && atual.setorId && setorId && (atual.setorId !== setorId || (atual.timeId || '') !== timeId)) {
+        res.mudancasSetor++;
+        ops.push(['movimentacoes', 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), { funcId: atual.id, funcNome: dados.nome, deSetor: atual.setorId || '', deTime: atual.timeId || '', paraSetor: setorId, paraTime: timeId, deFuncao: atual.funcao || '', paraFuncao: dados.funcao, data: hoje, regraId: 'nenhuma', regraNome: 'Sem regra de meta (sem mudança)', meta: '', fimAdaptacao: '', motivo: 'Atualizado pelo Pontua', autorizadoPor: '', autorId: quem, criadoEm: Date.now() }]);
+      }
+      if (atual.status !== 'inativo' && dados.status === 'inativo') res.desligados++;
+      ops.push(['funcionarios', atual.id, dados]); res.atualizados++;
+    }
+    const sem = {}; res.semSetor.forEach(x => { sem[x] = (sem[x] || 0) + 1; }); res.semSetor = Object.entries(sem).map(([l, n]) => ({ l, n })).sort((a, b) => b.n - a.n);
+    if (gravar) {
+      for (const [col, id, d] of ops) await grava(COLS[col], id, d);
+      await grava('rh_config', 'pontua', { em: Date.now(), dia: hoje, por: quem, res });
+    }
+    return res;
+  }
+  app.get('/rapi/pontua/status', rauth, async (req, res) => {
+    if (!req.ehRH) return res.status(403).json({ erro: 'Só o RH.' });
+    res.json({ configurado: !!pontuaTok().tok, ultima: await le('rh_config', 'pontua') });
+  });
+  app.get('/rapi/pontua/previa', rauth, async (req, res) => {
+    if (!req.ehRH) return res.status(403).json({ erro: 'Só o RH.' });
+    try { res.json(await sincronizaPontua(false, req.email)); } catch (e) { res.status(502).json({ erro: e.message }); }
+  });
+  app.post('/rapi/pontua/sincronizar', rauth, async (req, res) => {
+    if (!req.ehRH) return res.status(403).json({ erro: 'Só o RH.' });
+    if (sincronizando) return res.status(409).json({ erro: 'Já está atualizando. Tente de novo em um minuto.' });
+    sincronizando = true;
+    try { res.json(await sincronizaPontua(true, req.email)); } catch (e) { res.status(502).json({ erro: e.message }); } finally { sincronizando = false; }
+  });
+  // todo dia, a partir das 8h de Belém, uma vez por dia (só quando o token existe)
+  setInterval(async () => {
+    try {
+      if (sincronizando || !pontuaTok().tok || new Date(Date.now() - 3 * 3600e3).getUTCHours() < 8) return;
+      const u = await le('rh_config', 'pontua'); if (u && u.dia === diaBelem()) return;
+      sincronizando = true; const r = await sincronizaPontua(true, 'automatico');
+      console.log('pontua: cadastro atualizado', JSON.stringify({ novos: r.novos, atualizados: r.atualizados, desligados: r.desligados }));
+    } catch (e) { console.error('pontua: falha na atualização automática:', e.message); } finally { sincronizando = false; }
+  }, 20 * 60 * 1000).unref();
   return { papel };
 };
