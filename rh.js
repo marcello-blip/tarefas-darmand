@@ -151,5 +151,32 @@ module.exports = function criaRH({ app, express, pool, auth, portal, dominio }) 
     if (/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(q) && q.endsWith('@' + dominio) && !out.some(x => x.id === q)) out.unshift({ id: q, name: q + ' (ainda não entrou)' });
     res.json(out);
   });
+
+  // Pontua (sistema de ponto): o token fica numa variável do Railway com PONTUA no nome; aqui só se CONSULTA (GET), nunca se altera nada lá.
+  // Só o administrador chama. O token nunca aparece nas respostas.
+  const PONTUA = 'https://api.pontua.com.br';
+  const pontuaTok = () => { const k = Object.keys(process.env).filter(x => /pontua/i.test(x) && String(process.env[x] || '').trim()).sort(); return { nomes: k, tok: k.length ? String(process.env[k[0]]).trim() : '' }; };
+  const MODOS = { bearer: t => ({ Authorization: 'Bearer ' + t }), puro: t => ({ Authorization: t }), xapikey: t => ({ 'x-api-key': t }), token: t => ({ token: t }), xaccess: t => ({ 'x-access-token': t }) };
+  let pontuaModo = null;
+  const tira = (txt, tok) => tok ? String(txt).split(tok).join('***') : String(txt);
+  async function pontuaGet(p, modo) {
+    const { tok } = pontuaTok(); const u = new URL(p, PONTUA); if (u.origin !== PONTUA) throw new Error('endereço fora do Pontua');
+    const r = await fetch(u, { headers: { Accept: 'application/json, text/html;q=0.9, */*;q=0.5', ...MODOS[modo](tok) }, redirect: 'manual', signal: AbortSignal.timeout(20000) });
+    return { st: r.status, tipo: r.headers.get('content-type') || '', corpo: tira(await r.text(), tok) };
+  }
+  const soAdmin = (req, res, next) => req.rh && req.rh.admin ? next() : res.status(403).json({ erro: 'Só administradores.' });
+  app.get('/rapi/pontua/teste', rauth, soAdmin, async (req, res) => {
+    const { nomes, tok } = pontuaTok();
+    if (!tok) return res.json({ ok: false, variaveis: nomes, erro: 'Nenhuma variável com PONTUA no nome (com valor) no servidor.' });
+    const tentativas = {};
+    for (const m of Object.keys(MODOS)) { try { const r = await pontuaGet('/reference', m); tentativas[m] = { st: r.st, tipo: r.tipo, inicio: r.corpo.slice(0, 200) }; if (!pontuaModo && r.st >= 200 && r.st < 300) pontuaModo = m; } catch (e) { tentativas[m] = { erro: e.message }; } }
+    res.json({ ok: !!pontuaModo, variaveis: nomes, usada: nomes[0], tamanho: tok.length, modo: pontuaModo, tentativas });
+  });
+  // leitura livre de um caminho da API (só GET), para conhecer a documentação e os dados antes de montar a sincronização
+  app.get('/rapi/pontua/get', rauth, soAdmin, async (req, res) => {
+    const p = String(req.query.p || '/reference'); if (!p.startsWith('/')) return res.status(400).json({ erro: 'Caminho inválido.' });
+    try { const r = await pontuaGet(p, String(req.query.modo || pontuaModo || 'bearer') in MODOS ? String(req.query.modo || pontuaModo || 'bearer') : 'bearer'); res.status(200).set('Cache-Control', 'no-store').json({ st: r.st, tipo: r.tipo, tamanho: r.corpo.length, corpo: r.corpo.slice(0, 1500000) }); }
+    catch (e) { res.status(502).json({ erro: e.message }); }
+  });
   return { papel };
 };
