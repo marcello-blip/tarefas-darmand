@@ -1798,7 +1798,7 @@ function vincularLider(atual){
   const busca=h('input',{id:'ld-busca',class:'fld',type:'search',placeholder:'Nome ou e-mail @darmand.com.br'});
   const hits=h('div',{class:'list'});
   let escolhido=atual?{id:atual.id,name:S.names[atual.id]||atual.id}:null;
-  let papel=atual&&atual.papel==='rh'?'rh':'lider';
+  let papel='lider';
   const sel=new Set(atual?(atual.timeIds||[]):[]);
   const nomeEsc=h('div',{style:'font-weight:600'},escolhido?escolhido.name:'');
   const psel=h('div',{class:'chips'}),tsel=h('div',{class:'chips'});
@@ -1807,7 +1807,7 @@ function vincularLider(atual){
   const ok=()=>{salvar.disabled=!(escolhido&&(papel==='rh'||sel.size))};
   const pintaTimes=()=>{const ops=[];setoresTodos().forEach(x=>{ops.push([x.id,setorRot(x)]);timesDoSetor(x.id).forEach(t=>ops.push([t.id,setorRot(x)+' · '+t.nome]))});tsel.replaceChildren(...ops.map(([id,t])=>h('button',{class:'chip',type:'button','aria-pressed':String(sel.has(id)),on:{click:()=>{sel.has(id)?sel.delete(id):sel.add(id);pintaTimes();ok()}}},t)))};
   const pintaPapel=()=>{
-    psel.replaceChildren(...[['lider','Liderança: vê só os setores escolhidos'],...(me.adminGeral?[['rh','RH: vê tudo, inclusive as ocorrências de RH']]:[])].map(([v,t])=>h('button',{class:'chip',type:'button','aria-pressed':String(papel===v),on:{click:()=>{papel=v;pintaPapel();ok()}}},t)));
+    psel.replaceChildren(...[['lider','Liderança: vê só os setores escolhidos']].map(([v,t])=>h('button',{class:'chip',type:'button','aria-pressed':String(papel===v),on:{click:()=>{papel=v;pintaPapel();ok()}}},t)));
     blocoTimes.style.display=papel==='rh'?'none':'flex';
   };
   let tm=null;
@@ -1815,9 +1815,9 @@ function vincularLider(atual){
     try{const r=await api('/rapi/pessoas?q='+encodeURIComponent(busca.value.trim()));hits.replaceChildren(...((r||[]).slice(0,8).map(x=>h('button',{class:'item',on:{click:()=>{escolhido=x;S.names[x.id]=String(x.name||x.id).replace(/ \(.*\)$/,'');nomeEsc.textContent=x.name||x.id;hits.replaceChildren();ok()}}},h('div',{class:'main'},h('div',{class:'t',text:x.name||x.id}))))))}catch(e){hits.replaceChildren(h('div',{class:'err'},'Busca indisponível.'))}
   },250)});
   salvar.addEventListener('click',async()=>{salvar.disabled=true;const r=await gravar(()=>setDoc('lideres/'+escolhido.id,{papel,timeIds:papel==='rh'?[]:[...sel]}),'Acesso salvo');if(r)rec.fechar();else ok()});
-  corpo.append(h('p',{class:'note',style:'margin:0'},'A pessoa entra no DARMAND OS com a conta Google da empresa (@darmand.com.br) e passa a ver o módulo Pessoas. Dá para liberar antes do primeiro acesso, digitando o e-mail completo.'),
+  corpo.append(h('p',{class:'note',style:'margin:0'},'Aqui você escolhe os setores que a liderança acompanha. Quem abre o módulo Pessoas (e se é RH ou liderança) é o administrador que libera, em Admin → Pessoas e acessos. Dá para preparar antes do primeiro acesso, digitando o e-mail completo.'),
     atual?null:busca,hits,nomeEsc,h('div',{class:'note'},'Acesso'),psel,blocoTimes,salvar);
-  const rec=abrirFolha(atual?'Editar acesso':'Dar acesso ao Pessoas',corpo);pintaTimes();pintaPapel();ok();
+  const rec=abrirFolha(atual?'Setores da liderança':'Nova liderança',corpo);pintaTimes();pintaPapel();ok();
 }
 function editarSetor(x){
   const novo=!x,form=h('form',{novalidate:true});
@@ -1900,12 +1900,12 @@ function viewCadastro(){
     dLoj.replaceChildren(...(loj.length?loj.map(linhaSetor):[h('div',{class:'empty',style:'border:0'},'Nenhuma loja encontrada.')]));
     const ids=Object.keys(S.lideres).sort((a,b)=>(S.names[a]||a).localeCompare(S.names[b]||b,'pt'));
     dLid.replaceChildren(...(ids.length?ids.map(id=>{
-      const l=S.lideres[id],rh=l.papel==='rh',trava=rh&&!me.adminGeral;
+      const l=S.lideres[id],rh=l.papel==='rh',trava=rh;
       const ed=h('button',{class:'btn sec2 sm',on:{click:()=>vincularLider(Object.assign({id},l))}},'Editar');
       const d=h('button',{class:'btn warn sm'},'Remover');
       if(trava){ed.disabled=true;d.disabled=true}else armarExcluir(d,()=>gravar(()=>delDoc('lideres/'+id),'Acesso removido'));
-      return h('div',{class:'item',style:'cursor:default;align-items:center'},h('div',{class:'main'},h('div',{class:'t',text:S.names[id]||id}),h('div',{class:'s',text:rh?'RH · vê tudo':'Liderança · '+((l.timeIds||[]).map(timeNome).join(', ')||'sem setores')})),h('div',{class:'row'},ed,d));
-    }):[h('div',{class:'empty'},'Ninguém liberado ainda. Os administradores já veem tudo; libere aqui as lideranças (cada uma vê só o setor dela) e quem mais for do RH.')]));
+      return h('div',{class:'item',style:'cursor:default;align-items:center'},h('div',{class:'main'},h('div',{class:'t',text:S.names[id]||id}),h('div',{class:'s',text:(rh?'RH · vê tudo':'Liderança · '+((l.timeIds||[]).map(timeNome).join(', ')||'sem setores'))+(l.liberado?'':' · ainda sem acesso: o administrador libera em Admin → Pessoas e acessos')})),h('div',{class:'row'},ed,d));
+    }):[h('div',{class:'empty'},'Nenhuma liderança ainda. Escolha aqui os setores de cada liderança; quem abre o módulo Pessoas é liberado pelo administrador em Admin → Pessoas e acessos.')]));
   };
   const cab=(t,...bts)=>h('div',{class:'cab-pag',style:'margin-bottom:10px'},h('h2',{},t),...bts);
   raiz.append(
@@ -1913,7 +1913,7 @@ function viewCadastro(){
     h('section',{class:'sec'},cab('Setores da fábrica',h('button',{class:'btn',on:{click:()=>editarSetor()}},'+ Novo setor')),h('p',{class:'note',style:'margin:-4px 0 10px'},'Cada pessoa fica num setor. Times dentro do setor são opcionais.'),dFab),
     h('section',{class:'sec'},cab('Lojas'),h('p',{class:'note',style:'margin:-4px 0 10px'},'Cada loja já é um setor: as pessoas da loja ficam nele.'),dLoj),
     h('section',{class:'sec'},cab('Cadastrar várias pessoas'),h('div',{class:'row'},h('button',{class:'btn',on:{click:()=>adicionarPessoas()}},'Colar lista de um setor'),h('button',{class:'btn sec2',on:{click:importarPlanilha}},'Importar planilha (todos os setores)'),h('button',{class:'btn sec2',on:{click:()=>formFunc(null)}},'Novo funcionário'))),
-    h('section',{class:'sec'},cab('Quem acessa o Pessoas',h('button',{class:'btn sec2',on:{click:()=>vincularLider()}},'+ Dar acesso')),dLid),
+    h('section',{class:'sec'},cab('Lideranças e seus setores',h('button',{class:'btn sec2',on:{click:()=>vincularLider()}},'+ Liderança')),h('p',{class:'note',style:'margin:-4px 0 10px'},'Quem abre o Pessoas, e se é RH ou liderança, o administrador libera em Admin → Pessoas e acessos. Aqui ficam os setores que cada liderança acompanha.'),dLid),
     h('section',{class:'sec'},cab('Relatórios'),h('div',{class:'row'},h('button',{class:'btn sec2',on:{click:exportarConversas}},'Baixar todas as ocorrências (CSV)'))));
   pinta();
   return {node:raiz,refresh:pinta};

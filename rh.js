@@ -1,8 +1,8 @@
 // Pessoas (RH e DP; feito a partir do protótipo "Registro de equipes"): cadastro global por times (fábrica por setor; nas lojas, a loja é o setor), ocorrências do setor e de RH,
 // treinamentos com prazo, movimentações entre times, avisos rápidos, PDI (plano de desenvolvimento individual) e PDL (de liderança).
-// Quem vê:
-//  - administradores: sempre o RH completo;
-//  - quem o RH vincular em rh_acessos: papel 'rh' (vê tudo; só um administrador dá esse papel) ou 'lider' (só os times dele).
+// Quem vê (desde 21/12/2026): só quem o administrador liberou em Admin → Pessoas e acessos (pessoas.acesso_rh), nem o administrador é automático:
+//  - 'rh': vê tudo;
+//  - 'lider': só os setores e times escolhidos em Pessoas → Cadastro → Lideranças (rh_acessos.timeIds).
 // A liderança nunca recebe as ocorrências de RH: só o "sinal" (advertência, suspensão ou período afastado, sem o motivo nem os detalhes).
 // Os dados ficam na tabela docs, em coleções rh_*, fora da lista do portal (a rota genérica /papi/col não as entrega).
 module.exports = function criaRH({ app, express, pool, auth, portal, dominio }) {
@@ -21,10 +21,10 @@ module.exports = function criaRH({ app, express, pool, auth, portal, dominio }) 
   async function papel(p) {
     if (!p || !p.email) return null;
     const a = await portal.acesso(p);
-    if (a.admin) return { papel: 'rh', timeIds: [], admin: true };
+    if (!a.rh) return null;
+    if (a.rh === 'rh') return { papel: 'rh', timeIds: [], admin: !!a.admin };
     const v = await le('rh_acessos', p.email);
-    if (!v) return null;
-    return { papel: v.papel === 'rh' ? 'rh' : 'lider', timeIds: Array.isArray(v.timeIds) ? v.timeIds.map(String) : [], admin: false };
+    return { papel: 'lider', timeIds: v && Array.isArray(v.timeIds) ? v.timeIds.map(String) : [], admin: false };
   }
   const rauth = [auth, async (req, res, next) => {
     try { req.rh = await papel(req.pessoa); } catch (e) { console.error('rh: falha ao ler o acesso:', e.message); return res.status(500).json({ erro: 'Não consegui conferir o seu acesso.' }); }
@@ -50,8 +50,14 @@ module.exports = function criaRH({ app, express, pool, auth, portal, dominio }) 
       planos: rh ? planos : planos.filter(p => p.tipo !== 'pdl' && ids.has(p.funcId)),
       // banco de horas do benefício de assiduidade (não é o banco de horas do ponto): a liderança só vê o da equipe dela
       banco: rh ? banco : banco.filter(b => ids.has(b.funcId)),
-      lideres: Object.fromEntries((rh ? ac : ac.filter(x => x.id === req.email)).map(x => [x.id, { papel: x.papel === 'rh' ? 'rh' : 'lider', timeIds: x.timeIds || [] }]))
+      lideres: {}
     };
+    // lideranças: os setores vêm de rh_acessos; o papel e a liberação, do Admin (pessoas.acesso_rh)
+    let lib = new Map(); try { lib = new Map((await pool.query('SELECT email, acesso_rh FROM pessoas WHERE acesso_rh IS NOT NULL')).rows.map(r => [r.email, r.acesso_rh])); } catch (e) { /* coluna ainda não criada */ }
+    const lid = {};
+    for (const x of ac) lid[x.id] = { papel: lib.get(x.id) === 'rh' ? 'rh' : 'lider', timeIds: x.timeIds || [], liberado: lib.has(x.id) };
+    for (const [e, p] of lib) if (!lid[e]) lid[e] = { papel: p === 'rh' ? 'rh' : 'lider', timeIds: [], liberado: true };
+    out.lideres = rh ? lid : lid[req.email] ? { [req.email]: lid[req.email] } : {};
     // lojas (para os times de loja: a loja é o setor)
     out.lojas = (await pool.query("SELECT id, data FROM docs WHERE col='lojas'")).rows.map(r => ({ id: r.id, nome: (r.data && r.data.nome) || r.id, ordem: (r.data && r.data.ordem) || 99 })).sort((a, b) => a.ordem - b.ordem).map(({ id, nome }) => ({ id, nome }));
     if (rh) out.rh = oc;

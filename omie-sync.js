@@ -312,3 +312,7 @@ module.exports = function criaSync({ pool, grava, le, hojeSP, avisa, aoLer }) {
   const agenda = () => { setInterval(tick, 60000).unref(); setTimeout(tick, 20000).unref(); };
   return { init, verifica, roda, situacao, defineAgenda, defineConfig, agenda, LOJAS };
 };
+// para a leitura financeira (fin-omie.js), que usa as mesmas empresas e chaves
+module.exports.LOJAS = LOJAS;
+module.exports.FABRICA = FABRICA;
+module.exports.nomeVar = nomeVar;
