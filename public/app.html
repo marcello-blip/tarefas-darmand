@@ -3113,7 +3113,9 @@ function omieSel(O) {
 }
 function vFinResumo() {
   if (!finPode()) return '';
-  const X = finDados(); if (!X) return finEspera(); const O = X.omie, F = finEst(), lendo = X.omieRodando || F.omieLendo;
+  const X = finDados(); if (!X) return finEspera(); const O = X.omie, F = finEst(), lendo = X.omieRodando || F.omieLendo || (O && O.lendo);
+  // enquanto a Omie é lida (empresa por empresa), a tela se atualiza sozinha
+  if (lendo && !F.omiePoll && !F.omieLendo) F.omiePoll = setTimeout(async () => { F.omiePoll = null; try { F.dados = await api('GET', '/papi/financeiro'); } catch (e) { /* tenta de novo depois */ } if (S.vista === 'fin-resumo') desenha(); }, 30000);
   const btAtu = `<button class="btn" data-fin-act="omie" ${lendo ? 'disabled' : ''}>${lendo ? 'Lendo a Omie…' : '↻ Atualizar agora'}</button>`;
   if (!O || !O.empresas || !O.empresas.length) return `<div class="vazio card"><p>A posição financeira da Omie ainda não foi lida.</p>${btAtu}<p class="fin-nota">A primeira leitura passa por todas as contas de todas as empresas e leva alguns minutos. Depois ela se atualiza sozinha às 7h, 12h e 17h.</p></div>`;
   const { E, contas, cc } = omieSel(O), hoje = O.hoje, ano = O.ano, mesH = +hoje.slice(5, 7);
@@ -3130,6 +3132,7 @@ function vFinResumo() {
   const grupoCc = e => (e.contas || []).filter(c => c.resumo || Math.abs((c.saldos && c.saldos.hoje) || 0) >= 1);
   const selCc = `<label>Conta <select data-fin="oCc"><option value="">Todas as contas</option>${E.map(e => grupoCc(e).length ? `<optgroup label="${esc(omieEmp(e))}">${grupoCc(e).map(c => `<option value="${esc(e.app + '|' + c.cc)}" ${F.oCc === e.app + '|' + c.cc ? 'selected' : ''}>${esc(c.nome)}${c.resumo ? '' : ' (fora do painel)'}</option>`).join('')}</optgroup>` : '').join('')}</select></label>`;
   let h = `<div class="fin-topo">${selEmp}${selCc}<span class="fin-quando">Omie lida em ${finQuando(O.atualizadoEm)}</span>${btAtu}</div>`;
+  if (O.lendo) h += `<div class="aviso">Lendo a Omie agora, uma empresa por vez (${O.prontas || 0} de ${O.total || O.empresas.length} prontas). Os números se completam sozinhos; a primeira leitura demora mais porque passa por todos os meses de todas as contas.</div>`;
   const daEmp = cc ? ` · de ${omieEmp(cc.emp)} inteira` : '';
   const confere = !cc && Math.abs(saldo - pnSaldo) >= 1 ? `o painel da Omie mostra ${fMi(pnSaldo)}` : cc ? `${esc(cc.nome)} · ${esc(omieEmp(cc.emp))}` : `${noTotal.length} contas · igual ao painel da Omie`;
   h += `<div class="kpis k5">${finKpi('Saldo em contas hoje', fMi(saldo), confere, saldo < 0 ? 'vermelho' : 'verde')}

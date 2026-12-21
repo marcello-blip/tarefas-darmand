@@ -8,9 +8,12 @@
 // por exemplo, a conta de outra empresa do grupo cadastrada só para controle. As outras aparecem à parte, com o saldo.
 // Rodadas: 7h, 12h e 17h (horário de Belém) e quando alguém com acesso ao Financeiro pede "Atualizar agora".
 // Meses já fechados ficam guardados; o mês anterior é relido até o dia 10 (conciliações atrasadas) e todos aos domingos.
+// Uma chamada por vez, com intervalo (a Omie limita as requisições por minuto e as vendas usam as mesmas chaves):
+// as empresas são lidas uma depois da outra e o documento é gravado a cada empresa lida.
 const { LOJAS, FABRICA, nomeVar } = require('./omie-sync');
 const NOMES = { santarem: 'Santarém', manaus1: 'Manaus 1', manaus2: 'Manaus 2', 'boa-vista': 'Boa Vista', parauapebas: 'Parauapebas', maraba: 'Marabá', macapa1: 'Macapá', darmand: 'Belém', fabrica: 'Fábrica' };
 const HORAS = [7, 12, 17];
+const INTERVALO = 500; // ms entre uma chamada e a próxima (no máximo ~120 por minuto, sobra folga para as vendas)
 const espera = ms => new Promise(r => setTimeout(r, ms));
 const br = d => d.slice(8) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4);
 const iso = s => { const m = /^(\d\d)\/(\d\d)\/(\d{4})/.exec(String(s || '')); return m ? `${m[3]}-${m[2]}-${m[1]}` : ''; };
@@ -23,18 +26,21 @@ module.exports = function criaFinOmie({ pool, grava, le, hojeSP }) {
   const EMPRESAS = [...LOJAS, FABRICA].flatMap(L => L.apps.map((app, i) => ({ L, i, app, loja: L.id, nome: NOMES[L.id] || L.id, s2: !!i })));
   const cred = E => ({ key: (process.env[nomeVar(E.L, E.i, 'KEY')] || '').trim(), secret: (process.env[nomeVar(E.L, E.i, 'SECRET')] || '').trim() });
   const horaSP = () => +new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', hourCycle: 'h23' }).format(new Date());
-  let rodando = null, ultimoPedido = 0;
+  let rodando = null, ultimoPedido = 0, fila = Promise.resolve(), ultima = 0;
+  // fila única: uma chamada por vez, com intervalo
+  const vez = fn => { const p = fila.then(async () => { const w = ultima + INTERVALO - Date.now(); if (w > 0) await espera(w); try { return await fn(); } finally { ultima = Date.now(); } }); fila = p.catch(() => {}); return p; };
 
   async function omie(E, caminho, call, param, tent = 0) {
     const c = cred(E); let r, t = '', j = null;
     try {
-      r = await fetch(`${URL}/${caminho}/`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ call, app_key: c.key, app_secret: c.secret, param: [param] }), signal: AbortSignal.timeout(120000) });
-      t = await r.text(); try { j = JSON.parse(t); } catch (e) { j = null; }
+      [r, t] = await vez(async () => { const x = await fetch(`${URL}/${caminho}/`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ call, app_key: c.key, app_secret: c.secret, param: [param] }), signal: AbortSignal.timeout(120000) }); return [x, await x.text()]; });
+      try { j = JSON.parse(t); } catch (e) { j = null; }
     } catch (e) { if (tent < 3) { await espera(4000 * (tent + 1)); return omie(E, caminho, call, param, tent + 1); } throw new Error(`${call}: sem resposta da Omie (${e.message})`); }
     if (r.ok && j && !j.faultstring) return j;
     const msg = [c.key, c.secret].reduce((s, x) => x ? s.split(x).join('***') : s, String((j && j.faultstring) || t || 'HTTP ' + r.status)).slice(0, 240); // a chave nunca aparece
     if (/n[ãa]o existem registros|nenhum registro/i.test(msg)) return null;
     if (/bloquead/i.test(msg)) throw new Error(`${call}: ${msg}`);
+    if (tent < 4 && (r.status === 429 || /too many requests|429/i.test(msg))) { await espera(65000); return omie(E, caminho, call, param, tent + 1); } // passou do limite por minuto: espera e tenta de novo
     const m = /aguarde\s+(\d+)\s*segundo/i.exec(msg);
     if (tent < 3 && (m || (!j && r.status >= 500))) { await espera(m ? Math.min(+m[1] + 2, 75) * 1000 : 4000 * (tent + 1)); return omie(E, caminho, call, param, tent + 1); }
     throw new Error(`${call}: ${msg}`);
@@ -55,9 +61,10 @@ module.exports = function criaFinOmie({ pool, grava, le, hojeSP }) {
     const meses = Array.from({ length: mesHoje - 1 }, (_, k) => ({ mes: `${ano}-${String(k + 1).padStart(2, '0')}`, d: fimMes(ano, k + 1) }));
     const ultimo = meses.length ? meses[meses.length - 1].mes : null, relê = mes => completo || (dia <= 10 && mes === ultimo);
     // contas correntes
-    const cs = await todas(E, 'geral/contacorrente', 'ListarResumoContasCorrentes', { registros_por_pagina: 100, apenas_importado_api: 'N' }, { pag: 'pagina', tot: 'total_de_paginas', lista: 'conta_corrente_lista' });
+    let cs; try { cs = await todas(E, 'geral/contacorrente', 'ListarResumoContasCorrentes', { registros_por_pagina: 100, apenas_importado_api: 'N' }, { pag: 'pagina', tot: 'total_de_paginas', lista: 'conta_corrente_lista' }); }
+    catch (e) { if (ant && ant.contas && ant.contas.length) { cs = null; o.contas = ant.contas; o.erro = String(e.message || e).slice(0, 240); } else throw e; }
     const antC = new Map(((ant && ant.contas) || []).map(c => [c.cc, c]));
-    for (const c of cs) {
+    for (const c of cs || []) {
       const cc = String(c.nCodCC), a = antC.get(cc), x = { cc, nome: String(c.descricao || '').trim() || 'Conta ' + cc, tipo: String(c.tipo || ''), banco: String(c.codigo_banco || ''), saldos: {} };
       if (a && a.saldos) for (const [k, v] of Object.entries(a.saldos)) if (k !== 'hoje' && k.startsWith(ano + '-')) x.saldos[k] = v;
       const lista = [...meses.filter(m => x.saldos[m.mes] == null || relê(m.mes)), { mes: 'hoje', d: hoje }];
@@ -70,6 +77,12 @@ module.exports = function criaFinOmie({ pool, grava, le, hojeSP }) {
       if (x.resumo == null && a) { x.resumo = a.resumo; x.fluxo = a.fluxo; }
       o.contas.push(x);
     }
+    const ce = o.contas.filter(c => c.erro); if (ce.length) o.erro = ce.length + (ce.length === 1 ? ' conta ficou' : ' contas ficaram') + ' sem leitura: ' + ce[0].erro;
+    try { await leResto(E, o, ant, hoje, completo); } catch (e) { o.erro = String(e.message || e).slice(0, 240); for (const k of ['painel', 'vence', 'pagarLista', 'atrasoLista']) if (o[k] == null && ant && ant[k] != null) o[k] = ant[k]; }
+    o.lidoEm = new Date().toISOString();
+    return o;
+  }
+  async function leResto(E, o, ant, hoje, completo) {
     // painel de Finanças da Omie: saldo, a pagar e a receber (em aberto e em atraso)
     const rs = await omie(E, 'financas/resumo', 'ObterResumoFinancas', { dDia: br(hoje), lApenasResumo: true, lExibirCategoria: false });
     const pr = k => { const x = (rs && rs[k]) || {}; return { n: +x.nTotal || 0, total: num(x.vTotal), atraso: num(x.vAtraso) }; };
@@ -102,8 +115,6 @@ module.exports = function criaFinOmie({ pool, grava, le, hojeSP }) {
     // só guarda os nomes que estão em uso
     const usados = new Set([...o.pagarLista, ...o.atrasoLista].map(x => x.f));
     o.fornec = Object.fromEntries(Object.entries(o.fornec).filter(([k]) => usados.has(k)));
-    o.lidoEm = new Date().toISOString();
-    return o;
   }
   // título a pagar, só com o que a tela usa (sem documento de pessoa)
   const itemP = (t, d) => { const c = t.cabecTitulo || {}; return { d, v: num(t.resumo.nValAberto), cat: String(c.cCodCateg || ''), doc: String(c.cNumDocFiscal || c.cNumTitulo || '').trim(), parc: String(c.cNumParcela || ''), f: String(c.nCodCliente || ''), cc: String(c.nCodCC || '') }; };
@@ -115,13 +126,16 @@ module.exports = function criaFinOmie({ pool, grava, le, hojeSP }) {
       const dom = new Date(hoje + 'T12:00:00Z').getUTCDay() === 0, cheio = completo || (dom && ant.completoEm !== hoje);
       const antE = new Map((ant.empresas || []).map(e => [e.app, e]));
       const com = EMPRESAS.filter(E => { const c = cred(E); return c.key && c.secret; });
-      const res = await Promise.all(com.map(async E => {
-        try { return await leEmpresa(E, antE.get(E.app), hoje, cheio); }
-        catch (e) { const a = antE.get(E.app); return { ...(a || { app: E.app, loja: E.loja, nome: E.nome, s2: E.s2, contas: [] }), erro: String(e.message || e).slice(0, 240), erroEm: new Date().toISOString() }; }
-      }));
-      const doc = { fonte: 'Omie', hoje, ano: +hoje.slice(0, 4), atualizadoEm: new Date().toISOString(), completoEm: cheio ? hoje : ant.completoEm || null,
-        semChave: EMPRESAS.filter(E => !com.includes(E)).map(E => E.app), empresas: res };
-      await grava('financeiro', 'omie', doc);
+      const lidas = new Map(), res = [];
+      const monta = fim => ({ fonte: 'Omie', hoje, ano: +hoje.slice(0, 4), atualizadoEm: fim ? new Date().toISOString() : ant.atualizadoEm || new Date().toISOString(), completoEm: fim && cheio ? hoje : ant.completoEm || null, lendo: !fim, prontas: lidas.size, total: com.length,
+        semChave: EMPRESAS.filter(E => !com.includes(E)).map(E => E.app), empresas: com.map(E => lidas.get(E.app) || antE.get(E.app)).filter(Boolean) });
+      for (const E of com) {
+        let o; try { o = await leEmpresa(E, antE.get(E.app), hoje, cheio); }
+        catch (e) { const a = antE.get(E.app); o = { ...(a || { app: E.app, loja: E.loja, nome: E.nome, s2: E.s2, contas: [] }), erro: String(e.message || e).slice(0, 240), erroEm: new Date().toISOString() }; }
+        lidas.set(E.app, o); res.push(o);
+        await grava('financeiro', 'omie', monta(false)); // a tela já mostra o que foi lido
+      }
+      await grava('financeiro', 'omie', monta(true));
       return { ok: true, empresas: res.length, erros: res.filter(e => e.erro).map(e => `${e.app}: ${e.erro}`) };
     })().finally(() => { rodando = null; });
     return rodando;
@@ -140,7 +154,7 @@ module.exports = function criaFinOmie({ pool, grava, le, hojeSP }) {
       feitos.add(k); const r = await roda(); if (r.erros.length) console.error('fin-omie: erros na rodada:', r.erros.join(' · '));
     } catch (e) { console.error('fin-omie: rodada agendada falhou:', e.message); }
   }
-  async function primeira() { try { if (!(await le('financeiro', 'omie'))) await roda(); } catch (e) { console.error('fin-omie: primeira leitura falhou:', e.message); } }
+  async function primeira() { try { const d = await le('financeiro', 'omie'); if (!d || d.lendo || (d.empresas || []).every(e => !(e.contas || []).length)) await roda(); } catch (e) { console.error('fin-omie: primeira leitura falhou:', e.message); } }
   const agenda = () => { setInterval(tick, 60000).unref(); setTimeout(primeira, 90000).unref(); };
   return { roda, pede, agenda, rodando: () => !!rodando };
 };
