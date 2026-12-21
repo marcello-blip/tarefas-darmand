@@ -497,6 +497,19 @@ button.kpi:hover{border-color:var(--muted)}
 .fin-tab tr.click{cursor:pointer}.fin-tab tr.click:hover td{background:var(--surface2)}
 .fin-tab tr.sel td{background:var(--brand-soft)}
 .fin-tab td.neg{color:var(--red)}.fin-tab td.tot{font-weight:700}.fin-tab td.av{color:var(--muted)}
+.fin-sec{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:10px}.fin-sec h3{margin:0}
+.fin-tab th.av,.fin-tab td.av{color:var(--muted);font-weight:400;font-size:11.5px;padding-left:4px;border-left:0}
+.fin-tab table{table-layout:auto}.fin-tab th,.fin-tab td{overflow:visible}.fin-tab th.av,.fin-tab td.av{min-width:50px}
+.fin-pe-topo{display:grid;grid-template-columns:minmax(260px,320px) 1fr;gap:12px;align-items:start}
+.fin-pe-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.fin-pe{padding:12px 14px;text-align:center}.fin-pe-t{font-weight:600;text-align:left}.fin-pe.grande .fin-pe-t{font-size:16px}
+.fin-gauge{width:100%;max-width:260px;height:auto;display:block;margin:4px auto 0}
+.fin-pe-n{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--muted);margin:2px 0 6px}.fin-pe-n b{color:var(--ink)}
+.fin-st{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px}
+.fin-st.ok{background:var(--green-soft);color:var(--green)}.fin-st.neg{background:var(--red-soft);color:var(--red)}.fin-st.at{background:var(--amber-soft);color:var(--amber)}
+.fin-pe-tab td{text-align:center}
+@media (max-width:900px){.fin-pe-topo{grid-template-columns:1fr}}
+@media (max-width:640px){.fin-pe-grid{grid-template-columns:1fr 1fr}.fin-pe{padding:10px}.fin-pe-n{flex-direction:column;gap:0}}
 .fin-seta{display:inline-block;width:16px;color:var(--muted);transition:transform .15s}.aberto .fin-seta{transform:rotate(90deg)}
 .fin-lk{border:0;background:none;color:var(--brand);font:inherit;font-weight:600;cursor:pointer;padding:0}
 .fin-bar{display:grid;grid-template-columns:minmax(130px,260px) 1fr 76px 110px;gap:12px;align-items:center;padding:6px 0;font-size:13px}
@@ -1160,7 +1173,7 @@ function modulos() {
   if (tem.includes('produto')) m.push({ id: 'produto', nome: 'Produto', portal: true, abas: [['demanda', 'Demanda e produtos'], ['produto', 'Ficha do produto'], ['estoque', 'Estoque']] });
   if (tem.includes('pessoas')) m.push({ id: 'pessoas', nome: 'Pessoas', portal: true, abas: [['comunicados', 'Comunicados'], ['equipe', 'Vendedores'], ['time', d ? 'Contexto das equipes' : 'Minha equipe'], ['perfil', d ? 'Personagens' : 'Meu personagem']].filter(a => vistas.includes(a[0])) });
   if (tem.includes('comissao')) m.push({ id: 'comissao', nome: 'Comissão', portal: true, abas: [['comissao', 'Comissão dos vendedores']] });
-  if (finPode()) m.push({ id: 'financeiro', nome: 'Financeiro', abas: [['fin-resumo', 'Resumo'], ['fin-dre', 'DRE'], ['fin-lojas', 'Lojas'], ['fin-caixa', 'Fluxo de caixa']] });
+  if (finPode()) m.push({ id: 'financeiro', nome: 'Financeiro', abas: [['fin-resumo', 'Resumo'], ['fin-dre', 'DRE'], ['fin-lojas', 'Lojas'], ['fin-caixa', 'Fluxo de caixa'], ['fin-pe', 'Ponto de equilíbrio']] });
   m.push({ id: 'tarefas', nome: 'Tarefas', abas: [['tarefas', 'Tarefas'], ['cronograma', 'Cronograma'], ['prazos', 'Prazos'], ['projetos', 'Projetos'], ['equipe', 'Equipe']] });
   if (adminGeral()) m.push({ id: 'admin', nome: 'Admin', fim: true, abas: [['acessos', 'Pessoas e acessos']] });
   return m;
@@ -1240,7 +1253,7 @@ function desenha() {
   const g = $('.gantt'), gTopo = g && S.gScroll != null ? g.scrollTop : 0; if (g && S.gScroll != null) S.gScroll = g.scrollLeft; // guarda a rolagem entre redesenhos; quem zerou S.gScroll quer voltar ao começo
   // o que estava sendo escrito na caixa do Início não se perde quando a tela se atualiza
   const cx = $('#qTxt'), rasc = cx && cx.value ? [cx.value, $('#qData').value, $('#qRec').value] : null;
-  $('#main').innerHTML = { inicio: vInicio, tarefas: vTarefas, cronograma: vCronograma, prazos: vPrazos, projetos: () => S.projetoSel ? vProjeto() : vProjetos(), equipe: vEquipe, acessos: vAcessos, 'fin-resumo': vFinResumo, 'fin-dre': vFinDre, 'fin-lojas': vFinLojas, 'fin-caixa': vFinCaixa }[S.vista]();
+  $('#main').innerHTML = { inicio: vInicio, tarefas: vTarefas, cronograma: vCronograma, prazos: vPrazos, projetos: () => S.projetoSel ? vProjeto() : vProjetos(), equipe: vEquipe, acessos: vAcessos, 'fin-resumo': vFinResumo, 'fin-dre': vFinDre, 'fin-lojas': vFinLojas, 'fin-caixa': vFinCaixa, 'fin-pe': vFinPe }[S.vista]();
   if (S.vista === 'inicio') { if (rasc) { $('#qTxt').value = rasc[0]; $('#qData').value = rasc[1]; $('#qRec').value = rasc[2]; } calBusca(); }
   const g2 = $('.gantt');
   if (g2) { if (S.gScroll == null) rolaHoje(); else g2.scrollLeft = S.gScroll; g2.scrollTop = gTopo; }
@@ -2925,7 +2938,7 @@ main.addEventListener('change', e => { if (e.target.closest('[data-ac]') && !e.t
 const finPode = () => !!(S.me && S.me.portal && S.me.portal.diretoria);
 const MES_C = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const MES_L = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
-const finEst = () => S.fin || (S.fin = { dados: null, un: 'consolidado', per: 'ano', modo: 'rs', abre: {}, ano: '2026', abreCx: {} });
+const finEst = () => S.fin || (S.fin = { dados: null, un: 'consolidado', per: 'ano', modo: 'rsav', col: 'mes', abre: {}, ano: '2026', abreCx: {}, peUn: 'consolidado' });
 const fN = v => { const r = Math.round(v || 0); return r === 0 ? '–' : (r < 0 ? '−' : '') + Math.abs(r).toLocaleString('pt-BR'); };
 const fMi = v => { const a = Math.abs(v || 0), s = v < 0 ? '−' : ''; return a >= 1e6 ? `${s}R$ ${(a / 1e6).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} mi` : a >= 1e3 ? `${s}R$ ${Math.round(a / 1e3).toLocaleString('pt-BR')} mil` : `${s}R$ ${Math.round(a)}`; };
 const fP = x => x == null || !isFinite(x) ? '–' : (x < 0 ? '−' : '') + Math.abs(x * 100).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%';
@@ -2942,18 +2955,41 @@ function finEspera() { const F = finEst(); return F.erro ? `<div class="vazio ca
 function dreIx(D) { if (D._ix) return D._ix; const ix = {}; D.linhas.forEach((l, i) => { ix[l.conta] = i; if (l.cod) ix['#' + l.cod] = i; }); return (D._ix = ix); }
 const dreL = { fat: '#1.1', ded: '#2.1', trib: '#2.2', rl: '(=) RECEITA LÍQUIDA', cmv: '#3.1', lb: '(=) LUCRO BRUTO', desp: '#3', pes: '#3.2', adm: '#3.3', ter: '#3.4', com: '#3.8', ebitda: '(=) EBITDA', fin: '#3.6', lair: '(=) LUCRO ANTES DO IRPJ E CSLL', ir: '#3.5', lop: '(=) LUCRO OPERACIONAL', inv: '#4.2', ent: '#4.4', sai: '#4.5', rad: '(=) RESULTADO ANTES DA DISTRIBUIÇÃO AOS SÓCIOS', soc: '#4.1', ll: '(=) LUCRO LÍQUIDO' };
 const MARGEM = { '(=) LUCRO BRUTO': 'Margem bruta', '(=) EBITDA': 'Margem EBITDA', '(=) LUCRO OPERACIONAL': 'Margem operacional', '(=) RESULTADO ANTES DA DISTRIBUIÇÃO AOS SÓCIOS': 'Margem antes da distribuição', '(=) LUCRO LÍQUIDO': 'Margem líquida' };
+// trimestres e semestres
+const PERS = { S1: [1, 2, 3, 4, 5, 6], S2: [7, 8, 9, 10, 11, 12], T1: [1, 2, 3], T2: [4, 5, 6], T3: [7, 8, 9], T4: [10, 11, 12] };
+const PER_ROT = { S1: '1º semestre', S2: '2º semestre', T1: '1º trimestre', T2: '2º trimestre', T3: '3º trimestre', T4: '4º trimestre' };
 // meses com algum lançamento (dezembro pode ter só provisões, como 13º e IPTU): o acumulado bate com o TOTAL da planilha
 const dreTodos = D => D._ms || (D._ms = Array.from({ length: 12 }, (_, k) => k + 1).filter(m => D.fechados.includes(m) || D.valores.consolidado.some(l => Math.abs(l[m - 1]) >= 0.5)));
 const dreParc = (D, m) => !D.fechados.includes(m);
-const dreMeses = D => { const F = finEst(); return F.per === 'ano' ? dreTodos(D) : [+F.per]; };
+const dreMeses = D => { const F = finEst(); return F.per === 'ano' ? dreTodos(D) : PERS[F.per] ? PERS[F.per].filter(m => dreTodos(D).includes(m)) : [+F.per]; };
 const dreV = (D, un, k, ms) => { const i = dreIx(D)[dreL[k] || k]; return i == null ? 0 : ms.reduce((s, m) => s + (D.valores[un][i][m - 1] || 0), 0); };
-const perNome = D => { const F = finEst(), f = D.fechados; return F.per === 'ano' ? `acumulado 2026` : `${MES_L[+F.per - 1]}/2026${dreParc(D, +F.per) ? ' (parcial)' : ''}`; };
+const perParcial = (D, p) => PERS[p].some(m => !D.fechados.includes(m));
+const perNome = D => { const F = finEst(); return F.per === 'ano' ? 'acumulado 2026' : PERS[F.per] ? `${PER_ROT[F.per]} 2026${perParcial(D, F.per) ? ' (parcial)' : ''}` : `${MES_L[+F.per - 1]}/2026${dreParc(D, +F.per) ? ' (parcial)' : ''}`; };
 // o que a planilha já lançou em meses ainda sem faturamento (provisões)
-function dreAviso(D, un) { const p = dreTodos(D).filter(m => dreParc(D, m)); if (!p.length) return ''; const ll = dreV(D, un, 'll', p); return Math.abs(ll) < 1 ? '' : `<p class="fin-nota">O acumulado inclui ${fMi(Math.abs(ll))} que a planilha já lança em ${p.map(m => MES_L[m - 1]).join(' e ')} (provisões, como 13º e IPTU), antes do faturamento do mês.</p>`; }
-function finSelPer(D) { const F = finEst(), f = D.fechados; return `<label>Período <select data-fin="per"><option value="ano" ${F.per === 'ano' ? 'selected' : ''}>Acumulado 2026 (${MES_C[f[0] - 1]} a ${MES_C[f[f.length - 1] - 1]} fechados)</option>${dreTodos(D).map(m => `<option value="${m}" ${F.per === String(m) ? 'selected' : ''}>${MES_L[m - 1]}/2026${dreParc(D, m) ? ' (só provisões)' : ''}</option>`).join('')}</select></label>`; }
-function finSelUn(D, comFabrica) { const F = finEst(); return `<label>Unidade <select data-fin="un">${D.unidades.filter(u => comFabrica || u.id !== 'fabrica').map(u => `<option value="${u.id}" ${F.un === u.id ? 'selected' : ''}>${esc(u.nome)}${u.id === 'fabrica' ? ' (fora do consolidado)' : ''}</option>`).join('')}</select></label>`; }
+function dreAviso(D, un) { const p = dreMeses(D).filter(m => dreParc(D, m)); if (!p.length) return ''; const ll = dreV(D, un, 'll', p); return Math.abs(ll) < 1 ? '' : `<p class="fin-nota">O período inclui ${fMi(Math.abs(ll))} que a planilha já lança em ${p.map(m => MES_L[m - 1]).join(' e ')} (provisões, como 13º e IPTU), antes do faturamento do mês.</p>`; }
+function finSelPer(D) {
+  const F = finEst(), f = D.fechados, op = (v, t) => `<option value="${v}" ${F.per === String(v) ? 'selected' : ''}>${t}</option>`;
+  const ps = k => Object.keys(PERS).filter(p => p[0] === k && PERS[p].some(m => f.includes(m)));
+  return `<label>Período <select data-fin="per">${op('ano', `Acumulado 2026 (${MES_C[f[0] - 1]} a ${MES_C[f[f.length - 1] - 1]} fechados)`)}<optgroup label="Semestre">${ps('S').map(p => op(p, PER_ROT[p] + (perParcial(D, p) ? ' (parcial)' : ''))).join('')}</optgroup><optgroup label="Trimestre">${ps('T').map(p => op(p, PER_ROT[p] + (perParcial(D, p) ? ' (parcial)' : ''))).join('')}</optgroup><optgroup label="Mês">${dreTodos(D).map(m => op(m, `${MES_L[m - 1]}/2026${dreParc(D, m) ? ' (só provisões)' : ''}`)).join('')}</optgroup></select></label>`;
+}
+function finSelUn(D, comFabrica, chave) { const F = finEst(), k = chave || 'un'; return `<label>Unidade <select data-fin="${k}">${D.unidades.filter(u => comFabrica || u.id !== 'fabrica').map(u => `<option value="${u.id}" ${F[k] === u.id ? 'selected' : ''}>${esc(u.nome)}${u.id === 'fabrica' ? ' (fora do consolidado)' : ''}</option>`).join('')}</select></label>`; }
+// colunas da tabela: meses, trimestres ou semestres (só com os meses que têm lançamento)
+function finColunas(ms, parcial) {
+  const F = finEst(), rot = { tri: ['T1', 'T2', 'T3', 'T4'], sem: ['S1', 'S2'] }[F.col];
+  if (!rot) return ms.map(m => ({ rot: MES_C[m - 1] + (parcial(m) ? '*' : ''), ms: [m] }));
+  return rot.map(p => ({ rot: (F.col === 'tri' ? p[1] + 'º tri' : p[1] + 'º sem') + (PERS[p].some(m => !ms.includes(m) || parcial(m)) ? '*' : ''), ms: PERS[p].filter(m => ms.includes(m)) })).filter(g => g.ms.length);
+}
+const finSelCol = () => { const F = finEst(), b = (v, t) => `<button data-fin-act="col" data-v="${v}" class="${F.col === v ? 'ativo' : ''}">${t}</button>`; return `<div class="alterna" title="Colunas">${b('mes', 'Meses')}${b('tri', 'Trimestres')}${b('sem', 'Semestres')}</div>`; };
+const finSelModo = () => { const F = finEst(), b = (v, t) => `<button data-fin-act="modo" data-v="${v}" class="${F.modo === v ? 'ativo' : ''}">${t}</button>`; return `<div class="alterna" title="Análise vertical">${b('rs', 'R$')}${b('rsav', 'R$ + AV%')}${b('pct', 'Só AV%')}</div>`; };
 const finFonte = (d, extra) => `<p class="fin-nota">Fonte: planilha “${esc(d.fonte)}”, lida em ${finQuando(d.lidoEm)}${extra ? ' · ' + extra : ''}.</p>`;
 const semDre = '<div class="vazio card">A DRE ainda não foi carregada.</div>';
+// célula de valor com análise vertical (AV% = valor ÷ base do mesmo período)
+function finCel(val, base, extra) {
+  const F = finEst(), av = base ? fP(val / base) : '–', neg = val < -0.5 ? 'neg' : '';
+  if (F.modo === 'pct') return `<td class="${neg} ${extra || ''}">${av}</td>`;
+  return `<td class="${neg} ${extra || ''}">${fN(val)}</td>` + (F.modo === 'rsav' ? `<td class="av">${Math.abs(val) >= 0.5 ? av : ''}</td>` : '');
+}
+const finTh = t => { const F = finEst(); return `<th>${t}</th>` + (F.modo === 'rsav' ? '<th class="av">AV%</th>' : ''); };
 
 function vFinResumo() {
   if (!finPode()) return '';
@@ -2961,17 +2997,18 @@ function vFinResumo() {
   const F = finEst(); if (F.un === 'fabrica') F.un = 'consolidado';
   const un = F.un, ms = dreMeses(D), v = k => dreV(D, un, k, ms), fat = v('fat'), mg = k => fat ? v(k) / fat : null, ll = v('ll');
   const kpi = (t, val, sub, cls) => `<div class="kpi ${cls || ''}"><div class="r">${t}</div><div class="v">${fMi(val)}</div><div class="r">${sub}</div></div>`;
-  let h = `<div class="fin-topo">${finSelPer(D)}${finSelUn(D, false)}</div><div class="kpis">${kpi('Faturamento bruto', fat, perNome(D))}${kpi('Lucro bruto', v('lb'), 'margem bruta ' + fP(mg('lb')))}${kpi('EBITDA', v('ebitda'), 'margem EBITDA ' + fP(mg('ebitda')))}${kpi('Lucro líquido', ll, 'margem líquida ' + fP(mg('ll')), ll < 0 ? 'vermelho' : 'verde')}</div>${F.per === 'ano' ? dreAviso(D, un) : ''}`;
-  // para onde vai cada R$ 100 faturados
+  let h = `<div class="fin-topo">${finSelPer(D)}${finSelUn(D, false)}</div><div class="kpis">${kpi('Faturamento bruto', fat, perNome(D))}${kpi('Lucro bruto', v('lb'), 'margem bruta ' + fP(mg('lb')))}${kpi('EBITDA', v('ebitda'), 'margem EBITDA ' + fP(mg('ebitda')))}${kpi('Lucro líquido', ll, 'margem líquida ' + fP(mg('ll')), ll < 0 ? 'vermelho' : 'verde')}</div>${dreAviso(D, un)}`;
+  // para onde vai cada R$ 100 faturados (é a análise vertical resumida)
   const partes = [['Impostos sobre a venda', v('trib') + v('ded')], ['Custo da mercadoria (CMV)', v('cmv')], ['Pessoal', v('pes')], ['Administrativas', v('adm')], ['Serviços terceirizados', v('ter')], ['Comerciais (comissões, cartão, marketing)', v('com')], ['Financeiras', v('fin')], ['IRPJ e CSLL', v('ir')], ['Investimentos', v('inv')], ['Não operacionais', v('sai') - v('ent')], ['Distribuição e despesas dos sócios', v('soc')]].filter(p => Math.abs(p[1]) >= 1);
   const resto = fat - partes.reduce((s, p) => s + p[1], 0) - ll; if (Math.abs(resto) >= 1) partes.push(['Outros', resto]);
   const mx = Math.max(...partes.map(p => Math.abs(p[1])), Math.abs(ll), 1);
   const barra = (n, val, cls) => `<div class="fin-bar ${cls || ''}"><span>${esc(n)}</span><span class="b"><i style="width:${Math.max(0.5, Math.abs(val) / mx * 100).toFixed(1)}%"></i></span><span class="p">${fat ? (val < 0 ? '−' : '') + 'R$ ' + Math.abs(val / fat * 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '–'}</span><span class="v">${fN(val)}</span></div>`;
   h += `<section class="secao"><h3>Para onde vai cada R$ 100 faturados <span class="n">· ${esc(D.unidades.find(u => u.id === un).nome)}, ${perNome(D)}</span></h3><div class="card fin-cx">${partes.map(p => barra(p[0], p[1])).join('')}${barra('Sobra como lucro líquido', ll, ll < 0 ? 'neg' : 'll')}</div></section>`;
-  // mês a mês
-  const linhaMes = m => { const w = k => dreV(D, un, k, [m]), f = w('fat'); return `<tr class="click ${F.per === String(m) ? 'sel' : ''}" data-fin-mes="${m}"><td>${MES_L[m - 1]}${dreParc(D, m) ? ' <small>(só provisões)</small>' : ''}</td><td>${fN(f)}</td><td>${fP(f ? w('lb') / f : null)}</td><td>${fN(w('ebitda'))}</td><td>${fP(f ? w('ebitda') / f : null)}</td><td class="${w('ll') < 0 ? 'neg' : ''}">${fN(w('ll'))}</td><td>${fP(f ? w('ll') / f : null)}</td></tr>`; };
+  // mês a mês (ou trimestre/semestre)
+  const G = finColunas(dreTodos(D), m => dreParc(D, m));
+  const linha = g => { const w = k => dreV(D, un, k, g.ms), f = w('fat'), um = g.ms.length === 1; return `<tr class="${um ? 'click' : ''} ${um && F.per === String(g.ms[0]) ? 'sel' : ''}" ${um ? `data-fin-mes="${g.ms[0]}"` : ''}><td>${um ? MES_L[g.ms[0] - 1] + (dreParc(D, g.ms[0]) ? ' <small>(só provisões)</small>' : '') : g.rot}</td><td>${fN(f)}</td><td>${fP(f ? w('lb') / f : null)}</td><td>${fN(w('ebitda'))}</td><td>${fP(f ? w('ebitda') / f : null)}</td><td class="${w('ll') < 0 ? 'neg' : ''}">${fN(w('ll'))}</td><td>${fP(f ? w('ll') / f : null)}</td></tr>`; };
   const tot = k => dreV(D, un, k, dreTodos(D)), ft = tot('fat');
-  h += `<section class="secao"><h3>Mês a mês <span class="n">· toque num mês para ver só ele</span></h3><div class="card fin-tab"><table><thead><tr><th>Mês</th><th>Faturamento</th><th>Margem bruta</th><th>EBITDA</th><th>Margem EBITDA</th><th>Lucro líquido</th><th>Margem líquida</th></tr></thead><tbody>${dreTodos(D).map(linhaMes).join('')}<tr class="r"><td>Acumulado</td><td>${fN(ft)}</td><td>${fP(ft ? tot('lb') / ft : null)}</td><td>${fN(tot('ebitda'))}</td><td>${fP(ft ? tot('ebitda') / ft : null)}</td><td>${fN(tot('ll'))}</td><td>${fP(ft ? tot('ll') / ft : null)}</td></tr></tbody></table></div></section>`;
+  h += `<section class="secao"><div class="fin-sec"><h3>${{ mes: 'Mês a mês', tri: 'Por trimestre', sem: 'Por semestre' }[F.col]} <span class="n">${F.col === 'mes' ? '· toque num mês para ver só ele' : ''}</span></h3>${finSelCol()}</div><div class="card fin-tab"><table><thead><tr><th>Período</th><th>Faturamento</th><th>Margem bruta</th><th>EBITDA</th><th>Margem EBITDA</th><th>Lucro líquido</th><th>Margem líquida</th></tr></thead><tbody>${G.map(linha).join('')}<tr class="r"><td>Acumulado</td><td>${fN(ft)}</td><td>${fP(ft ? tot('lb') / ft : null)}</td><td>${fN(tot('ebitda'))}</td><td>${fP(ft ? tot('ebitda') / ft : null)}</td><td>${fN(tot('ll'))}</td><td>${fP(ft ? tot('ll') / ft : null)}</td></tr></tbody></table></div></section>`;
   // caixa no mesmo período (só no consolidado: a DFC por loja só tem um mês)
   const C = X.dfc;
   if (C && un === 'consolidado') {
@@ -2990,44 +3027,44 @@ function vFinResumo() {
 function vFinDre() {
   if (!finPode()) return '';
   const X = finDados(); if (!X) return finEspera(); const D = X.dre_2026; if (!D) return semDre;
-  const F = finEst(), un = F.un, V = D.valores[un], ms = dreTodos(D), pct = F.modo === 'pct';
-  const fatM = ms.map(m => dreV(D, un, 'fat', [m])), fatT = fatM.reduce((a, b) => a + b, 0);
-  const cel = (val, f, extra) => pct ? `<td class="${val < 0 ? 'neg' : ''} ${extra || ''}">${f ? fP(val / f) : '–'}</td>` : `<td class="${val < -0.5 ? 'neg' : ''} ${extra || ''}">${fN(val)}</td>`;
+  const F = finEst(), un = F.un, V = D.valores[un], todos = dreTodos(D), G = finColunas(todos, m => dreParc(D, m));
+  const soma = (i, ms) => ms.reduce((s, m) => s + (V[i][m - 1] || 0), 0), iFat = dreIx(D)['#1.1'];
+  const fatG = G.map(g => soma(iFat, g.ms)), fatT = soma(iFat, todos);
   const grupoDe = cod => cod.split('.').slice(0, 2).join('.'), tem = vs => vs.some(x => Math.abs(x) >= 0.5);
+  const vazio = F.modo === 'rsav' ? '<td></td><td></td>' : '<td></td>';
   let rows = '';
   D.linhas.forEach((l, i) => {
-    const vs = ms.map(m => V[i][m - 1]), t = vs.reduce((a, b) => a + b, 0);
-    if (l.t === 'item' && (!F.abre[grupoDe(l.cod)] || (!tem(vs) && !F.zeros))) return;
-    if ((l.t === 'grupo' || l.t === 'bloco') && !tem(vs) && !F.zeros) return;
-    const temItens = l.t === 'grupo' && D.linhas.some((x, j) => x.t === 'item' && grupoDe(x.cod) === l.cod && (F.zeros || tem(ms.map(m => V[j][m - 1]))));
+    const vs = G.map(g => soma(i, g.ms)), t = soma(i, todos), mm = todos.map(m => V[i][m - 1]);
+    if (l.t === 'item' && (!F.abre[grupoDe(l.cod)] || (!tem(mm) && !F.zeros))) return;
+    if ((l.t === 'grupo' || l.t === 'bloco') && !tem(mm) && !F.zeros) return;
+    const temItens = l.t === 'grupo' && D.linhas.some((x, j) => x.t === 'item' && grupoDe(x.cod) === l.cod && (F.zeros || tem(todos.map(m => V[j][m - 1]))));
     const cls = l.t === 'resultado' ? 'r' : l.t === 'item' ? 'i' : 'g';
-    rows += `<tr class="${cls} ${temItens ? 'click' : ''} ${F.abre[l.cod] ? 'aberto' : ''}" ${temItens ? `data-fin-abre="${esc(l.cod)}"` : ''}><td>${l.t === 'grupo' || l.t === 'bloco' ? `<span class="fin-seta">${temItens ? '▸' : ''}</span>` : ''}${esc(finRot(l.conta))}</td>${vs.map((x, k) => cel(x, fatM[k])).join('')}${cel(t, fatT, 'tot')}${pct ? '' : `<td class="av">${fatT ? fP(t / fatT) : '–'}</td>`}</tr>`;
-    if (MARGEM[l.conta]) rows += `<tr class="m"><td>${MARGEM[l.conta]}</td>${vs.map((x, k) => `<td>${fatM[k] ? fP(x / fatM[k]) : '–'}</td>`).join('')}<td>${fatT ? fP(t / fatT) : '–'}</td>${pct ? '' : '<td></td>'}</tr>`;
+    rows += `<tr class="${cls} ${temItens ? 'click' : ''} ${F.abre[l.cod] ? 'aberto' : ''}" ${temItens ? `data-fin-abre="${esc(l.cod)}"` : ''}><td>${l.t === 'grupo' || l.t === 'bloco' ? `<span class="fin-seta">${temItens ? '▸' : ''}</span>` : ''}${esc(finRot(l.conta))}</td>${vs.map((x, k) => finCel(x, fatG[k])).join('')}${finCel(t, fatT, 'tot')}</tr>`;
+    if (MARGEM[l.conta] && F.modo === 'rs') rows += `<tr class="m"><td>${MARGEM[l.conta]}</td>${vs.map((x, k) => `<td>${fatG[k] ? fP(x / fatG[k]) : '–'}</td>`).join('')}<td>${fatT ? fP(t / fatT) : '–'}</td></tr>`;
   });
   const u = D.unidades.find(x => x.id === un) || D.unidades[0];
-  return `<div class="fin-topo">${finSelUn(D, true)}
-      <div class="alterna"><button data-fin-act="modo" data-v="rs" class="${pct ? '' : 'ativo'}">R$</button><button data-fin-act="modo" data-v="pct" class="${pct ? 'ativo' : ''}">% do faturamento</button></div>
+  return `<div class="fin-topo">${finSelUn(D, true)}${finSelCol()}${finSelModo()}
       <button class="btn" data-fin-act="abretudo">${Object.values(F.abre).some(Boolean) ? 'Recolher as contas' : 'Abrir todas as contas'}</button>
-      <label class="fin-ck"><input type="checkbox" data-fin-act="zeros" ${F.zeros ? 'checked' : ''}> mostrar linhas zeradas</label></div>
+      <label class="fin-ck"><input type="checkbox" data-fin-act="zeros" ${F.zeros ? 'checked' : ''}> linhas zeradas</label></div>
     ${un === 'fabrica' ? '<p class="fin-nota" style="margin:0 0 12px">Custos da fábrica e da matriz: ficam fora do consolidado porque já estão no custo da mercadoria (CMV) das lojas.</p>' : ''}
-    <div class="card fin-tab"><table><thead><tr><th>${esc(u.nome)} · DRE 2026</th>${ms.map(m => `<th>${MES_C[m - 1]}${dreParc(D, m) ? '*' : ''}</th>`).join('')}<th>Total</th>${pct ? '' : '<th>% fat.</th>'}</tr></thead><tbody>${rows}</tbody></table></div>
-    <p class="fin-nota">Toque num grupo (▸) para abrir as contas.${ms.some(m => dreParc(D, m)) ? ' * Mês ainda sem faturamento: só as provisões que a planilha já lança (13º, IPTU).' : ''} O total é igual ao TOTAL da planilha.</p>` + finFonte(D);
+    <div class="card fin-tab"><table><thead><tr><th>${esc(u.nome)} · DRE 2026</th>${G.map(g => finTh(g.rot)).join('')}${finTh('Total')}</tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="fin-nota"><b>AV% (análise vertical)</b>: quanto cada linha representa do faturamento bruto da mesma coluna. Toque num grupo (▸) para abrir as contas.${G.some(g => /\*/.test(g.rot)) ? ' * Coluna com mês ainda sem faturamento (só as provisões que a planilha já lança, como 13º e IPTU) ou incompleta.' : ''} O total é igual ao TOTAL da planilha.</p>` + finFonte(D);
 }
 
 function vFinLojas() {
   if (!finPode()) return '';
   const X = finDados(); if (!X) return finEspera(); const D = X.dre_2026; if (!D) return semDre;
-  const ms = dreMeses(D), us = D.unidades.filter(u => u.id !== 'fabrica' && u.id !== 'consolidado').concat(D.unidades.filter(u => u.id === 'consolidado'));
+  const F = finEst(), ms = dreMeses(D), us = D.unidades.filter(u => u.id !== 'fabrica' && u.id !== 'consolidado').concat(D.unidades.filter(u => u.id === 'consolidado'));
   const v = (u, k) => dreV(D, u, k, ms);
-  const linhas = [['Faturamento bruto', 'fat'], ['Impostos sobre a venda', 'trib'], ['Receita líquida', 'rl'], ['CMV', 'cmv'], ['Lucro bruto', 'lb'], ['Margem bruta', 'lb', 1], ['Pessoal', 'pes'], ['Administrativas', 'adm'], ['Serviços terceirizados', 'ter'], ['Comerciais', 'com'], ['EBITDA', 'ebitda'], ['Margem EBITDA', 'ebitda', 1], ['Financeiras e IRPJ/CSLL', 'finir'], ['Investimentos e não operacionais', 'invno'], ['Sócios', 'soc'], ['Lucro líquido', 'll'], ['Margem líquida', 'll', 1]];
+  const linhas = [['Faturamento bruto', 'fat'], ['Impostos sobre a venda', 'trib'], ['Receita líquida', 'rl'], ['CMV', 'cmv'], ['Lucro bruto', 'lb'], ['Pessoal', 'pes'], ['Administrativas', 'adm'], ['Serviços terceirizados', 'ter'], ['Comerciais', 'com'], ['EBITDA', 'ebitda'], ['Financeiras e IRPJ/CSLL', 'finir'], ['Investimentos e não operacionais', 'invno'], ['Sócios', 'soc'], ['Lucro líquido', 'll']];
   const val = (u, k) => k === 'finir' ? v(u, 'fin') + v(u, 'ir') : k === 'invno' ? v(u, 'inv') + v(u, 'sai') - v(u, 'ent') : v(u, k);
-  const body = linhas.map(([n, k, p]) => `<tr class="${p ? 'm' : ['lb', 'ebitda', 'll', 'rl'].includes(k) ? 'r' : 'g'}"><td>${n}</td>${us.map(u => { const f = v(u.id, 'fat'), x = val(u.id, k); return p ? `<td>${f ? fP(x / f) : '–'}</td>` : `<td class="${x < -0.5 ? 'neg' : ''}">${fN(x)}</td>`; }).join('')}</tr>`).join('');
+  const body = linhas.map(([n, k]) => `<tr class="${['lb', 'ebitda', 'll', 'rl'].includes(k) ? 'r' : 'g'}"><td>${n}</td>${us.map(u => finCel(val(u.id, k), v(u.id, 'fat'))).join('')}</tr>`).join('');
   // ranking pela margem líquida
   const rk = us.filter(u => u.id !== 'consolidado').map(u => { const f = v(u.id, 'fat'); return { u, f, ll: v(u.id, 'll'), m: f ? v(u.id, 'll') / f : 0 }; }).sort((a, b) => b.m - a.m);
   const mx = Math.max(...rk.map(r => Math.abs(r.m)), 0.01), fc = v('consolidado', 'fat'), cons = fc ? v('consolidado', 'll') / fc : 0;
   const fabT = D.fabricaFinal ? ms.reduce((s, m) => s + (D.fabricaFinal[m - 1] || 0), 0) : 0;
-  return `<div class="fin-topo">${finSelPer(D)}</div><section class="secao" style="margin-top:0"><h3>Margem líquida por unidade <span class="n">· ${perNome(D)} · grupo ${fP(cons)}</span></h3><div class="card fin-cx">${rk.map(r => `<div class="fin-bar ${r.m < 0 ? 'neg' : r.m >= cons ? 'll' : 'abx'}"><span>${esc(r.u.nome)}</span><span class="b"><i style="width:${Math.max(0.5, Math.abs(r.m) / mx * 100).toFixed(1)}%"></i></span><span class="p">${fP(r.m)}</span><span class="v">${fN(r.ll)}</span></div>`).join('')}</div><p class="fin-nota">Verde: acima da margem do grupo; cinza: abaixo; vermelho: prejuízo. O valor à direita é o lucro líquido em R$.</p>${finEst().per === 'ano' ? dreAviso(D, 'consolidado') : ''}</section>
-    <section class="secao"><h3>Lado a lado <span class="n">· toque no nome da unidade para abrir a DRE dela</span></h3><div class="card fin-tab"><table><thead><tr><th>${perNome(D)}</th>${us.map(u => `<th><button class="fin-lk" data-fin-un="${u.id}">${esc(u.nome)}</button></th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>
+  return `<div class="fin-topo">${finSelPer(D)}${finSelModo()}</div>${dreAviso(D, 'consolidado')}<section class="secao" style="margin-top:0"><h3>Margem líquida por unidade <span class="n">· ${perNome(D)} · grupo ${fP(cons)}</span></h3><div class="card fin-cx">${rk.map(r => `<div class="fin-bar ${r.m < 0 ? 'neg' : r.m >= cons ? 'll' : 'abx'}"><span>${esc(r.u.nome)}</span><span class="b"><i style="width:${Math.max(0.5, Math.abs(r.m) / mx * 100).toFixed(1)}%"></i></span><span class="p">${fP(r.m)}</span><span class="v">${fN(r.ll)}</span></div>`).join('')}</div><p class="fin-nota">Verde: acima da margem do grupo; cinza: abaixo; vermelho: prejuízo. O valor à direita é o lucro líquido em R$.</p></section>
+    <section class="secao"><h3>Lado a lado <span class="n">· AV% = % do faturamento de cada unidade · toque no nome para abrir a DRE dela</span></h3><div class="card fin-tab"><table><thead><tr><th>${perNome(D)}</th>${us.map(u => finTh(`<button class="fin-lk" data-fin-un="${u.id}">${esc(u.nome)}</button>`)).join('')}</tr></thead><tbody>${body}</tbody></table></div>
     ${fabT ? `<p class="fin-nota">Fábrica e matriz no período: ${fMi(fabT)} de custos e despesas, fora do consolidado (já estão no CMV das lojas).</p>` : ''}</section>` + finFonte(D);
 }
 
@@ -3049,26 +3086,98 @@ function vFinCaixa() {
   const bar = (x, val, cor, rot) => { if (val == null) return ''; const y0 = y(0), y1 = y(val); return `<rect x="${x.toFixed(1)}" y="${Math.min(y0, y1).toFixed(1)}" width="${(gw * 0.32).toFixed(1)}" height="${Math.max(1, Math.abs(y1 - y0)).toFixed(1)}" rx="3" fill="${cor}"><title>${rot}: R$ ${fN(val)}</title></rect>`; };
   h += `<section class="secao"><h3>Geração de caixa operacional, mês a mês <span class="n">· barra abaixo da linha = mês em que saiu mais do que entrou · passe o mouse ou toque na barra para ver o valor</span></h3><div class="card fin-cx fin-graf"><div class="fin-leg"><span><i style="background:color-mix(in srgb, var(--muted) 45%, transparent)"></i>${ant}</span><span><i style="background:var(--brand)"></i>${F.ano}</span></div>
     <svg viewBox="0 0 ${W} ${H + 18}" role="img" aria-label="Geração de caixa operacional por mês"><line x1="0" x2="${W}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}" stroke="var(--line)"/>${pares.map(p => bar(p.k * gw + gw * 0.16, p.b, 'color-mix(in srgb, var(--muted) 45%, transparent)', MES_C[p.k] + '/' + ant) + bar(p.k * gw + gw * 0.5, p.a, 'var(--brand)', MES_C[p.k] + '/' + F.ano) + `<text x="${(p.k * gw + gw / 2).toFixed(1)}" y="${H + 14}" text-anchor="middle" font-size="12" fill="var(--muted)">${MES_C[p.k]}</text>`).join('')}</svg></div></section>`;
-  // tabela da DFC: grupos que abrem nas contas
-  const tot = arr => arr.reduce((a, b) => a + b, 0);
+  // tabela da DFC (meses, trimestres ou semestres), com AV% sobre as entradas operacionais; grupos abrem nas contas
+  const msAno = I.map(i => +C.meses[i].slice(5)), G = finColunas(msAno, () => false).map(g => ({ ...g, ix: g.ms.map(m => C.meses.indexOf(F.ano + '-' + String(m).padStart(2, '0'))) }));
+  const ent = lin('ENTRADAS OPERACIONAIS'), base = G.map(g => g.ix.reduce((a, i) => a + ent.v[i], 0)), baseT = I.reduce((a, i) => a + ent.v[i], 0);
+  const somaI = (v, ix) => ix.reduce((a, i) => a + v[i], 0);
   let rows = '';
   for (const l of C.linhas) {
-    const vs = I.map(i => l.v[i]), cs = C.contas.filter(c => c.classe === l.conta && I.some(i => Math.abs(c.v[i]) >= 0.5)), ab = F.abreCx[l.conta];
-    rows += `<tr class="${l.t === 'resultado' ? 'r' : 'g'} ${cs.length ? 'click' : ''} ${ab ? 'aberto' : ''}" ${cs.length ? `data-fin-cx="${esc(l.conta)}"` : ''}><td><span class="fin-seta">${cs.length ? '▸' : ''}</span>${esc(l.conta)}</td>${vs.map(x => `<td class="${x < -0.5 ? 'neg' : ''}">${fN(x)}</td>`).join('')}<td class="tot ${tot(vs) < -0.5 ? 'neg' : ''}">${fN(tot(vs))}</td></tr>`;
-    if (ab) for (const c of cs) { const cv = I.map(i => c.v[i]); rows += `<tr class="i"><td>${esc(c.conta.charAt(0) + c.conta.slice(1).toLowerCase())}</td>${cv.map(x => `<td>${fN(x)}</td>`).join('')}<td class="tot">${fN(tot(cv))}</td></tr>`; }
+    const cs = C.contas.filter(c => c.classe === l.conta && I.some(i => Math.abs(c.v[i]) >= 0.5)), ab = F.abreCx[l.conta];
+    rows += `<tr class="${l.t === 'resultado' ? 'r' : 'g'} ${cs.length ? 'click' : ''} ${ab ? 'aberto' : ''}" ${cs.length ? `data-fin-cx="${esc(l.conta)}"` : ''}><td><span class="fin-seta">${cs.length ? '▸' : ''}</span>${esc(l.conta)}</td>${G.map((g, k) => finCel(somaI(l.v, g.ix), base[k])).join('')}${finCel(somaI(l.v, I), baseT, 'tot')}</tr>`;
+    if (ab) for (const c of cs) rows += `<tr class="i"><td>${esc(c.conta.charAt(0) + c.conta.slice(1).toLowerCase())}</td>${G.map((g, k) => finCel(somaI(c.v, g.ix), base[k])).join('')}${finCel(somaI(c.v, I), baseT, 'tot')}</tr>`;
   }
-  const at = (n, i) => i == null ? s(n, I) : lin(n).v[i];
-  const razao = (a, b, sinal) => i => { const d = at(b, i); return d ? sinal * at(a, i) / d : null; };
-  const ind = (n, f) => `<tr class="m"><td>${n}</td>${I.map(i => `<td>${fP(f(i))}</td>`).join('')}<td>${fP(f(null))}</td></tr>`;
-  rows += `<tr class="sep"><td>Indicadores</td><td colspan="${I.length + 1}"></td></tr>` + ind('Conversão em caixa (geração operacional ÷ entradas)', razao('GERAÇÃO DE CAIXA OPERACIONAL', 'ENTRADAS OPERACIONAIS', 1)) + ind('Fornecedores ÷ entradas', razao('(-) FORNECEDORES', 'ENTRADAS OPERACIONAIS', -1)) + ind('Pessoal ÷ entradas', razao('(-) PESSOAL', 'ENTRADAS OPERACIONAIS', -1)) + ind('Tributos ÷ entradas', razao('(-) TRIBUTOS', 'ENTRADAS OPERACIONAIS', -1));
-  h += `<section class="secao"><h3>Fluxo de caixa ${F.ano} <span class="n">· toque num grupo (▸) para ver as contas</span></h3><div class="card fin-tab"><table><thead><tr><th>Regime de caixa</th>${I.map(i => `<th>${MES_C[+C.meses[i].slice(5) - 1]}</th>`).join('')}<th>Total</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
+  const at = (n, ix) => somaI(lin(n).v, ix);
+  const razao = (a, b, sinal) => ix => { const d = at(b, ix); return d ? sinal * at(a, ix) / d : null; };
+  const span = F.modo === 'rsav' ? 2 : 1;
+  const ind = (n, f) => `<tr class="m"><td>${n}</td>${G.map(g => `<td colspan="${span}">${fP(f(g.ix))}</td>`).join('')}<td colspan="${span}">${fP(f(I))}</td></tr>`;
+  rows += `<tr class="sep"><td>Indicadores</td><td colspan="${(G.length + 1) * span}"></td></tr>` + ind('Conversão em caixa (geração operacional ÷ entradas)', razao('GERAÇÃO DE CAIXA OPERACIONAL', 'ENTRADAS OPERACIONAIS', 1)) + ind('Fornecedores ÷ entradas', razao('(-) FORNECEDORES', 'ENTRADAS OPERACIONAIS', -1)) + ind('Pessoal ÷ entradas', razao('(-) PESSOAL', 'ENTRADAS OPERACIONAIS', -1)) + ind('Tributos ÷ entradas', razao('(-) TRIBUTOS', 'ENTRADAS OPERACIONAIS', -1));
+  h += `<section class="secao"><div class="fin-sec"><h3>Fluxo de caixa ${F.ano} <span class="n">· AV% = % das entradas operacionais · toque num grupo (▸) para ver as contas</span></h3>${finSelCol()}${finSelModo()}</div><div class="card fin-tab"><table><thead><tr><th>Regime de caixa</th>${G.map(g => finTh(g.rot)).join('')}${finTh('Total')}</tr></thead><tbody>${rows}</tbody></table></div>${G.some(g => /\*/.test(g.rot)) ? '<p class="fin-nota">* Período ainda incompleto na planilha.</p>' : ''}</section>`;
   // por loja: a planilha calcula um mês por vez
   const P = C.porLoja;
   if (P && P.lojas.length) {
-    const pm = P.mes ? `${MES_L[+P.mes.slice(5) - 1]}/${P.mes.slice(0, 4)}` : '';
-    h += `<section class="secao"><h3>Por loja · ${pm} <span class="n">· a planilha calcula um mês por vez (o escolhido nela)</span></h3><div class="card fin-tab"><table><thead><tr><th>${pm}</th>${P.lojas.map(n => `<th>${esc(n)}</th>`).join('')}<th>Total</th></tr></thead><tbody>${P.linhas.map(l => `<tr class="${l.t === 'resultado' ? 'r' : 'g'}"><td>${esc(l.conta)}</td>${l.v.map(x => `<td class="${x < -0.5 ? 'neg' : ''}">${fN(x)}</td>`).join('')}<td class="tot">${fN(tot(l.v))}</td></tr>`).join('')}</tbody></table></div><p class="fin-nota">Transferências internas: o dinheiro que as lojas mandam para a fábrica e a matriz (por isso a fábrica fica positiva nessa linha).</p></section>`;
+    const pm = P.mes ? `${MES_L[+P.mes.slice(5) - 1]}/${P.mes.slice(0, 4)}` : '', eL = P.linhas.find(l => l.conta === 'ENTRADAS OPERACIONAIS'), eT = eL ? eL.v.reduce((a, b) => a + b, 0) : 0;
+    h += `<section class="secao"><h3>Por loja · ${pm} <span class="n">· a planilha calcula um mês por vez (o escolhido nela)</span></h3><div class="card fin-tab"><table><thead><tr><th>${pm}</th>${P.lojas.map(n => finTh(esc(n))).join('')}${finTh('Total')}</tr></thead><tbody>${P.linhas.map(l => `<tr class="${l.t === 'resultado' ? 'r' : 'g'}"><td>${esc(l.conta)}</td>${l.v.map((x, k) => finCel(x, eL ? eL.v[k] : 0)).join('')}${finCel(l.v.reduce((a, b) => a + b, 0), eT, 'tot')}</tr>`).join('')}</tbody></table></div><p class="fin-nota">Transferências internas: o dinheiro que as lojas mandam para a fábrica e a matriz (por isso a fábrica fica positiva nessa linha).</p></section>`;
   }
   return h + finFonte(C, 'regime de caixa');
+}
+
+// ---------- Ponto de equilíbrio ----------
+// variáveis: impostos sobre a venda, CMV, despesas comerciais (comissões, cartão, marketing) e gerência da loja (% da venda)
+// fixos: pessoal sem a gerência, administrativas, terceirizados e financeiras. Fora: IRPJ/CSLL, investimentos, não operacionais e sócios.
+const PE_LOJA = { belem: 'darmand', macapa: 'macapa1', manaus1: 'manaus1', manaus2: 'manaus2', boavista: 'boa-vista', maraba: 'maraba', parauapebas: 'parauapebas', santarem: 'santarem' };
+const peBase = (D, un, ms) => { if (un === 'consolidado') { const p = Object.keys(PE_LOJA).filter(id => D.valores[id]).map(id => peBase(D, id, ms)), s = k => p.reduce((a, x) => a + x[k], 0); return { fat: s('fat'), vari: s('vari'), fix: s('fix'), mc: s('fat') ? (s('fat') - s('vari')) / s('fat') : null }; } const v = k => dreV(D, un, k, ms), gl = v('#3.2.4'), fat = v('fat'), vari = v('trib') + v('ded') + v('cmv') + v('com') + gl, fix = v('pes') - gl + v('adm') + v('ter') + v('fin'); return { fat, vari, fix, mc: fat ? (fat - vari) / fat : null }; };
+const peHoje = () => { const d = new Date(); return { ano: d.getFullYear(), mes: d.getMonth() + 1, dia: d.getDate() }; };
+// venda por dia (Omie) da unidade; o consolidado soma as lojas físicas
+function peDias(X, un, m) {
+  const ids = un === 'consolidado' ? Object.values(PE_LOJA) : PE_LOJA[un] ? [PE_LOJA[un]] : [];
+  if (!ids.length || !X.diario) return null;
+  const n = new Date(2026, m, 0).getDate(), pre = '2026-' + String(m).padStart(2, '0') + '-', o = [];
+  for (let d = 1; d <= n; d++) o.push(ids.reduce((s, id) => s + ((X.diario[id] || {})[pre + String(d).padStart(2, '0')] || 0), 0));
+  return o;
+}
+// um mês: ponto de equilíbrio, venda e o dia em que a venda acumulada passou o ponto
+function peMes(X, un, m) {
+  const D = X.dre_2026, h = peHoje(), atual = !D.fechados.includes(m);
+  let b = peBase(D, un, [m]), est = null;
+  if (atual) { const ult = D.fechados.slice(-3); const r = peBase(D, un, ult); b = { ...r, fix: r.fix / ult.length }; est = ult; }
+  const pe = b.mc > 0 ? b.fix / b.mc : null; let dias = peDias(X, un, m); const sd = dias ? dias.reduce((a, x) => a + x, 0) : 0;
+  if (dias && !sd) dias = null; else if (dias && !atual && b.fat > 0) dias = dias.map(x => x * b.fat / sd);
+  let venda = atual ? (dias ? dias.reduce((a, x) => a + x, 0) : 0) : b.fat, dia = null, acum = 0, ultDia = 0;
+  if (dias) dias.forEach((x, k) => { acum += x; if (x > 0) ultDia = k + 1; if (dia == null && pe != null && acum >= pe - 0.5) dia = k + 1; });
+  if (!dias && pe != null && !atual && venda >= pe) dia = 0; // sem venda por dia (e-commerce): só sabe que bateu no mês
+  const nDias = new Date(2026, m, 0).getDate(), corridos = atual && h.ano === 2026 && h.mes === m ? h.dia : ultDia;
+  const ritmo = atual && corridos ? venda / corridos : null, previsto = ritmo && pe && dia == null ? Math.ceil(pe / ritmo) : null;
+  return { m, atual, est, pe, venda, semDia: atual && !dias, fix: b.fix, mc: b.mc, dia, nDias, corridos, previsto: previsto && previsto <= nDias ? previsto : previsto ? 'fora' : null, sobra: pe != null && b.mc != null ? (venda - pe) * b.mc : null };
+}
+function peGauge(r, grande) {
+  const W = grande ? 260 : 200, cx = W / 2, R = grande ? 104 : 80, cy = R + 14, sw = grande ? 18 : 14;
+  if (r.pe == null) return `<div class="fin-nota">Sem ponto de equilíbrio: a margem de contribuição não é positiva.</div>`;
+  const max = Math.max(r.pe * 1.6, r.venda * 1.05, 1), ang = x => Math.PI * (1 - Math.min(Math.max(x, 0), max) / max), pt = (x, rr) => [cx + rr * Math.cos(ang(x)), cy - rr * Math.sin(ang(x))];
+  const arco = (a, b, cor) => { const p = pt(a, R), q = pt(b, R); return `<path d="M${p[0].toFixed(1)} ${p[1].toFixed(1)} A${R} ${R} 0 0 1 ${q[0].toFixed(1)} ${q[1].toFixed(1)}" stroke="${cor}" stroke-width="${sw}" fill="none"/>`; };
+  const ag = pt(r.venda, R - sw - 4), mk1 = pt(r.pe, R - sw / 2 - 3), mk2 = pt(r.pe, R + sw / 2 + 3), pc = r.venda / r.pe;
+  return `<svg viewBox="0 0 ${W} ${cy + 30}" class="fin-gauge" role="img" aria-label="Venda ${fP(pc)} do ponto de equilíbrio">
+    ${arco(0, r.pe, 'color-mix(in srgb, var(--red) 30%, transparent)')}${arco(r.pe, max, 'color-mix(in srgb, var(--green) 35%, transparent)')}${arco(0, Math.min(r.venda, max), pc >= 1 ? 'var(--green)' : 'var(--red)').replace(`stroke-width="${sw}"`, `stroke-width="${Math.round(sw / 3)}"`)}
+    <line x1="${mk1[0].toFixed(1)}" y1="${mk1[1].toFixed(1)}" x2="${mk2[0].toFixed(1)}" y2="${mk2[1].toFixed(1)}" stroke="var(--ink)" stroke-width="2.5"/>
+    <line x1="${cx}" y1="${cy}" x2="${ag[0].toFixed(1)}" y2="${ag[1].toFixed(1)}" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="6" fill="var(--ink)"/>
+    <text x="${cx}" y="${cy + 26}" text-anchor="middle" font-size="${grande ? 20 : 16}" font-weight="700" fill="${pc >= 1 ? 'var(--green)' : 'var(--red)'}">${fP(pc)} do ponto</text></svg>`;
+}
+function peStatus(r) {
+  const dt = d => `${String(d).padStart(2, '0')}/${String(r.m).padStart(2, '0')}`;
+  if (r.pe == null) return '<span class="fin-st neg">sem ponto</span>';
+  if (r.dia != null) return `<span class="fin-st ok">✔ ${r.dia ? 'bateu em ' + dt(r.dia) : 'bateu no mês'}</span>`;
+  if (!r.atual) return `<span class="fin-st neg">✖ não bateu (faltaram ${fMi(r.pe - r.venda)})</span>`;
+  if (r.semDia) return '<span class="fin-st at">venda do mês ainda não chega aqui</span>';
+  return `<span class="fin-st at">faltam ${fMi(r.pe - r.venda)}${r.previsto === 'fora' ? ' · no ritmo atual não bate no mês' : r.previsto ? ' · no ritmo atual bate por volta de ' + dt(r.previsto) : ''}</span>`;
+}
+function vFinPe() {
+  if (!finPode()) return '';
+  const X = finDados(); if (!X) return finEspera(); const D = X.dre_2026; if (!D) return semDre;
+  const F = finEst(), h = peHoje(), meses = D.fechados.concat(h.ano === 2026 && !D.fechados.includes(h.mes) && h.mes > D.fechados[D.fechados.length - 1] ? [h.mes] : []);
+  if (!F.peMes || !meses.includes(+F.peMes)) F.peMes = String(meses[meses.length - 1]);
+  const m = +F.peMes, lojas = D.unidades.filter(u => PE_LOJA[u.id] || u.id === 'ecommerce'), R = Object.fromEntries(D.unidades.filter(u => u.id !== 'fabrica').map(u => [u.id, peMes(X, u.id, m)]));
+  const rc = R.consolidado, mesNome = `${MES_L[m - 1]}/2026${rc.atual ? ' (em andamento)' : ''}`;
+  const card = (u, r, grande) => `<div class="card fin-pe ${grande ? 'grande' : ''}"><div class="fin-pe-t">${grande ? 'Lojas físicas (todas juntas)' : esc(u.nome)}</div>${r.semDia ? '<div class="fin-nota" style="margin:30px 0">A venda deste mês ainda não chega ao sistema.</div>' : peGauge(r, grande)}<div class="fin-pe-n"><span>Venda <b>${fMi(r.venda)}</b></span><span>Ponto <b>${r.pe == null ? '–' : fMi(r.pe)}</b></span></div>${r.semDia ? '' : peStatus(r)}${grande && r.sobra != null ? `<div class="fin-nota" style="margin-top:6px">${r.sobra >= 0 ? 'Resultado acima do ponto' : 'Falta para empatar'}: ${fMi(Math.abs(r.sobra))} (venda acima do ponto × margem de contribuição ${fP(r.mc)})</div>` : ''}</div>`;
+  let x = `<div class="fin-topo"><label>Mês <select data-fin="peMes">${meses.map(k => `<option value="${k}" ${k === m ? 'selected' : ''}>${MES_L[k - 1]}/2026${D.fechados.includes(k) ? '' : ' (em andamento)'}</option>`).join('')}</select></label>${rc.atual ? `<span class="fin-nota" style="margin:0">venda da Omie até hoje; ponto estimado pela média de ${rc.est.map(k => MES_C[k - 1]).join(', ')}</span>` : ''}</div>`;
+  x += `<div class="fin-pe-topo">${card(D.unidades.find(u => u.id === 'consolidado'), rc, true)}<div class="fin-pe-grid">${lojas.map(u => card(u, R[u.id])).join('')}</div></div>`;
+  // acompanhamento: em que dia cada loja bateu, mês a mês
+  const lin = u => `<tr><td><button class="fin-lk" data-fin-pe="${u.id}">${u.id === 'consolidado' ? 'Lojas físicas' : esc(u.nome)}</button></td>${meses.map(k => { const r = peMes(X, u.id, k); const t = `Ponto ${r.pe == null ? '–' : 'R$ ' + fN(r.pe)} · venda R$ ${fN(r.venda)}`; return `<td title="${t}">${r.pe == null ? '–' : r.dia != null ? `<span class="fin-st ok">${r.dia ? 'dia ' + r.dia : '✔'}</span>` : r.semDia ? '…' : r.atual ? `<span class="fin-st at">${fP(r.venda / r.pe)}</span>` : '<span class="fin-st neg">não bateu</span>'}</td>`; }).join('')}</tr>`;
+  x += `<section class="secao"><h3>Acompanhamento: em que dia bateu o ponto de equilíbrio <span class="n">· quanto mais cedo, mais dias do mês dão lucro</span></h3><div class="card fin-tab"><table class="fin-pe-tab"><thead><tr><th>Unidade</th>${meses.map(k => `<th>${MES_C[k - 1]}</th>`).join('')}</tr></thead><tbody>${D.unidades.filter(u => u.id === 'consolidado').concat(lojas).map(lin).join('')}</tbody></table></div><p class="fin-nota">Mês em andamento: % do ponto já vendido. “Lojas físicas” soma as 8 lojas, sem o e-commerce, que não tem venda por dia aqui (mostra só se bateu no mês fechado).</p></section>`;
+  // histórico da unidade escolhida
+  if (!R[F.peUn]) F.peUn = 'consolidado';
+  const hs = meses.map(k => peMes(X, F.peUn, k));
+  x += `<section class="secao"><div class="fin-sec"><h3>Histórico do ponto de equilíbrio</h3>${finSelUn(D, false, 'peUn').replace('>Consolidado<', '>Lojas físicas (todas juntas)<')}</div><div class="card fin-tab"><table><thead><tr><th>Mês</th><th>Custos fixos</th><th>Margem de contribuição</th><th>Ponto de equilíbrio</th><th>Venda</th><th>Venda ÷ ponto</th><th>Quando bateu</th><th>Resultado acima do ponto</th></tr></thead><tbody>${hs.map(r => `<tr><td>${MES_L[r.m - 1]}${r.atual ? ' <small>(em andamento)</small>' : ''}</td><td>${fN(r.fix)}</td><td>${fP(r.mc)}</td><td>${r.pe == null ? '–' : fN(r.pe)}</td><td>${fN(r.venda)}</td><td class="${r.pe && r.venda < r.pe ? 'neg' : ''}">${r.pe ? fP(r.venda / r.pe) : '–'}</td><td>${peStatus(r)}</td><td class="${r.sobra < 0 ? 'neg' : ''}">${r.sobra == null ? '–' : fN(r.sobra)}</td></tr>`).join('')}</tbody></table></div></section>`;
+  x += `<p class="fin-nota"><b>Como é calculado:</b> ponto de equilíbrio = custos fixos ÷ margem de contribuição. Margem de contribuição = (faturamento − custos variáveis) ÷ faturamento. <b>Variáveis:</b> impostos sobre a venda, CMV, despesas comerciais (comissões, cartão, marketing) e gerência da loja. <b>Fixos:</b> pessoal (sem a gerência), administrativas, serviços terceirizados e financeiras. Ficam fora: IRPJ/CSLL, investimentos, não operacionais e sócios. Valores da DRE. O dia vem da venda diária da Omie; nos meses fechados ela é ajustada para somar o faturamento da DRE. No mês em andamento, o ponto usa a média dos três últimos meses fechados.</p>` + finFonte(D);
+  return x;
 }
 // controles do Financeiro
 main.addEventListener('change', e => {
@@ -3080,10 +3189,12 @@ main.addEventListener('click', e => {
   const b = e.target.closest('button[data-fin-act]');
   if (b && b.dataset.finAct === 'recarrega') { F.erro = null; F.dados = null; desenha(); return; }
   if (b && b.dataset.finAct === 'modo') { F.modo = b.dataset.v; desenha(); return; }
+  if (b && b.dataset.finAct === 'col') { F.col = b.dataset.v; desenha(); return; }
   if (b && b.dataset.finAct === 'abretudo') { const D = F.dados && F.dados.dre_2026; if (Object.values(F.abre).some(Boolean)) F.abre = {}; else if (D) D.linhas.forEach(l => { if (l.t === 'grupo') F.abre[l.cod] = true; }); desenha(); return; }
   const ab = e.target.closest('[data-fin-abre]'); if (ab) { F.abre[ab.dataset.finAbre] = !F.abre[ab.dataset.finAbre]; desenha(); return; }
   const cx = e.target.closest('[data-fin-cx]'); if (cx) { F.abreCx[cx.dataset.finCx] = !F.abreCx[cx.dataset.finCx]; desenha(); return; }
   const ms = e.target.closest('[data-fin-mes]'); if (ms) { F.per = F.per === ms.dataset.finMes ? 'ano' : ms.dataset.finMes; desenha(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+  const pe = e.target.closest('[data-fin-pe]'); if (pe) { F.peUn = pe.dataset.finPe; desenha(); return; }
   const un = e.target.closest('[data-fin-un]'); if (un) { F.un = un.dataset.finUn; S.vista = 'fin-dre'; desenha(); window.scrollTo(0, 0); }
 });
 

@@ -194,7 +194,24 @@ module.exports = function criaPortal({ app, express, pool, origem, auth, isAdmin
   app.get('/papi/financeiro', pauth, async (req, res) => {
     if (!req.admin) return res.status(403).json({ erro: 'O Financeiro é só para a diretoria.' });
     const r = await dpool.query('SELECT id, data, updated_at FROM docs WHERE col=$1', ['financeiro']);
-    res.set('Cache-Control', 'no-store').json(Object.fromEntries(r.rows.map(x => [x.id, { ...x.data, gravadoEm: x.updated_at }])));
+    // venda por dia de 2026 (Omie) para o ponto de equilíbrio: jan a jul no "ano" (dias = [venda, ...]); dali em diante em "vendas" (loja_mês)
+    const diario = {};
+    for (const x of (await dpool.query('SELECT id, data FROM docs WHERE col=$1', ['ano'])).rows) {
+      if (String(x.data && x.data.ano) !== '2026') continue; const o = diario[x.data.loja || x.id.split('_')[0]] ||= {};
+      for (const [d, v] of Object.entries(x.data.dias || {})) if (Array.isArray(v) && d.startsWith('2026-')) o[d] = +v[0] || 0;
+    }
+    for (const x of (await dpool.query('SELECT id, data FROM docs WHERE col=$1', ['vendas'])).rows) {
+      const [loja, mes] = x.id.split('_'); if (!mes || !mes.startsWith('2026-')) continue; const o = diario[loja] ||= {};
+      for (const k of Object.keys(o)) if (k.startsWith(mes)) delete o[k];
+      for (const [dd, v] of Object.entries((x.data && x.data.dias) || {})) o[mes + '-' + String(dd).padStart(2, '0')] = +(v && v.v) || 0;
+    }
+    // meses sem venda por dia nas duas (agosto e setembro): usa a análise de vendas da Omie
+    for (const x of (await dpool.query('SELECT id, data FROM docs WHERE col=$1', ['analise'])).rows) {
+      const [loja, mes] = x.id.split('_'); if (!mes || !mes.startsWith('2026-')) continue; const o = diario[loja] ||= {};
+      if (Object.keys(o).some(k => k.startsWith(mes))) continue;
+      for (const [dd, v] of Object.entries((x.data && x.data.dias) || {})) o[mes + '-' + String(dd).padStart(2, '0')] = +(v && v.v) || 0;
+    }
+    res.set('Cache-Control', 'no-store').json({ ...Object.fromEntries(r.rows.map(x => [x.id, { ...x.data, gravadoEm: x.updated_at }])), diario });
   });
   // pedido para ver o e-commerce: fica guardado e avisa os administradores no celular (uma vez por dia por pessoa)
   app.post('/papi/ecom/pedido', pauth, async (req, res) => {
