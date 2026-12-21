@@ -6,7 +6,7 @@
 // A liderança nunca recebe as ocorrências de RH: só o "sinal" (advertência, suspensão ou período afastado, sem o motivo nem os detalhes).
 // Os dados ficam na tabela docs, em coleções rh_*, fora da lista do portal (a rota genérica /papi/col não as entrega).
 module.exports = function criaRH({ app, express, pool, auth, portal, dominio }) {
-  const COLS = { funcionarios: 'rh_funcionarios', times: 'rh_times', conversas: 'rh_conversas', ocorrenciasrh: 'rh_ocorrencias', treinamentos: 'rh_treinamentos', movimentacoes: 'rh_movimentacoes', avisos: 'rh_avisos', lideres: 'rh_acessos', planos: 'rh_planos', setores: 'rh_setores' };
+  const COLS = { funcionarios: 'rh_funcionarios', times: 'rh_times', conversas: 'rh_conversas', ocorrenciasrh: 'rh_ocorrencias', treinamentos: 'rh_treinamentos', movimentacoes: 'rh_movimentacoes', avisos: 'rh_avisos', lideres: 'rh_acessos', planos: 'rh_planos', setores: 'rh_setores', banco: 'rh_banco' };
   const UPSERT = `INSERT INTO docs(col,id,data) VALUES($1,$2,$3) ON CONFLICT (col,id) DO UPDATE SET data=EXCLUDED.data, version=docs.version+1, updated_at=now()`;
   const J = v => JSON.stringify(v);
   const leCol = async c => (await pool.query('SELECT id, data FROM docs WHERE col=$1', [c])).rows.map(r => ({ ...(r.data || {}), id: r.id }));
@@ -14,7 +14,7 @@ module.exports = function criaRH({ app, express, pool, auth, portal, dominio }) 
   const grava = (c, id, d) => pool.query(UPSERT, [c, id, J(d)]);
   const apaga = (c, id) => pool.query('DELETE FROM docs WHERE col=$1 AND id=$2', [c, id]);
   const SINAL = ['Advertência verbal', 'Advertência escrita', 'Suspensão'];
-  const COM_AUTOR = new Set(['conversas', 'ocorrenciasrh', 'treinamentos', 'movimentacoes', 'avisos', 'planos']);
+  const COM_AUTOR = new Set(['conversas', 'ocorrenciasrh', 'treinamentos', 'movimentacoes', 'avisos', 'planos', 'banco']);
   const idOk = id => /^[\w.@-]{1,120}$/.test(String(id || ''));
 
   // papel da pessoa no RH (null = não vê o módulo)
@@ -34,7 +34,7 @@ module.exports = function criaRH({ app, express, pool, auth, portal, dominio }) 
 
   // tudo o que a pessoa pode ver, de uma vez (a página recarrega a cada minuto e depois de cada gravação)
   app.get('/rapi/dados', rauth, async (req, res) => {
-    const [funcs, times, conv, oc, trein, movs, avis, ac, planos, setores] = await Promise.all(Object.values(COLS).map(leCol));
+    const [funcs, times, conv, oc, trein, movs, avis, ac, planos, setores, banco] = await Promise.all(Object.values(COLS).map(leCol));
     // a liderança vê os setores e os times liberados para ela (quem tem o setor vê também os times de dentro dele)
     const rh = req.ehRH, meus = new Set(req.rh.timeIds), tSet = Object.fromEntries(times.map(x => [x.id, String(x.setorId || '')]));
     const noMeu = f => meus.has(String(f.timeId || '')) || meus.has(String(f.setorId || tSet[f.timeId] || ''));
@@ -48,6 +48,8 @@ module.exports = function criaRH({ app, express, pool, auth, portal, dominio }) 
       movs: rh ? movs : movs.filter(m => ids.has(m.funcId) || meus.has(m.deTime) || meus.has(m.paraTime) || meus.has(m.deSetor) || meus.has(m.paraSetor)),
       avis: rh ? avis : avis.filter(a => a.timeId === 'todos' || meus.has(a.timeId) || meus.has(tSet[a.timeId] || '')),
       planos: rh ? planos : planos.filter(p => p.tipo !== 'pdl' && ids.has(p.funcId)),
+      // banco de horas do benefício de assiduidade (não é o banco de horas do ponto): a liderança só vê o da equipe dela
+      banco: rh ? banco : banco.filter(b => ids.has(b.funcId)),
       lideres: Object.fromEntries((rh ? ac : ac.filter(x => x.id === req.email)).map(x => [x.id, { papel: x.papel === 'rh' ? 'rh' : 'lider', timeIds: x.timeIds || [] }]))
     };
     // lojas (para os times de loja: a loja é o setor)
@@ -57,7 +59,7 @@ module.exports = function criaRH({ app, express, pool, auth, portal, dominio }) 
       .map(c => ({ id: c.id, funcId: c.funcId, tipo: c.tipo, rotulo: c.tipo === 'Atestado médico' ? 'Afastado' : c.tipo, data: c.data, dias: c.afastDias || 0, inicio: c.afastInicio || '', fim: c.afastFim || '', criadoEm: c.criadoEm }));
     // nomes de quem registrou e das lideranças
     const emails = new Set([...Object.keys(out.lideres), req.email]);
-    for (const k of ['conv', 'rh', 'trein', 'movs', 'avis', 'planos']) for (const x of out[k] || []) { if (x.autorId) emails.add(x.autorId); for (const c of x.checkins || []) if (c.autorId) emails.add(c.autorId); }
+    for (const k of ['conv', 'rh', 'trein', 'movs', 'avis', 'planos', 'banco']) for (const x of out[k] || []) { if (x.autorId) emails.add(x.autorId); for (const c of x.checkins || []) if (c.autorId) emails.add(c.autorId); }
     const r = await pool.query('SELECT email, nome FROM pessoas');
     out.nomes = Object.fromEntries(r.rows.filter(x => emails.has(x.email)).map(x => [x.email, x.nome || x.email]));
     res.set('Cache-Control', 'no-store').json(out);

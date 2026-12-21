@@ -158,6 +158,30 @@ details.mais .pop button.perigo{color:var(--bad)}
 .selbar .btn.sec2{background:transparent;color:var(--bg);border-color:rgba(255,255,255,.35)}
 :root[data-tema="escuro"] .selbar .btn.sec2{border-color:rgba(0,0,0,.3)}
 .selbar[hidden]{display:none}
+/* tela do funcionário */
+.voltar{border:0;background:none;padding:0;color:var(--denim);font:inherit;font-weight:600;cursor:pointer;align-self:flex-start}
+.pcab{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.pcab .av{width:64px;height:64px;border-radius:50%;background:var(--denim);color:var(--denim-ink);display:grid;place-items:center;font:700 24px/1 var(--display);flex:none}
+.pcab h1{font-size:26px;line-height:1.15}
+.pcab .s{color:var(--mute);margin-top:4px}
+.pcab .ptags{margin-top:8px}
+.pgrade{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;align-items:start}
+.pgrade .card h3{font-size:15px;margin-bottom:10px}
+.lid-lista{display:flex;flex-wrap:wrap;gap:6px}
+/* banco de horas */
+.mov-h{display:flex;align-items:center;gap:12px;padding:10px 16px;border-top:1px solid var(--line)}
+.mov-h:first-child{border-top:0}
+.mov-h .q{font:700 16px/1 var(--display);min-width:70px;text-align:right}
+.mov-h .q.mais{color:var(--ok)}.mov-h .q.menos{color:var(--bad)}
+.mov-h .main{flex:1;min-width:0}
+.mov-h .t{font-weight:600}.mov-h .s{font-size:12.5px;color:var(--mute)}
+.bh-lin{display:grid;grid-template-columns:auto minmax(0,1fr) 90px 90px 110px;gap:12px;align-items:center;padding:9px 16px;border-top:1px solid var(--line)}
+.bh-lin:first-child{border-top:0}
+.bh-lin.cab{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;background:var(--surface2)}
+.bh-lin .n{text-align:right;font-variant-numeric:tabular-nums}
+.bh-lin .saldo{font-weight:700}
+.bh-lin input[type=checkbox]{width:16px;height:16px;accent-color:var(--denim)}
+@media(max-width:640px){.bh-lin{grid-template-columns:auto minmax(0,1fr) 80px}.bh-lin .so-largo{display:none}}
 /* Equipe: fábrica e lojas separadas */
 .macro{display:flex;flex-direction:column;gap:12px}
 .macro-cab{display:flex;align-items:baseline;gap:10px;padding:4px 2px 0;border-bottom:2px solid var(--ink)}
@@ -302,7 +326,7 @@ async function api(url,opt){
 async function carregar(){
   const d=await api('/rapi/dados');
   me.id=d.me.id;me.admin=d.me.papel==='rh';me.adminGeral=!!d.me.admin;
-  for(const k of ['funcs','times','conv','trein','movs','avis','planos'])S[k]=d[k]||[];
+  for(const k of ['funcs','times','conv','trein','movs','avis','planos','banco'])S[k]=d[k]||[];
   S.rh=d.rh||[];S.sinais=d.sinais||[];S.lideres=d.lideres||{};S.lojas=d.lojas||[];S.setores=d.setores||[];Object.assign(S.names,d.nomes||{});
   if(!S.booted){S.booted=true;render()}else refresh();
 }
@@ -328,6 +352,42 @@ const timeNome=id=>!id?'Sem setor':id==='todos'?'Todos os setores':setorById(id)
 function meusGrupos(){if(me.admin)return null;const l=S.lideres[me.id];return new Set((l&&l.timeIds)||[])}
 function noMeuGrupo(f){const g=meusGrupos();return !g||g.has(f.timeId)||g.has(setorDe(f))}
 const naArea=x=>S.area==='tudo'||areaDe(x)===S.area;
+/* banco de horas do benefício: quem passa o ano sem faltar e sem atrasar ganha 40 horas para usar no ano seguinte.
+   Não é o banco de horas do ponto (Pontua). Cada lançamento: crédito (concedido) ou uso, em minutos, num ano. */
+const BH_PADRAO=40*60;
+const anoBH=()=>{const y=+hoje().slice(0,4);return S.anoBH||(+hoje().slice(5,7)>=11?y+1:y)};
+const fmtH=m=>{m=Math.round(+m||0);const neg=m<0;m=Math.abs(m);const hh=Math.floor(m/60),mm=m%60;return (neg?'-':'')+hh+'h'+(mm?String(mm).padStart(2,'0'):'')};
+function bancoDe(id,ano){const xs=(S.banco||[]).filter(b=>b.funcId===id&&+b.ano===+ano);const cred=xs.filter(b=>b.tipo==='credito').reduce((t,b)=>t+(+b.minutos||0),0),uso=xs.filter(b=>b.tipo==='uso').reduce((t,b)=>t+(+b.minutos||0),0);return {xs:xs.sort((a,b)=>String(b.data).localeCompare(String(a.data))||(b.criadoEm||0)-(a.criadoEm||0)),cred,uso,saldo:cred-uso}}
+function anosBH(){const a=new Set([anoBH(),+hoje().slice(0,4)+1,+hoje().slice(0,4)]);(S.banco||[]).forEach(b=>a.add(+b.ano));return [...a].sort((x,y)=>y-x)}
+/* sugestão: sem falta injustificada nem atraso registrados no ano anterior (só o que está registrado aqui no Pessoas) */
+const temFaltaOuAtraso=(id,anoBase)=>(S.rh||[]).some(c=>c.funcId===id&&(c.tipo==='Falta injustificada'||c.tipo==='Atraso')&&String(c.data).slice(0,4)===String(anoBase));
+function campoHoras(id,min){const hh=h('input',{id:id+'-h',class:'fld',type:'number',min:'0',step:'1',value:String(Math.floor((min||0)/60)),inputmode:'numeric'}),mm=selectEl(id+'-m',[['0','00'],['15','15'],['30','30'],['45','45']],String((min||0)%60));return {el:h('div',{class:'grade2'},campo('Horas',hh),campo('Minutos',mm)),val:()=>Math.max(0,Math.round(+hh.value||0))*60+(+mm.value||0)}}
+function formBanco(ids,tipo,ano,onDone){
+  ids=[].concat(ids);const um=ids.length===1?funcById(ids[0]):null;
+  const form=h('form',{novalidate:true});
+  const anoSel=selectEl('bh-ano',anosBH().map(a=>[String(a),String(a)]),String(ano||anoBH()));
+  const hrs=campoHoras('bh',tipo==='credito'?BH_PADRAO:60);
+  const data=h('input',{id:'bh-data',class:'fld',type:'date',value:hoje()});
+  const motivo=h('input',{id:'bh-motivo',class:'fld',placeholder:tipo==='credito'?'':'Ex.: folga na sexta à tarde, consulta, assunto pessoal',value:tipo==='credito'?'Assiduidade '+((+ano||anoBH())-1)+': sem faltas e sem atrasos':''});
+  anoSel.addEventListener('change',()=>{if(tipo==='credito')motivo.value='Assiduidade '+(+anoSel.value-1)+': sem faltas e sem atrasos'});
+  const info=h('div',{class:'note'}),erro=h('div',{class:'err',role:'alert'});
+  const pintaInfo=()=>{if(um){const b=bancoDe(um.id,+anoSel.value);info.textContent='Saldo de '+anoSel.value+': '+fmtH(b.saldo)+' (concedido '+fmtH(b.cred)+', usado '+fmtH(b.uso)+').'}else info.textContent=ids.length+' pessoas selecionadas.'};
+  anoSel.addEventListener('change',pintaInfo);pintaInfo();
+  form.append(info,h('div',{class:'grade2'},campo('Ano do benefício',anoSel),campo(tipo==='credito'?'Data da concessão':'Dia da folga',data)),hrs.el,campo(tipo==='credito'?'Motivo':'Para quê',motivo),erro,
+    h('button',{class:'btn',type:'submit',id:'bh-salvar'},tipo==='credito'?(ids.length>1?'Conceder para '+ids.length+' pessoas':'Conceder horas'):'Registrar uso'));
+  const rec=abrirFolha(tipo==='credito'?'Conceder horas'+(um?' · '+curto(um.nome):''):'Registrar uso de horas'+(um?' · '+curto(um.nome):''),form);
+  form.addEventListener('submit',async e=>{
+    e.preventDefault();const m=hrs.val(),a=+anoSel.value;
+    if(!m){erro.textContent='Informe as horas.';return}
+    if(!data.value){erro.textContent='Informe a data.';return}
+    if(tipo==='uso'&&!motivo.value.trim()){erro.textContent='Diga para quê foram usadas as horas.';return}
+    if(tipo==='uso'){const b=bancoDe(ids[0],a);if(m>b.saldo){erro.textContent='Passa do saldo: '+curto(um.nome)+' tem '+fmtH(b.saldo)+' em '+a+'.';return}}
+    const btn=form.querySelector('#bh-salvar');btn.disabled=true;
+    const ops=ids.map(id=>{const x=funcById(id);return {op:'set',col:'banco',id:uid(),data:{funcId:id,funcNome:x?x.nome:'',ano:a,tipo,minutos:m,data:data.value,motivo:motivo.value.trim()}}});
+    const ok=await gravar(()=>api('/rapi/lote',{method:'POST',body:JSON.stringify({ops})}),tipo==='credito'?(ids.length>1?fmtH(m)+' concedidas para '+ids.length+' pessoas':fmtH(m)+' concedidas'):fmtH(m)+' registradas como usadas');
+    if(ok){rec.fechar();if(onDone)onDone()}else btn.disabled=false;
+  });
+}
 /* liderança: só existe aqui (o Pontua não tem). Cada pessoa responde a uma outra (liderId); dali sai o organograma. */
 const curto=n=>{const p=String(n||'').trim().split(/\s+/);return p.length>2&&/^(de|da|do|das|dos|e)$/i.test(p[1])?p.slice(0,3).join(' '):p.slice(0,2).join(' ')};
 const liderDe=f=>{const l=f&&f.liderId?funcById(f.liderId):null;return l&&l.status!=='inativo'?l:null};
@@ -782,27 +842,18 @@ function cartaoEvento(e,podeExcluir){
   if(podeExcluir){const b=h('button',{class:'btn warn sm',style:'margin-top:8px'},'Excluir registro');armarExcluir(b,()=>gravar(()=>delDoc('movimentacoes/'+m.id),'Registro excluído'));el.append(b)}
   return el;
 }
-function abrirFicha(id){
-  const topo=h('div'),tl=h('div',{class:'tl'});
-  const acoes=h('div',{class:'row'});
+function abrirFicha(id,aba){if(aba)S.pAba=aba;else if(S.pessoaId!==id)S.pAba='info';fecharTodas();location.hash='#pessoa/'+encodeURIComponent(id)}
+function viewPessoa(){
+  const id=S.pessoaId,raiz=h('div',{class:'col',style:'gap:16px'});
+  S.pAba=S.pAba||'info';
+  const voltar=h('button',{class:'voltar',on:{click:()=>{if(history.length>1)history.back();else location.hash='#equipe'}}},'← Voltar');
   const pinta=()=>{
     const f=funcById(id);
-    if(!f){topo.replaceChildren(h('div',{class:'empty'},'Funcionário não encontrado.'));tl.replaceChildren();acoes.replaceChildren();return}
-    const ev=eventosDoFunc(id);
-    topo.replaceChildren(h('div',{class:'card'},h('dl',{class:'kv'},
-      h('dt',{},'Função'),h('dd',{},f.funcao||'-'),h('dt',{},'Setor'),h('dd',{},localNome(f)),h('dt',{},'Matrícula'),h('dd',{},f.matricula||'-'),h('dt',{},'Admissão'),h('dd',{},fmt(f.admissao)||'-'),
-      h('dt',{},'Liderança'),h('dd',{},liderDe(f)?h('button',{class:'lnk',on:{click:()=>abrirFicha(liderDe(f).id)}},liderDe(f).nome):'-'),
-      ...(lideradosDe(f.id).length?[h('dt',{},'Lidera'),h('dd',{},lideradosDe(f.id).length+(lideradosDe(f.id).length===1?' pessoa':' pessoas'))]:[]),
-      h('dt',{},'Situação'),h('dd',{},f.status==='inativo'?'Desligado':'Ativo'))));
-    const adapt=S.movs.find(m=>m.funcId===id&&m.fimAdaptacao&&m.fimAdaptacao>=hoje());
-    if(adapt)topo.append(h('div',{class:'banner',style:'margin-top:8px'},'Em adaptação de meta até '+fmt(adapt.fimAdaptacao)+' ('+adapt.meta+')'));
-    const tr=treinoAtivo(id);
-    if(tr){const st=treinoSituacao(tr);topo.append(h('div',{class:'banner',style:'margin-top:8px'},'Em treinamento'+(tr.funcaoNova?' para '+tr.funcaoNova:'')+', de '+fmt(tr.inicio).slice(0,5)+' a '+fmt(tr.fim).slice(0,5)+'. '+st.txt+'.'))}
-    const af=afastamentos().find(a=>a.funcId===id);
-    if(af)topo.append(h('div',{class:'banner',style:'margin-top:8px'},(af.inicio>hoje()?'Afastamento previsto ':'Afastado ')+periodoTxt(af)+'.'));
-    const pls=S.planos.filter(p=>p.funcId===id).sort((a,b)=>(planoAberto(a)?0:1)-(planoAberto(b)?0:1)||(b.criadoEm||0)-(a.criadoEm||0));
-    if(pls.length)topo.append(h('div',{class:'list',style:'margin-top:8px'},pls.map(cartaoPlano)));
-    acoes.replaceChildren(
+    if(!f){rc(raiz,voltar,h('div',{class:'empty'},'Funcionário não encontrado (ou não é da sua equipe).'));return}
+    const ev=eventosDoFunc(id),tr=treinoAtivo(id),lid=liderDe(f),eq=lideradosDe(id).sort((a,b)=>a.nome.localeCompare(b.nome,'pt')),ano=anoBH(),bh=bancoDe(id,ano);
+    const ini=String(f.nome||'?').trim().split(/\s+/).filter(p=>p.length>2).slice(0,2).map(p=>p[0]).join('').toUpperCase()||'?';
+    const cab=h('div',{class:'pcab'},h('div',{class:'av','aria-hidden':'true'},ini),h('div',{class:'grow'},h('h1',{text:f.nome}),h('div',{class:'s',text:[f.funcao,localNome(f),f.matricula?'Mat. '+f.matricula:''].filter(Boolean).join(' · ')}),h('div',{class:'ptags'},tagsPessoa(f))));
+    const acoes=h('div',{class:'row'},
       me.admin?h('button',{class:'btn',on:{click:()=>formRH(f)}},'Ocorrência de RH'):null,
       h('button',{class:me.admin?'btn sec2':'btn',on:{click:()=>formSetor(f)}},'Registrar conversa'),
       me.admin?null:h('button',{class:'btn sec2',on:{click:()=>formAviso(null,{categoria:'Atestado',funcId:f.id})}},'Enviar atestado'),
@@ -814,18 +865,96 @@ function abrirFicha(id){
         me.admin&&tr?['Concluir treinamento',()=>formConcluirTrein(tr,f)]:null,
         me.admin&&tr?['Prorrogar treinamento',()=>formProrrogar(tr,f)]:null,
         [me.admin?'Aviso para a liderança':'Avisar o RH',()=>formAviso(null,{funcId:f.id})],
+        me.admin?['Conceder horas (banco)',()=>formBanco(f.id,'credito',ano)]:null,
+        me.admin?['Registrar uso de horas',()=>formBanco(f.id,'uso',ano)]:null,
         ['Copiar relatório',()=>copiar(textoRelatorio(f,ev))],
         me.admin?['Definir liderança',()=>escolherLider([f.id],'Quem é a liderança de '+curto(f.nome)+'?')]:null,
         me.admin?['Editar cadastro',()=>formFunc(f)]:null,
         me.admin?[f.status==='inativo'?'Reativar':'Marcar como desligado',()=>gravar(()=>updDoc('funcionarios/'+id,{status:f.status==='inativo'?'ativo':'inativo',desligadoEm:f.status==='inativo'?'':hoje()}),f.status==='inativo'?'Funcionário reativado':'Funcionário marcado como desligado'),f.status==='inativo'?'':'perigo']:null]));
-    tl.replaceChildren(...(ev.length?ev.map(e=>cartaoEvento(e,me.admin)):[h('div',{class:'empty'},'Nenhum registro ainda. Use Registrar conversa para começar o histórico.')]));
-    pedirNomes(ev.map(e=>e.x.autorId));
+    const pls=S.planos.filter(p=>p.funcId===id).sort((a,b)=>(planoAberto(a)?0:1)-(planoAberto(b)?0:1)||(b.criadoEm||0)-(a.criadoEm||0));
+    const ABAS=[['info','Informações'],['hist','Orientações e registros · '+ev.length],['planos','PDI e PDL · '+pls.length],['banco','Banco de horas · '+fmtH(bh.saldo)]];
+    const seg=h('div',{class:'seg',role:'group','aria-label':'Partes da ficha'},ABAS.map(([v,t])=>h('button',{'aria-pressed':String(S.pAba===v),on:{click:()=>{S.pAba=v;pinta()}}},t)));
+    let corpo;
+    if(S.pAba==='hist'){
+      corpo=h('div',{class:'col',style:'gap:10px'},h('div',{class:'row'},h('button',{class:'btn',on:{click:()=>formSetor(f)}},'Registrar conversa'),me.admin?h('button',{class:'btn sec2',on:{click:()=>formRH(f)}},'Ocorrência de RH'):null),
+        h('div',{class:'tl'},ev.length?ev.map(e=>cartaoEvento(e,me.admin)):[h('div',{class:'empty'},'Nenhum registro ainda. Use Registrar conversa para começar o histórico.')]));
+      pedirNomes(ev.map(e=>e.x.autorId));
+    }else if(S.pAba==='planos'){
+      corpo=h('div',{class:'col',style:'gap:10px'},h('div',{class:'row'},h('button',{class:'btn',on:{click:()=>formPlano(null,{tipo:'pdi',f})}},'Novo PDI'),me.admin?h('button',{class:'btn sec2',on:{click:()=>formPlano(null,{tipo:'pdl',f})}},'Novo PDL'):null),
+        pls.length?h('div',{class:'list'},pls.map(cartaoPlano)):h('div',{class:'empty'},'Nenhum PDI ou PDL ainda.'));
+    }else if(S.pAba==='banco'){
+      const anoV=S.anoFicha||ano,b=bancoDe(id,anoV);
+      const anoSel=selectEl('pf-ano',anosBH().map(a=>[String(a),String(a)]),String(anoV));anoSel.addEventListener('change',()=>{S.anoFicha=+anoSel.value;pinta()});
+      corpo=h('div',{class:'col',style:'gap:12px'},
+        h('p',{class:'note'},'Benefício de assiduidade: quem passa o ano sem faltar e sem chegar atrasado ganha '+fmtH(BH_PADRAO)+' para usar no ano seguinte. Não é o banco de horas do ponto.'),
+        h('div',{class:'toolbar'},h('label',{class:'opt'},'Ano ',anoSel),me.admin?h('button',{class:'btn',on:{click:()=>formBanco(id,'uso',anoV)}},'Registrar uso'):null,me.admin?h('button',{class:'btn sec2',on:{click:()=>formBanco(id,'credito',anoV)}},'Conceder horas'):null),
+        h('div',{class:'tiles'},h('div',{class:'tile'},h('b',{text:fmtH(b.cred)}),h('span',{},'concedidas para '+anoV)),h('div',{class:'tile'},h('b',{text:fmtH(b.uso)}),h('span',{},'já usadas')),h('div',{class:'tile'},h('b',{text:fmtH(b.saldo)}),h('span',{},'de saldo'))),
+        b.xs.length?h('div',{class:'card',style:'padding:0'},b.xs.map(x=>{const d=me.admin?h('button',{class:'btn warn sm'},'Excluir'):null;if(d)armarExcluir(d,()=>gravar(()=>delDoc('banco/'+x.id),'Lançamento excluído'));
+          return h('div',{class:'mov-h'},h('div',{class:'q '+(x.tipo==='credito'?'mais':'menos')},(x.tipo==='credito'?'+':'-')+fmtH(x.minutos)),h('div',{class:'main'},h('div',{class:'t',text:x.tipo==='credito'?'Concedidas':'Usadas'+(x.motivo?': '+x.motivo:'')}),h('div',{class:'s',text:[fmt(x.data),x.tipo==='credito'?x.motivo:'',x.autorId?'por '+nomeAutor(x.autorId):''].filter(Boolean).join(' · ')})),d)})):h('div',{class:'empty'},b.cred?'Nenhum uso ainda.':'Nenhuma hora concedida para '+anoV+'.'));
+      pedirNomes(b.xs.map(x=>x.autorId));
+    }else{
+      const adapt=S.movs.find(m=>m.funcId===id&&m.fimAdaptacao&&m.fimAdaptacao>=hoje()),af=afastamentos().find(a=>a.funcId===id);
+      const anos=f.admissao?Math.floor((new Date(hoje())-new Date(f.admissao))/(365.25*864e5)):null;
+      const avisos=[adapt?'Em adaptação de meta até '+fmt(adapt.fimAdaptacao)+' ('+adapt.meta+')':null,tr?'Em treinamento'+(tr.funcaoNova?' para '+tr.funcaoNova:'')+', de '+fmt(tr.inicio).slice(0,5)+' a '+fmt(tr.fim).slice(0,5)+'. '+treinoSituacao(tr).txt+'.':null,af?(af.inicio>hoje()?'Afastamento previsto ':'Afastado ')+periodoTxt(af)+'.':null].filter(Boolean);
+      corpo=h('div',{class:'col',style:'gap:14px'},avisos.map(t=>h('div',{class:'banner'},t)),
+        h('div',{class:'pgrade'},
+          h('div',{class:'card'},h('h3',{},'Cadastro'),h('dl',{class:'kv'},
+            h('dt',{},'Função'),h('dd',{},f.funcao||'-'),h('dt',{},'Setor'),h('dd',{},localNome(f)),h('dt',{},'Matrícula'),h('dd',{},f.matricula||'-'),
+            h('dt',{},'Admissão'),h('dd',{},f.admissao?fmt(f.admissao)+(anos!=null?' ('+(anos<1?'menos de 1 ano':anos+(anos===1?' ano':' anos'))+' de casa)':''):'-'),
+            h('dt',{},'Situação'),h('dd',{},f.status==='inativo'?'Desligado'+(f.desligadoEm?' em '+fmt(f.desligadoEm):''):'Ativo'),
+            h('dt',{},'Origem'),h('dd',{},f.pontuaId?'Pontua (atualiza todo dia)':'Cadastrado aqui')),
+            me.admin?h('div',{class:'row',style:'margin-top:12px'},h('button',{class:'btn sec2 sm',on:{click:()=>formFunc(f)}},'Editar cadastro')):null),
+          h('div',{class:'card'},h('h3',{},'Liderança'),h('dl',{class:'kv'},h('dt',{},'Responde a'),h('dd',{},lid?h('button',{class:'lnk',on:{click:()=>abrirFicha(lid.id)}},lid.nome):'Sem liderança definida')),
+            eq.length?h('div',{style:'margin-top:10px'},h('div',{class:'note',style:'margin-bottom:6px'},'Lidera '+eq.length+(eq.length===1?' pessoa':' pessoas')),h('div',{class:'lid-lista'},eq.slice(0,40).map(x=>h('button',{class:'chip',on:{click:()=>abrirFicha(x.id)}},curto(x.nome))))):null,
+            me.admin?h('div',{class:'row',style:'margin-top:12px'},h('button',{class:'btn sec2 sm',on:{click:()=>escolherLider([f.id],'Quem é a liderança de '+curto(f.nome)+'?')}},lid?'Trocar liderança':'Definir liderança')):null),
+          h('div',{class:'card'},h('h3',{},'Banco de horas '+ano),h('div',{class:'tiles'},h('div',{class:'tile'},h('b',{text:fmtH(bh.saldo)}),h('span',{},'de saldo')),h('div',{class:'tile'},h('b',{text:fmtH(bh.uso)}),h('span',{},'usadas de '+fmtH(bh.cred)))),
+            h('div',{class:'row',style:'margin-top:12px'},h('button',{class:'btn sec2 sm',on:{click:()=>{S.pAba='banco';pinta()}}},'Ver lançamentos'),me.admin&&bh.saldo>0?h('button',{class:'btn sec2 sm',on:{click:()=>formBanco(id,'uso',ano)}},'Registrar uso'):null)),
+          h('div',{class:'card'},h('h3',{},'Acompanhamento'),h('dl',{class:'kv'},
+            h('dt',{},'Registros'),h('dd',{},ev.length?String(ev.length):'nenhum'),
+            h('dt',{},'PDI e PDL'),h('dd',{},pls.length?pls.filter(planoAberto).length+' em andamento de '+pls.length:'nenhum'),
+            h('dt',{},'Treinamento'),h('dd',{},tr?'em andamento':'nenhum agora')),
+            h('div',{class:'row',style:'margin-top:12px'},h('button',{class:'btn sec2 sm',on:{click:()=>{S.pAba='hist';pinta()}}},'Ver orientações e registros')))));
+    }
+    rc(raiz,voltar,cab,acoes,seg,corpo);
   };
-  const f0=funcById(id);
-  const rec=abrirFolha(f0?f0.nome:'Ficha',[topo,acoes,h('h3',{style:'font-size:18px'},'Histórico'),tl],{onClose:()=>{if(S.fichaRef===pinta)S.fichaRef=null}});
-  S.fichaRef=pinta;pinta();
+  pinta();
+  return {node:raiz,refresh:pinta};
 }
-
+/* ---------- aba Banco de horas ---------- */
+function viewBanco(){
+  const raiz=h('div',{class:'col',style:'gap:14px'});
+  const busca=h('input',{id:'bh-busca',class:'fld',type:'search',placeholder:'Buscar por nome, função ou matrícula'});
+  const filtro=selectEl('bh-filtro',[['todos','Todas as pessoas'],['com','Com horas concedidas'],['saldo','Com saldo'],['sem','Sem horas concedidas']],S.bhFiltro||'todos');
+  const anoSel=h('select',{id:'bh-ano-v',class:'fld','aria-label':'Ano do benefício'});
+  const topo=h('div'),lista=h('div'),sel=new Set(),nSel=h('b');
+  const barra=h('div',{class:'selbar',hidden:true},nSel,h('button',{class:'btn sm',on:{click:()=>formBanco([...sel],'credito',anoBH(),()=>{sel.clear();pinta()})}},'Conceder horas'),h('button',{class:'btn sec2 sm',on:{click:()=>{sel.clear();pinta()}}},'Limpar'));
+  const pintaBarra=()=>{barra.hidden=!sel.size;nSel.textContent=sel.size+(sel.size===1?' pessoa selecionada':' pessoas selecionadas')};
+  const pinta=()=>{
+    const ano=anoBH();anoSel.replaceChildren(...anosBH().map(a=>h('option',{value:String(a)},String(a))));anoSel.value=String(ano);
+    const q=norm(busca.value);S.bhFiltro=filtro.value;
+    const fs=funcsVisiveis().filter(f=>f.status!=='inativo').map(f=>({f,b:bancoDe(f.id,ano)}));
+    const tot=fs.reduce((t,x)=>({c:t.c+x.b.cred,u:t.u+x.b.uso,p:t.p+(x.b.cred?1:0)}),{c:0,u:0,p:0});
+    rc(topo,h('div',{class:'tiles'},h('div',{class:'tile'},h('b',{text:String(tot.p)}),h('span',{},'pessoas com o benefício em '+ano)),h('div',{class:'tile'},h('b',{text:fmtH(tot.c)}),h('span',{},'horas concedidas')),h('div',{class:'tile'},h('b',{text:fmtH(tot.u)}),h('span',{},'horas já usadas')),h('div',{class:'tile'},h('b',{text:fmtH(tot.c-tot.u)}),h('span',{},'de saldo'))));
+    const vs=fs.filter(({f,b})=>(!q||norm(f.nome).includes(q)||norm(f.funcao).includes(q)||norm(f.matricula).includes(q))&&(filtro.value==='todos'||(filtro.value==='com'&&b.cred)||(filtro.value==='saldo'&&b.saldo>0)||(filtro.value==='sem'&&!b.cred)))
+      .sort((a,b)=>areaDe(setorById(setorDe(a.f))).localeCompare(areaDe(setorById(setorDe(b.f))))||localNome(a.f).localeCompare(localNome(b.f),'pt')||a.f.nome.localeCompare(b.f.nome,'pt'));
+    [...sel].forEach(id=>{if(!vs.some(x=>x.f.id===id))sel.delete(id)});
+    let todos=h('span');
+    if(me.admin){todos=h('input',{type:'checkbox','aria-label':'Selecionar todos da lista'});todos.checked=!!vs.length&&vs.every(x=>sel.has(x.f.id));todos.addEventListener('change',()=>{vs.forEach(x=>todos.checked?sel.add(x.f.id):sel.delete(x.f.id));pinta()})}
+    rc(lista,vs.length?h('div',{class:'card',style:'padding:0'},h('div',{class:'bh-lin cab'},todos,h('span',{},'Pessoa'),h('span',{class:'n so-largo'},'Concedido'),h('span',{class:'n so-largo'},'Usado'),h('span',{class:'n'},'Saldo')),
+      vs.map(({f,b})=>{let cb=h('span');if(me.admin){cb=h('input',{type:'checkbox','aria-label':'Selecionar '+f.nome});cb.checked=sel.has(f.id);cb.addEventListener('change',()=>{cb.checked?sel.add(f.id):sel.delete(f.id);pintaBarra()})}
+        return h('div',{class:'bh-lin'},cb,h('button',{class:'pnome',on:{click:()=>abrirFicha(f.id,'banco')}},h('span',{class:'t',text:f.nome}),h('span',{class:'s',text:[f.funcao,localNome(f)].filter(Boolean).join(' · ')})),
+          h('span',{class:'n so-largo',text:b.cred?fmtH(b.cred):'-'}),h('span',{class:'n so-largo',text:b.uso?fmtH(b.uso):'-'}),h('span',{class:'n saldo',text:b.cred?fmtH(b.saldo):'-'}))})):h('div',{class:'empty'},'Ninguém nessa lista.'));
+    pintaBarra();
+  };
+  const sugere=()=>{const ano=anoBH(),base=ano-1;let n=0;funcsVisiveis().filter(f=>f.status!=='inativo'&&!bancoDe(f.id,ano).cred&&!temFaltaOuAtraso(f.id,base)&&(!f.admissao||f.admissao<=base+'-01-01')).forEach(f=>{sel.add(f.id);n++});filtro.value='sem';pinta();toast(n?n+' pessoas marcadas. Confira antes de conceder.':'Ninguém para marcar.')};
+  busca.addEventListener('input',pinta);filtro.addEventListener('change',pinta);anoSel.addEventListener('change',()=>{S.anoBH=+anoSel.value;sel.clear();pinta()});
+  raiz.append(h('p',{class:'note'},'Benefício de assiduidade: quem passa o ano sem faltar e sem chegar atrasado ganha '+fmtH(BH_PADRAO)+' para usar no ano seguinte. Aqui se controla o que foi concedido, o que já foi usado e o saldo. Não é o banco de horas do ponto.'),
+    h('div',{class:'toolbar'},busca,filtro,h('label',{class:'opt'},'Ano ',anoSel),me.admin?h('button',{class:'btn sec2',on:{click:sugere}},'Marcar quem não teve falta nem atraso'):null),
+    me.admin?h('div',{class:'note',style:'margin-top:-6px'},'A marcação usa as faltas e os atrasos registrados aqui no Pessoas no ano anterior e quem já estava na empresa no começo dele; confira antes de conceder. Para registrar um uso, clique na pessoa.'):null,
+    topo,lista,barra);
+  pinta();
+  return {node:raiz,refresh:pinta};
+}
 /* ---------- PDI e PDL ---------- */
 /* replaceChildren escreveria "null" na tela: rc() deixa de fora o que não existe */
 const rc=(el,...xs)=>el.replaceChildren(...xs.filter(x=>x!=null&&x!==false));
@@ -1581,10 +1710,10 @@ function viewCadastro(){
 }
 
 /* ---------- navegação (as abas ficam no topo do DARMAND OS; aqui só a tela da aba) ---------- */
-const VIEWS={inicio:viewInicio,equipe:viewEquipe,organograma:viewOrg,pdi:viewPlanos,avisos:viewAvisos,cadastro:viewCadastro};
-function abaAtual(){let a=(location.hash||'#inicio').slice(1);if(!VIEWS[a]||(a==='cadastro'&&!me.admin))a='inicio';return a}
+const VIEWS={inicio:viewInicio,equipe:viewEquipe,organograma:viewOrg,pdi:viewPlanos,banco:viewBanco,avisos:viewAvisos,cadastro:viewCadastro,pessoa:viewPessoa};
+function abaAtual(){let a=(location.hash||'#inicio').slice(1);if(a.startsWith('pessoa/')){S.pessoaId=decodeURIComponent(a.slice(7));return 'pessoa'}if(!VIEWS[a]||(a==='cadastro'&&!me.admin))a='inicio';return a}
 function barraArea(){
-  if(S.tab==='cadastro')return null;
+  if(S.tab==='cadastro'||S.tab==='pessoa')return null;
   const tem=new Set(meusSetores(true).filter(x=>x.area==='fabrica'||S.funcs.some(f=>setorDe(f)===x.id)).map(areaDe));
   if(tem.size<2){S.area='tudo';return null}
   return h('div',{class:'seg',role:'group','aria-label':'Mostrar fábrica ou lojas'},[['tudo','Fábrica e lojas'],['fabrica','Fábrica'],['loja','Lojas']].map(([v,t])=>h('button',{'aria-pressed':String(S.area===v),on:{click:()=>{S.area=v;render()}}},t)));
